@@ -28,6 +28,9 @@ public enum PathRules {
         // Files whose names say they hold secrets, wherever they are (backup codes, password lists, seed phrases).
         #"(^|/)[^/]*(backup|recovery)[ _-]?(codes?|keys?)[^/]*$"#,
         #"(^|/)(my[ _-]?)?passwords?([ _-]?(list|export|backup))?\.(txt|csv|md|rtf|json|xlsx?|numbers|docx?|pdf)$"#,
+        // Browser and command-line tool logins.
+        #"(^|/)Firefox/Profiles/[^/]+/(logins\.json|key[34]\.db|cookies\.sqlite)$"#,
+        #"(^|/)\.config/[^/]+/([^/]*(token|credential)[^/]*|auth\.json|hosts\.ya?ml)$"#,
         #"(^|/)[^/]*(^|[^a-z0-9])2fa([^a-z0-9]|$)[^/]*$"#, #"(^|/)[^/]*(seed[ _-]?phrase|mnemonic)[^/]*$"#,
     ])
     // Other apps' private data: never read.
@@ -105,9 +108,20 @@ public enum PathRules {
 
     /// Where an absolute path really leads, following symlinks. For a path that doesn't exist yet,
     /// its nearest existing folder is resolved and the rest appended.
-    public static func resolved(_ abs: String) -> String {
+    public static func resolved(_ abs: String) -> String { resolved(abs, depth: 0) }
+
+    private static func resolved(_ abs: String, depth: Int) -> String {
         var head = abs, tail: [String] = []
         while true {
+            // A link whose target doesn't exist yet (realpath fails on it): follow it by hand, so a
+            // write can't escape through a dangling link.
+            if depth < 20, realpath(head, nil) == nil,
+               let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: head) {
+                let parent = (head as NSString).deletingLastPathComponent
+                let target = dest.hasPrefix("/") ? dest : parent + "/" + dest
+                let base = resolved(normalize(target, home: "/"), depth: depth + 1)
+                return tail.isEmpty ? base : base + "/" + tail.joined(separator: "/")
+            }
             if let r = realpath(head, nil) {
                 defer { free(r) }
                 let base = String(cString: r)

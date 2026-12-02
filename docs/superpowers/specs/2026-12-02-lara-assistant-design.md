@@ -332,3 +332,4 @@ details.
 - Right Shift tap to summon; "Hey Lara" wake word.
 - No Apple voice output.
 - Windows and Linux come after the Mac version.
+- Send rule (owner, 2026-12-02): only email sends ask first. Messages, typing, searching, Return and Send elsewhere just run. Delete, pay, buy, overwrite and risky commands still ask.

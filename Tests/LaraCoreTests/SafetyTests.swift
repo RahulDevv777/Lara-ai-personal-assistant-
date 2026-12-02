@@ -59,3 +59,24 @@ private let home = FileManager.default.homeDirectoryForCurrentUser.path
     #expect(SafetyGate(settings: s, now: now).verdict(for: .outward(.sendMessage, summary: "Send?")) == .allow)
     #expect(SafetyGate(settings: s, now: now).verdict(for: .outward(.pay, summary: "Pay?")) == .ask("Pay?"))
 }
+
+@Test func danglingSymlinkOutsideHomeIsBlocked() throws {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("lara-link-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+    let dir = URL(fileURLWithPath: PathRules.resolved(tmp.path))
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let link = dir.appendingPathComponent("trap.txt")
+    try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/etc/lara-nope/never.txt")
+    #expect(PathRules.check(dir.appendingPathComponent("fine.txt").path, mode: .write(exists: false), home: NSHomeDirectory()).verdict == .allow)
+    #expect(PathRules.check(link.path, mode: .write(exists: false), home: NSHomeDirectory()).verdict.isBlock)
+}
+
+@Test func firefoxAndConfigTokensAreSecret() {
+    for p in ["~/Library/Application Support/Firefox/Profiles/x.default/logins.json",
+              "~/Library/Application Support/Firefox/Profiles/x.default/key4.db",
+              "~/Library/Application Support/Firefox/Profiles/x.default/cookies.sqlite",
+              "~/.config/some-cli/token", "~/.config/tool/credentials.json", "~/.config/app/auth.json", "~/.config/hub/hosts.yml"] {
+        #expect(PathRules.check(p, mode: .read, home: "/Users/x").verdict.isBlock, "\(p)")
+    }
+    #expect(!PathRules.check("~/.config/app/settings.json", mode: .read, home: "/Users/x").verdict.isBlock)
+}
