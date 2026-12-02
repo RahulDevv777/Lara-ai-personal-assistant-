@@ -20,7 +20,7 @@ let package = Package(
             .product(name: "WhisperKit", package: "argmax-oss-swift"),
             .product(name: "FluidAudio", package: "FluidAudio"),
         ]),
-        .executableTarget(name: "LaraCLI", dependencies: ["LaraCore"]),
+        .executableTarget(name: "LaraCLI", dependencies: ["LaraCore", "LaraMac"]),
         .executableTarget(name: "Lara", dependencies: ["LaraMac"]),
         .testTarget(name: "LaraCoreTests", dependencies: ["LaraCore"]),
         .testTarget(name: "LaraMacTests", dependencies: ["LaraMac"]),

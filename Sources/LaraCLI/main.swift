@@ -1,5 +1,6 @@
 import Foundation
 import LaraCore
+import LaraMac
 
 // lara-cli: talk to Lara's brain from a terminal, check a model, or list a provider's models.
 // Keys come only from the environment (LARA_GEMINI_KEY, LARA_NVIDIA_KEY) and are never printed.
@@ -21,6 +22,7 @@ struct CLI {
     static let usage = """
     usage: lara-cli [--config <path>] <command>
       chat                     talk to Lara (file tools only)
+      run "<ask>" ["<ask>" …]  run asks in a row with all Mac tools, timed (risky steps answered "no")
       probe <provider:model>   check a model can stream, call tools and see images
       models <provider>        list a provider's models (gemini, nvidia, ollama)
     """
@@ -89,6 +91,42 @@ struct CLI {
     }
 }
 
+extension CLI {
+    /// The app's brain without the voice: same tools, same prompt, timings printed.
+    func run(_ asks: [String]) async {
+        let factory = (config: config, keys: keys, transport: transport)
+        let safety = config.safety
+        let screen = MacScreen()
+        let loop = AgentLoop(
+            router: Router(config: config.routing),
+            client: { Clients.make($0, config: factory.config, keys: factory.keys, transport: factory.transport) },
+            registry: ToolRegistry(MacTools.all(screen: screen)),
+            gate: { SafetyGate(settings: safety) }, confirmer: SayNo())
+        let owner = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
+        let system = Persona.systemPrompt(config.persona, ownerName: owner, platform: MacTools.platform, voice: true)
+        let brain = AgentBrain(loop: loop, system: system, actionsEnabled: safety.actionsEnabled, screen: screen)
+        let t0 = Date()
+        @Sendable func stamp() -> String { String(format: "%6.1fs", Date().timeIntervalSince(t0)) }
+        for ask in asks {
+            print("\n\(stamp()) > \(ask)")
+            let started = Date()
+            let out = await brain.reply(to: ask, image: nil) { e in
+                switch e {
+                case .text(let t): print(t, terminator: "")
+                case .toolStarted(_, let name): print("\n\(stamp()) · \(name) …")
+                case .toolFinished(_, let name, let status): print("\(stamp()) · \(name) \(status.rawValue)")
+                case .notice(let n): print("\n\(stamp()) (\(n))")
+                }
+            }
+            print(String(format: "\n%@ = %@ in %.1fs: %@", stamp(), "\(out.status)", Date().timeIntervalSince(started), out.finalText.prefix(200).description))
+        }
+    }
+}
+
+struct SayNo: Confirmer {
+    func confirm(_ question: String) async -> Bool { print("\n? \(question) → no"); return false }
+}
+
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
     exit(1)
@@ -109,5 +147,6 @@ switch (args.first, args.count) {
 case ("models", 2): await cli.models(args[1])
 case ("probe", 2): await cli.probe(args[1])
 case ("chat", 1): await cli.chat()
+case ("run", _) where args.count > 1: await cli.run(Array(args.dropFirst()))
 default: print(CLI.usage)
 }

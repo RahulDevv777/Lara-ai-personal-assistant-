@@ -40,7 +40,13 @@ public enum HandsTools {
             let words = (s.kind == .choose ? s.option : s.text) ?? ""
             if RiskyLabels.kind(of: words) != nil { return .outward(.riskyClick, summary: "Click \"\(words)\" in \(app)?") }
         }
-        if let s = steps.first(where: submits) {
+        // Return right after filling a search box just runs a search; anywhere else it may send something.
+        let submitting = steps.enumerated().filter { i, s in
+            guard submits(s) else { return false }
+            if s.kind == .key, i > 0, steps[i - 1].kind == .fill, (steps[i - 1].field ?? "").lowercased().contains("search") { return false }
+            return true
+        }.map(\.element)
+        if let s = submitting.first {
             let what = s.kind == .clickAt ? "Click a spot" : s.kind == .key ? "Press \(s.key ?? "Return")" : "Type a line break"
             return .outward(.riskyClick, summary: "\(what) in \(app)? It may send or submit something.")
         }

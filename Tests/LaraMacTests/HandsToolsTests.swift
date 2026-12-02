@@ -41,3 +41,17 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     #expect(HandsTools.blocksApp(bundleID: "com.apple.Passwords", name: "Passwords"))
     #expect(!HandsTools.blocksApp(bundleID: "com.apple.Safari", name: "Safari"))
 }
+
+@Test func returnAfterFillingASearchBoxDoesNotAsk() {
+    let a: JSONValue = .object(["target": .string("Safari"), "steps": .array([
+        .object(["do": .string("fill"), "field": .string("Search"), "text": .string("Kalyani music")]),
+        .object(["do": .string("key"), "key": .string("return")])])])
+    #expect(HandsTools.classifyOperate(a) == .act)
+}
+
+@Test func returnAfterFillingAMessageBoxStillAsks() {
+    let a: JSONValue = .object(["target": .string("Messages"), "steps": .array([
+        .object(["do": .string("fill"), "field": .string("iMessage"), "text": .string("hi")]),
+        .object(["do": .string("key"), "key": .string("return")])])])
+    if case .outward = HandsTools.classifyOperate(a) {} else { Issue.record("should ask") }
+}

@@ -23,10 +23,15 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
                     self.asked += 1
                     let id = self.asked
                     // The owner can also just say yes or no.
-                    if let voice = self.voice {
-                        self.listening = Task { @MainActor in
-                            if let yes = await voice.ask(question), self.asked == id, self.question != nil { self.answer(yes) }
+                    // No clear spoken answer counts as no, so a turn never waits forever on a card nobody saw.
+                    self.listening = Task { @MainActor in
+                        let yes: Bool
+                        if let voice = self.voice {
+                            yes = await YesNo.byVoice(question) { await voice.ask($0) }
+                        } else {
+                            try? await Task.sleep(for: .seconds(60)); yes = false
                         }
+                        if !Task.isCancelled, self.asked == id, self.question != nil { self.answer(yes) }
                     }
                 }
             }
@@ -129,12 +134,11 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let tools = FileTools.make(home: NSHomeDirectory()) + ScreenTools.make(screen: screen, opener: MacOpener())
-            + HandsTools.make(driver: MacDriver(), listWindows: { MacDriver.listWindows() })
+        let tools = MacTools.all(screen: screen)
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                              registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
-                                          platform: "This is a Mac (macOS \(ProcessInfo.processInfo.operatingSystemVersionString)). You can look at the screen, open apps, links, files and folders, read and list files, and work any app: read its window, click by visible words, fill fields, pick from menus, scroll, press keys and type.",
+                                          platform: MacTools.platform,
                                           voice: true)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
     }

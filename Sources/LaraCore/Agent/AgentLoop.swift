@@ -214,7 +214,9 @@ public struct AgentLoop: Sendable {
                 case .block(let reason):
                     results[idx] = .failed("Blocked: \(reason)")
                 case .ask(let question):
+                    try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["asked": .string(question)])))
                     let yes = await confirmer.confirm(question)
+                    try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["answer": .string(yes ? "yes" : "no")])))
                     if Task.isCancelled {
                         results[idx] = .failed("Not run: stopped.")
                     } else if yes {
