@@ -1,0 +1,93 @@
+import SwiftUI
+import LaraMac
+
+/// What floats on screen: the orb, what Lara heard, her answer as it arrives, what she's doing, a yes/no
+/// card when she needs one, and a box to type to her.
+struct OverlayView: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var lara: TurnCoordinator
+    @ObservedObject var confirmer: OverlayConfirmer
+    @State private var typed = ""
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let s = model.status { Text(s).font(.caption).foregroundStyle(.secondary) }
+                if !lara.heard.isEmpty {
+                    Text(lara.heard).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if !lara.reply.isEmpty || lara.state == .thinking {
+                    ScrollView {
+                        Text(lara.reply.isEmpty ? "…" : lara.reply)
+                            .font(.system(size: 15))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                    .frame(maxHeight: 150)
+                }
+                if case .error(let e) = lara.state { Text(e).font(.callout).foregroundStyle(.red) }
+                if !lara.chips.isEmpty {
+                    HStack { ForEach(Array(lara.chips.suffix(4).enumerated()), id: \.offset) { Text($0.element).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2).background(.white.opacity(0.12), in: Capsule()) } }
+                }
+                if let q = confirmer.question {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(q).font(.callout.weight(.semibold))
+                        HStack {
+                            Button("Allow") { confirmer.answer(true) }.keyboardShortcut(.defaultAction)
+                            Button("No") { confirmer.answer(false) }
+                        }
+                    }
+                    .padding(8).background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+                }
+                TextField("Type to \(model.config.persona.name)…", text: $typed)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit {
+                        let t = typed; typed = ""
+                        Task { await lara.submitTyped(t) }
+                    }
+            }
+            .padding(12)
+            .frame(width: 300)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(alignment: .topTrailing) {
+                Button { lara.dismiss() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain).padding(6)
+            }
+
+            OrbView(state: lara.state, level: lara.level)
+                .frame(width: 84, height: 84)
+                .onTapGesture { Task { await lara.stopTalking() } }
+        }
+        .padding(8)
+    }
+}
+
+/// A floating panel above every app and Space, never in screenshots.
+final class OverlayPanel: NSPanel {
+    init(content: some View) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = false
+        sharingType = .none
+        hidesOnDeactivate = false
+        let host = NSHostingView(rootView: content)
+        host.sizingOptions = [.preferredContentSize]
+        contentView = host
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    /// Bottom-right of the screen the mouse is on.
+    func place() {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        guard let f = screen?.visibleFrame else { return }
+        let size = contentView?.fittingSize ?? frame.size
+        setFrame(NSRect(x: f.maxX - size.width - 16, y: f.minY + 16, width: size.width, height: size.height), display: true)
+    }
+}

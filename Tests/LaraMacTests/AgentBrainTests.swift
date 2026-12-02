@@ -1,0 +1,19 @@
+import Foundation
+import Testing
+import LaraCore
+@testable import LaraMac
+
+@Test func historyDropsOldScreenshots() {
+    let m = ChatMessage.toolResult(callID: "c", name: "look", result: ToolResult(status: .ok, text: "Safari", images: [ImageData(mimeType: "image/jpeg", data: Data([1]))]))
+    let cleaned = AgentBrain.withoutImages(m)
+    #expect(cleaned.images.isEmpty)
+    #expect(cleaned.text.contains("screenshot"))
+}
+
+@Test func trimCutsAtOwnerMessage() {
+    let msgs: [ChatMessage] = [.user("a"), .assistant("", calls: [ToolCall(id: "1", name: "x", arguments: .object([:]))]),
+                               .toolResult(callID: "1", name: "x", result: .ok("r")), .assistant("done"), .user("b"), .assistant("ok")]
+    let t = AgentBrain.trimmed(msgs, max: 3)
+    #expect(t.map(\.role) == [.user, .assistant])
+    #expect(t.first?.text == "b")
+}

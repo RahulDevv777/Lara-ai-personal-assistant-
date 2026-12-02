@@ -1,0 +1,154 @@
+import AppKit
+import Combine
+import LaraCore
+import LaraMac
+
+/// Asks the owner yes/no on the overlay card.
+@MainActor
+final class OverlayConfirmer: ObservableObject, Confirmer {
+    @Published var question: String?
+    private var waiting: CheckedContinuation<Bool, Never>?
+
+    nonisolated func confirm(_ question: String) async -> Bool {
+        await MainActor.run { NSSound.beep() }
+        return await withCheckedContinuation { c in
+            Task { @MainActor in
+                self.waiting?.resume(returning: false)
+                self.waiting = c
+                self.question = question
+            }
+        }
+    }
+
+    func answer(_ yes: Bool) {
+        waiting?.resume(returning: yes); waiting = nil
+        question = nil
+    }
+}
+
+/// Builds Lara from her settings and keeps the pieces in step when settings change.
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var config: LaraConfig
+    @Published var status: String?
+    @Published var probing: String?
+
+    let keys = KeychainKeyStore()
+    let confirmer = OverlayConfirmer()
+    let coordinator: TurnCoordinator
+    let screen = MacScreen()
+    private let transport = URLSessionTransport()
+    private let router: Router
+    private let brain: AgentBrain
+    private let synth: SwitchableSynth
+    private let speech: SpeechQueue
+    private let transcriber = WhisperTranscriber()
+    private let log: ActivityLog?
+    private var hotkey: HotkeyMonitor?
+    private var wake: AppleWakeWord?
+    private var watch: AnyCancellable?
+    let configURL = LaraConfig.defaultURL
+
+    static var ownerName: String { NSFullUserName().split(separator: " ").first.map(String.init) ?? "" }
+
+    init() {
+        let config = (try? LaraConfig.load(from: LaraConfig.defaultURL)) ?? .defaults
+        self.config = config
+        router = Router(config: config.routing)
+        log = try? ActivityLog(url: LaraConfig.defaultURL.deletingLastPathComponent().appendingPathComponent("activity.sqlite"))
+        synth = SwitchableSynth(KokoroSynthesizer(voice: config.voice.voice, speed: Float(config.voice.speed)))
+        speech = SpeechQueue(synth: synth, out: AudioPlayer())
+        brain = AgentBrain(loop: AgentLoop(router: router, client: { _ in nil }, registry: ToolRegistry([]),
+                                           gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
+                           system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen)
+        coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain)
+        rebuildBrain()
+        hotkey = HotkeyMonitor { [weak self] in self?.coordinator.toggle() }
+        hotkey?.start()
+        watch = coordinator.$state.sink { [weak self] state in self?.stateChanged(state) }
+        stateChanged(.hidden)
+        Task { await prepareModels() }
+    }
+
+    // MARK: settings
+
+    func save() {
+        try? config.save(to: configURL)
+        Task { await router.update(config.routing) }
+        rebuildBrain()
+        synth.set(KokoroSynthesizer(voice: config.voice.voice, speed: Float(config.voice.speed)))
+        stateChanged(coordinator.state)
+    }
+
+    private func rebuildBrain() {
+        let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
+        let tools = FileTools.make(home: NSHomeDirectory()) + ScreenTools.make(screen: screen, opener: MacOpener())
+        let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
+                             registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
+        let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
+                                          platform: "This is a Mac (macOS \(ProcessInfo.processInfo.operatingSystemVersionString)). In this version you can look at the screen, open apps, links, files and folders, and read and list files.",
+                                          voice: true)
+        brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
+    }
+
+    func saveKey(_ key: String, for provider: String) {
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty else { return }
+        try? keys.save(k, for: provider)
+        objectWillChange.send()
+    }
+
+    func removeKey(for provider: String) {
+        try? keys.delete(for: provider)
+        objectWillChange.send()
+    }
+
+    func models(for provider: String) async -> [String] {
+        guard let p = config.provider(provider) else { return [] }
+        return (try? await ModelCatalog.list(p, key: keys.key(for: provider), transport: transport)) ?? []
+    }
+
+    func probe(_ ref: ModelRef) async {
+        probing = "Checking \(ref.model)…"
+        guard let c = Clients.make(ref, config: config, keys: keys, transport: transport) else {
+            probing = "Add a key for \(ref.provider) first."
+            return
+        }
+        let r = await ModelProbe.run(c, model: ref.model)
+        config.probes[ref.description] = r
+        save()
+        probing = nil
+    }
+
+    func speakSample() {
+        Task {
+            await speech.say("Hi, I'm \(config.persona.name). This is how I sound.")
+        }
+    }
+
+    // MARK: life
+
+    private func prepareModels() async {
+        status = "Getting my ears ready (first time takes a few minutes)…"
+        do { try await transcriber.prepare() } catch { status = error.localizedDescription; return }
+        status = "Getting my voice ready…"
+        do { try await synth.prepare() } catch { status = "My voice didn't load: \(error.localizedDescription)"; return }
+        status = nil
+    }
+
+    /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
+    private func stateChanged(_ state: LaraState) {
+        let want = state == .hidden && config.voice.wakeWord
+        if want, wake == nil {
+            let w = AppleWakeWord(name: config.persona.name)
+            do {
+                try w.start { [weak self] in self?.coordinator.summon() }
+                wake = w
+            } catch {
+                status = error.localizedDescription
+            }
+        } else if !want, let w = wake {
+            w.stop(); wake = nil
+        }
+    }
+}

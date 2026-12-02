@@ -13,12 +13,21 @@ public struct ProviderConfig: Codable, Sendable, Equatable {
     }
 }
 
+/// How Lara sounds and wakes up. One voice record: engine voice, speed, and the wake word switch.
+public struct VoiceSettings: Codable, Sendable, Equatable {
+    public var voice = "af_heart"
+    public var speed = 1.0
+    public var wakeWord = true
+    public init() {}
+}
+
 /// Everything the owner can set, saved as JSON. Keys are never stored here (see `KeyStore`).
 public struct LaraConfig: Codable, Sendable, Equatable {
     public var providers: [ProviderConfig]
     public var routing: RoutingConfig
     public var persona: PersonaSettings
     public var safety: SafetySettings
+    public var voice = VoiceSettings()
     /// Model check results, keyed by "provider:model".
     public var probes: [String: ProbeResult]
 
@@ -44,6 +53,7 @@ public struct LaraConfig: Codable, Sendable, Equatable {
         routing = try c.decodeIfPresent(RoutingConfig.self, forKey: .routing) ?? d.routing
         persona = try c.decodeIfPresent(PersonaSettings.self, forKey: .persona) ?? d.persona
         safety = try c.decodeIfPresent(SafetySettings.self, forKey: .safety) ?? d.safety
+        voice = try c.decodeIfPresent(VoiceSettings.self, forKey: .voice) ?? d.voice
         probes = try c.decodeIfPresent([String: ProbeResult].self, forKey: .probes) ?? [:]
     }
 

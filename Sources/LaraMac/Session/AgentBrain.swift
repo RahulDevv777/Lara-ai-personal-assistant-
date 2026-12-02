@@ -1,0 +1,67 @@
+import Foundation
+import LaraCore
+
+/// The real brain: the M0 agent loop with Lara's persona, a fresh `<state>` block each message, and the
+/// conversation so far. Old screenshots are dropped from the history to keep requests small.
+public final class AgentBrain: Brain, @unchecked Sendable {
+    private let lock = NSLock()
+    private var loop: AgentLoop
+    private var system: String
+    private var actionsEnabled: Bool
+    private let screen: ScreenSource
+    private var history: [ChatMessage] = []
+    private var turn = 0
+    private let maxHistory = 40
+
+    public init(loop: AgentLoop, system: String, actionsEnabled: Bool, screen: ScreenSource) {
+        self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled; self.screen = screen
+    }
+
+    /// Settings changed: use the new loop and prompt from the next message on.
+    public func update(loop: AgentLoop, system: String, actionsEnabled: Bool) {
+        lock.withLock { self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled }
+    }
+
+    public func forget() { lock.withLock { history.removeAll() } }
+
+    public func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
+        let front = await screen.frontApp()
+        let (loop, system, acts, past, n): (AgentLoop, String, Bool, [ChatMessage], Int) = lock.withLock {
+            turn += 1
+            return (self.loop, self.system, actionsEnabled, history, turn)
+        }
+        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts)
+        let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
+        let out = await loop.run(system: system, history: past, user: user, turn: n, onEvent: onEvent)
+        lock.withLock {
+            history += out.messages.map(Self.withoutImages)
+            history = Self.trimmed(history, max: maxHistory)
+        }
+        return out
+    }
+
+    static func withoutImages(_ m: ChatMessage) -> ChatMessage {
+        guard !m.images.isEmpty else { return m }
+        var copy = m
+        copy.parts = m.parts.map { if case .image = $0 { return .text(" [a screenshot was here]") }; return $0 }
+        return copy
+    }
+
+    /// Keeps the newest messages, cutting only at an owner message so tool calls keep their answers.
+    static func trimmed(_ messages: [ChatMessage], max: Int) -> [ChatMessage] {
+        guard messages.count > max else { return messages }
+        let start = messages.count - max
+        guard let cut = messages[start...].firstIndex(where: { $0.role == .user }) else { return [] }
+        return Array(messages[cut...])
+    }
+}
+
+/// A synthesizer that can be swapped when the owner picks another voice.
+public final class SwitchableSynth: Synthesizer, @unchecked Sendable {
+    private let lock = NSLock()
+    private var inner: Synthesizer
+    public init(_ inner: Synthesizer) { self.inner = inner }
+    public func set(_ s: Synthesizer) { lock.withLock { inner = s } }
+    public func prepare() async throws { try await lock.withLock { inner }.prepare() }
+    public func audio(for text: String) async throws -> Data { try await lock.withLock { inner }.audio(for: text) }
+}
