@@ -64,13 +64,16 @@ public actor SpeechQueue {
             if let n = next {
                 audio = await n.value; next = nil
             } else if !pending.isEmpty {
-                audio = try? await synth.audio(for: takeChunk())
+                let s = takeChunk()
+                do { audio = try await synth.audio(for: s) } catch { NSLog("[lara] voice failed for %d chars: %@", s.count, "\(error)"); audio = nil }
             } else {
                 break
             }
             if g == generation, !pending.isEmpty {
                 let s = takeChunk(), synth = self.synth
-                next = Task { try? await synth.audio(for: s) }
+                next = Task {
+                    do { return try await synth.audio(for: s) } catch { NSLog("[lara] voice failed for %d chars: %@", s.count, "\(error)"); return nil }
+                }
             }
             if let audio, g == generation, !Task.isCancelled { try? await out.play(audio) }
             if next == nil, pending.isEmpty { break }

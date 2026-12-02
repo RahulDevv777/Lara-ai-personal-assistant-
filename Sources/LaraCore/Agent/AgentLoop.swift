@@ -75,7 +75,8 @@ public struct AgentLoop: Sendable {
                         switch e {
                         case .text(let t): spoke = true; text += t; onEvent(.text(t))
                         case .toolCall(let c): spoke = true; calls.append(c)
-                        case .usage, .finished: break
+                        case .usage(let i, let o): NSLog("[lara] usage in=%d out=%d", i, o)
+                        case .finished(let reason): NSLog("[lara] model %@ finished: %@ (text %d chars, %d calls)", ref.description, reason, text.count, calls.count)
                         }
                     }
                     break

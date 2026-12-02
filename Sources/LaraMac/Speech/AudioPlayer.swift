@@ -14,13 +14,14 @@ public final class AudioPlayer: NSObject, AudioOut, AVAudioPlayerDelegate, @unch
         await withTaskCancellationHandler {
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
                 lock.withLock { finishLocked(); player = p; waiting = c }
-                if !p.play() { lock.withLock { finishLocked() }; return }
+                if !p.play() { NSLog("[lara] clip failed to start"); lock.withLock { finishLocked() }; return }
+                NSLog("[lara] clip start %.1fs", p.duration)
                 // If the clip never reports its end (an audio device change), give up after its length.
                 let limit = p.duration + 1, id = ObjectIdentifier(p)
                 DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in
                     MainActor.assumeIsolated {
                         guard let self else { return }
-                        self.lock.withLock { if let cur = self.player, ObjectIdentifier(cur) == id { self.finishLocked() } }
+                        self.lock.withLock { if let cur = self.player, ObjectIdentifier(cur) == id { NSLog("[lara] clip TIMED OUT"); self.finishLocked() } }
                     }
                 }
             }
@@ -29,13 +30,15 @@ public final class AudioPlayer: NSObject, AudioOut, AVAudioPlayerDelegate, @unch
         }
     }
 
-    public func stop() async { lock.withLock { finishLocked() } }
+    public func stop() async { NSLog("[lara] speech stopped"); lock.withLock { finishLocked() } }
 
     public func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
+        NSLog("[lara] clip decode error")
         lock.withLock { if p === player { finishLocked() } }
     }
 
     public func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) {
+        NSLog("[lara] clip finished ok=%d", flag ? 1 : 0)
         lock.withLock { if p === player { finishLocked() } }
     }
 
