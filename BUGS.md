@@ -149,7 +149,7 @@ a question can also be asked just after turning off. Tap Right Shift again.
 shell/AppleScript hangs. Fixes: PathRules by name, bundle-id blocks, shell allow-list, Spawn runner.
 **Verify:** SafetyTests (all), ShellToolsTests (all), HandsToolsTests passwordAppsBlockedByBundle, ScriptTests longScriptOutputDoesNotDeadlock.
 
-## BUG-09 — Sending: asks too much / wrong chat / wrong number — REOPENED 2026-12-03 for the wrong WhatsApp chat (see BUG-15)
+## BUG-09 — Sending: asks too much / wrong chat / wrong number — FIXED again 2026-12-03 (wrong WhatsApp chat, BUG-15; Slack not separately reported)
 
 #13 owner rule (only email asks), #16 wrong channel, #19 Gmail, #26 WhatsApp/Slack verify, #27 phone countries.
 **Verify:** SendToolsTests (all), HandsToolsTests submittingKeysAskOnlyInEmail, ScriptTests gmailDraftOpensOneFilledComposeWindow. Checklist M8.
@@ -198,7 +198,10 @@ so even Cmd+N, which makes the window, was never pressed.
 **Verify:** StepRunnerTests keyMakesTheFirstWindowThenTypes (failed on the old code), noWindowStillStopsOtherSteps,
 otherWindowErrorsStopEvenKeys; M2 #6 on the Mac.
 
-## BUG-15 — WhatsApp: message sent into a group chat — installed 2026-12-03 00:41, awaiting owner re-test (owner, 2026-12-03, M3 #10)
+## BUG-15 — WhatsApp: message sent into a group chat — FIXED (owner re-tested 2026-12-03)
+Owner: "the WhatsApp just works fine. I retested it, and everything works fine." Log: 00:49 `send_message` whatsapp
+by number ok; the earlier tries by name sent nothing ("can't find … in Contacts"). Before that she still searched and
+typed in WhatsApp with `operate` (no Return possible), so an unsent draft may be left in a chat. (owner, 2026-12-03, M3 #10)
 
 **Symptom:** asked to message a person, Lara opened WhatsApp, found them, and also sent the text in a group they are in.
 The log shows type + Return in WhatsApp several times over three requests (00:19–00:22), so copies may exist.

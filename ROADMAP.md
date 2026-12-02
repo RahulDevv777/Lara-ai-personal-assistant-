@@ -5,19 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 12:45 AM)
+## ▶ WHERE WE STOPPED (2026-12-03, about 1:00 AM)
 
-- **Current milestone: M3 (work).** Owner reports everything works except WhatsApp (#10, BUG-15).
-- BUG-15 fixed and installed 00:41 (`eaf1999`); owner re-tests #10. M3 is done only after that and the owner's OK.
-- BUG-14 fixed. BUG-13: owner accepted, no fix. Mic locked as git tag `mic-locked-v1`.
-- GitHub: `RahulDevv777/Lara-ai-personal-assistant-`, **public** by the owner's choice. `main` and tag `mic-locked-v1`
-  pushed 2026-12-03; older milestone branches not pushed. Push only Lara there.
+- **M3 (work): accepted by the owner** after the WhatsApp re-test. BUG-15 fixed.
+- Installed: BUG-15 fix (`eaf1999`). Mic locked as git tag `mic-locked-v1`.
+- Open: BUG-16 (crash on a keyboard shortcut). BUG-13: owner accepted, no fix. BUG-02: waiting for the owner to
+  confirm no permission had to be switched on again.
+- GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public** by the owner's choice: keep real names, numbers and
+  keys out of new files. Only Lara goes there. This records commit is local until the next push.
 
 ### Next steps, in order
-0. Owner decides on BUG-16 (crash on a keyboard shortcut; recommended before M4).
-1. Owner re-tests M3 #10 with a person saved in Contacts, and checks no group got it.
-2. Done: pushed to GitHub. The repository is public: keep real names, numbers and keys out of new files.
-3. M3 OK from the owner → M4.
+1. Fix BUG-16 (needs the owner's yes), install, check, push.
+2. **M4 (memory and doing things on her own)** — not built yet. Agree the plan with the owner before any code.
 
 ### Files involved
 | Area | Files | May change? |
@@ -57,7 +56,7 @@ Record: `docs/verification/m1.md`.
 Read any app's window, click by visible words, fill fields, menus, scroll, keys, type; risky clicks ask.
 Built and tested in code. Checked on the owner's Mac 2026-12-02: `docs/verification/m2.md`.
 
-## M3 — Work — 🔶 NOW: built, being checked on the Mac
+## M3 — Work — ✅ Done (owner accepted, 2026-12-03; BUG-16 open)
 
 Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsApp, Slack; only email asks.
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
