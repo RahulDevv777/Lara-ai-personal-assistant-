@@ -50,6 +50,13 @@ public actor SpeechQueue {
         await out.stop()
     }
 
+    /// The waiting sentences, joined into one clip of up to ~300 characters: fewer joins sound smoother.
+    private func takeChunk() -> String {
+        var chunk = pending.removeFirst()
+        while let next = pending.first, chunk.count + next.count < 300 { chunk += " " + pending.removeFirst() }
+        return chunk
+    }
+
     private func drain(_ g: Int) async {
         var next: Task<Data?, Never>?
         while g == generation, !Task.isCancelled {
@@ -57,13 +64,12 @@ public actor SpeechQueue {
             if let n = next {
                 audio = await n.value; next = nil
             } else if !pending.isEmpty {
-                let s = pending.removeFirst()
-                audio = try? await synth.audio(for: s)
+                audio = try? await synth.audio(for: takeChunk())
             } else {
                 break
             }
             if g == generation, !pending.isEmpty {
-                let s = pending.removeFirst(), synth = self.synth
+                let s = takeChunk(), synth = self.synth
                 next = Task { try? await synth.audio(for: s) }
             }
             if let audio, g == generation, !Task.isCancelled { try? await out.play(audio) }

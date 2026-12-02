@@ -30,3 +30,14 @@ import Testing
     #expect(out.played.count <= 2)
     #expect(await q.isSpeaking == false)
 }
+
+@Test func waitingSentencesAreSpokenTogether() async {
+    let out = FakeOut(clip: .milliseconds(100))
+    let q = SpeechQueue(synth: FakeSynth(), out: out)
+    await q.say("First.")
+    try? await Task.sleep(for: .milliseconds(30))
+    await q.say("Second.")
+    await q.say("Third.")
+    await q.finish()
+    #expect(out.played == ["First.", "Second. Third."])
+}

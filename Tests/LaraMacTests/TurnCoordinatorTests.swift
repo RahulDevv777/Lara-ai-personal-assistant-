@@ -31,13 +31,17 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     #expect(c.reply == "It's ten. Nice day.")
     // She listened again for a follow-up (the fake mic's silence then hides her within milliseconds).
     #expect(mic.starts == 2)
-    #expect(c.state == .listening || c.state == .hidden)
+    #expect(c.state == .listening || c.state == .idle)
 }
 
-@MainActor @Test func silenceAfterwardsHides() async {
+@MainActor @Test func silenceAfterwardsRestsOnScreen() async {
     let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
     c.summon()
-    await waitUntil { c.state == .hidden }
+    await waitUntil { c.state == .idle }
+    #expect(c.state == .idle)
+    c.summon()   // "Hey Lara" while resting
+    #expect(c.state == .listening)
+    c.toggle()   // Right Shift closes her
     #expect(c.state == .hidden)
 }
 
@@ -131,8 +135,8 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     let brain = FakeBrain(events: [.text("never")])
     let (c, mic, _, _) = make(utterances: 3, transcripts: ["Thank you.", "Thanks for watching!", "um"], brain: brain)
     c.summon()
-    await waitUntil { c.state == .hidden }
-    #expect(c.state == .hidden)
+    await waitUntil { c.state == .idle }
+    #expect(c.state == .idle)
     #expect(mic.starts == 2)
     #expect(brain.asked.isEmpty)
 }

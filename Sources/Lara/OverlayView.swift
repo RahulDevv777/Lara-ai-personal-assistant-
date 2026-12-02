@@ -13,6 +13,10 @@ struct OverlayView: View {
         HStack(alignment: .bottom, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 if let s = model.status { Text(s).font(.caption).foregroundStyle(.secondary) }
+                if lara.state == .idle {
+                    Text("Say \"Hey \(model.config.persona.name)\" or click me to talk. Right Shift closes me.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if !lara.heard.isEmpty {
                     Text(lara.heard).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -56,7 +60,9 @@ struct OverlayView: View {
 
             OrbView(state: lara.state, level: lara.level)
                 .frame(width: 84, height: 84)
-                .onTapGesture { Task { await lara.stopTalking() } }
+                .onTapGesture {
+                    if lara.state == .idle { lara.summon() } else { Task { await lara.stopTalking() } }
+                }
         }
         .padding(8)
     }

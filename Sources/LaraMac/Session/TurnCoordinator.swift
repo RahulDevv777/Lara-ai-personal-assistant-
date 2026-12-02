@@ -2,7 +2,8 @@ import Foundation
 import LaraCore
 
 public enum LaraState: Equatable, Sendable {
-    case hidden, listening, thinking, speaking
+    /// idle: on screen, resting, waiting for "Hey Lara" (or a click) to listen again.
+    case hidden, idle, listening, thinking, speaking
     case error(String)
 }
 
@@ -44,13 +45,13 @@ public final class TurnCoordinator: ObservableObject {
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
                 idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
-        self.makeDetector = detector ?? { SilenceDetector(maxNoSpeech: idleTimeout) }
+        self.makeDetector = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
     }
 
     // MARK: controls
 
     public func summon() {
-        guard state == .hidden || isError else { return }
+        guard state == .hidden || state == .idle || isError else { return }
         session += 1; ignoredInRow = 0
         heard = ""; reply = ""; chips = []
         startListening()
@@ -64,6 +65,12 @@ public final class TurnCoordinator: ObservableObject {
         Task { await speech.stop() }
         state = .hidden
         level = 0
+    }
+
+    /// Stays on screen but stops listening until "Hey Lara" or a click.
+    public func rest() {
+        stopMic()
+        state = .idle
     }
 
     public func toggle() {
@@ -118,7 +125,7 @@ public final class TurnCoordinator: ObservableObject {
                     self.transcribe(samples, session: s)
                     return
                 case .gaveUp?:
-                    self.dismiss()
+                    self.rest()
                     return
                 default: break
                 }
@@ -155,7 +162,7 @@ public final class TurnCoordinator: ObservableObject {
             .split(separator: " ").joined(separator: " ")
         if Self.fillers.contains(bare) {
             ignoredInRow += 1
-            if ignoredInRow >= 2 { ignoredInRow = 0; dismiss() } else { startListening() }
+            if ignoredInRow >= 2 { ignoredInRow = 0; rest() } else { startListening() }
             return
         }
         ignoredInRow = 0

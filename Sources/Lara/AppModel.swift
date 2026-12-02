@@ -172,13 +172,13 @@ final class AppModel: ObservableObject {
 
     /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
     private func stateChanged(_ state: LaraState) {
-        let want = state == .hidden && config.voice.wakeWord
+        let want = (state == .hidden || state == .idle) && config.voice.wakeWord
         if want, wake == nil, !askingSpeech {
             askingSpeech = true
             Task {
                 let allowed = await AppleWakeWord.requestPermission()
                 askingSpeech = false
-                guard coordinator.state == .hidden, config.voice.wakeWord, wake == nil else { return }
+                guard coordinator.state == .hidden || coordinator.state == .idle, config.voice.wakeWord, wake == nil else { return }
                 guard allowed else { status = "\"Hey \(config.persona.name)\" needs Speech Recognition permission (Settings, Permissions)."; return }
                 let w = AppleWakeWord(name: config.persona.name)
                 do {
