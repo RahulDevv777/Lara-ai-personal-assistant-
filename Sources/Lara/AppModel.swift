@@ -82,6 +82,8 @@ final class AppModel: ObservableObject {
     private let speech: SpeechQueue
     private let transcriber = WhisperTranscriber()
     private let log: ActivityLog?
+    /// What the owner told Lara to remember. If the file can't open, she works without it.
+    private let memory: MemoryStore?
     private var hotkey: HotkeyMonitor?
     private var wake: AppleWakeWord?
     private var askingSpeech = false
@@ -95,11 +97,12 @@ final class AppModel: ObservableObject {
         self.config = config
         router = Router(config: config.routing)
         log = try? ActivityLog(url: LaraConfig.defaultURL.deletingLastPathComponent().appendingPathComponent("activity.sqlite"))
+        memory = try? MemoryStore(url: LaraConfig.defaultURL.deletingLastPathComponent().appendingPathComponent("memory.sqlite"))
         synth = SwitchableSynth(KokoroSynthesizer(voice: config.voice.voice, speed: Float(config.voice.speed)))
         speech = SpeechQueue(synth: synth, out: AudioPlayer())
         brain = AgentBrain(loop: AgentLoop(router: router, client: { _ in nil }, registry: ToolRegistry([]),
                                            gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
-                           system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen)
+                           system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen, memory: memory)
         coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain)
         confirmer.voice = coordinator
         voiceInUse = (config.voice.voice, config.voice.speed)
@@ -129,7 +132,7 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let tools = MacTools.all(screen: screen)
+        let tools = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0)] } ?? [])
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                              registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,

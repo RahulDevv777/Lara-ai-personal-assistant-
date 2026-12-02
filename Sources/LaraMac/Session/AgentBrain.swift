@@ -9,12 +9,13 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     private var system: String
     private var actionsEnabled: Bool
     private let screen: ScreenSource
+    private let memory: MemoryStore?
     private var history: [ChatMessage] = []
     private var turn = 0
     private let maxHistory = 40
 
-    public init(loop: AgentLoop, system: String, actionsEnabled: Bool, screen: ScreenSource) {
-        self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled; self.screen = screen
+    public init(loop: AgentLoop, system: String, actionsEnabled: Bool, screen: ScreenSource, memory: MemoryStore? = nil) {
+        self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled; self.screen = screen; self.memory = memory
     }
 
     /// Settings changed: use the new loop and prompt from the next message on.
@@ -30,7 +31,10 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             turn += 1
             return (self.loop, self.system, actionsEnabled, history, turn)
         }
-        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts)
+        // The owner's own words, kept for this turn: the only thing a fact may be made from.
+        await memory?.heard(text, turn: n)
+        let remembered = await memory?.stateLines() ?? []
+        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered)
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let out = await loop.run(system: system, history: past, user: user, turn: n, onEvent: onEvent)
         lock.withLock {
@@ -44,6 +48,15 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     /// read by `inspect`) cut short, so later questions don't send ever-bigger requests and stall the model.
     static func forHistory(_ m: ChatMessage) -> ChatMessage {
         var copy = withoutImages(m)
+        // Remembered facts are sent fresh each time, so old copies (and forgotten ones) don't pile up.
+        if m.role == .user {
+            copy.parts = copy.parts.map { part in
+                guard case .text(let t) = part, t.hasPrefix("<state>"), let end = t.range(of: "</state>") else { return part }
+                let state = t[..<end.lowerBound].split(separator: "\n", omittingEmptySubsequences: false)
+                    .filter { !$0.hasPrefix("memory ") }.joined(separator: "\n")
+                return .text(state + (state.hasSuffix("\n") ? "" : "\n") + t[end.lowerBound...])
+            }
+        }
         let limit = 600
         guard m.role == .tool, copy.text.count > limit else { return copy }
         copy.parts = [.text(String(copy.text.prefix(limit)) + " …[cut; ask again to re-read]")]

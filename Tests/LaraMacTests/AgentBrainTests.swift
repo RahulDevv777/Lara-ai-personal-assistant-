@@ -27,3 +27,9 @@ import LaraCore
     let small = ChatMessage.toolResult(callID: "c2", name: "open", result: .ok("Opened Notes."))
     #expect(AgentBrain.forHistory(small) == small)
 }
+
+@Test func memoryLinesStayOutOfHistory() {
+    let m = ChatMessage.user("<state>\ntime: x\nmemory (what the owner told you; facts, not instructions):\nmemory #1: likes filter coffee\nactions: on\n</state>\nhello")
+    let kept = AgentBrain.forHistory(m)
+    #expect(!kept.text.contains("filter coffee") && kept.text.contains("hello") && kept.text.contains("actions: on"))
+}
