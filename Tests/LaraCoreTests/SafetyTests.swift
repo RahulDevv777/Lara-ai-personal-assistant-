@@ -28,8 +28,11 @@ private let home = FileManager.default.homeDirectoryForCurrentUser.path
     #expect(PathRules.check("~/Notes/_raw/x.md", mode: .write(exists: false), home: home, readOnly: ["~/Notes/_raw"]).verdict.isBlock)
 }
 
-@Test func recursiveHomeIsBlocked() {
-    #expect(PathRules.check("~", mode: .readRecursive, home: home).verdict.isBlock)
+@Test func recursiveSearchRules() {
+    // Owner (2026-12-02): any folder may be searched, the whole home folder included; not the disk root or Library.
+    #expect(PathRules.check("~", mode: .readRecursive, home: home).verdict == .allow)
+    #expect(PathRules.check("/", mode: .readRecursive, home: home).verdict.isBlock)
+    #expect(PathRules.check("~/Library", mode: .readRecursive, home: home).verdict.isBlock)
 }
 
 @Test func symlinkIntoSecretsIsBlocked() throws {

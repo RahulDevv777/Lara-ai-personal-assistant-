@@ -69,7 +69,8 @@ public enum PathRules {
         case .read, .readRecursive:
             if hit(privateData) { return done(.block("\(path) is another app's private data.")) }
             if mode == .readRecursive {
-                let broad = ["/", "/Users", normalize(home, home: home), realHome, normalize(home, home: home) + "/Library"]
+                // The whole home folder may be searched (owner, 2026-12-02); the disk root and Library may not.
+                let broad = ["/", "/Users", "/System", "/Library", normalize(home, home: home) + "/Library", realHome + "/Library"]
                 if both.contains(where: broad.contains) {
                     return done(.block("Searching all of \(path) is too broad. Pick a specific folder."))
                 }
@@ -103,7 +104,23 @@ public enum PathRules {
             if c == "." || c.isEmpty { continue }
             if c == ".." { _ = parts.popLast() } else { parts.append(c) }
         }
-        return "/" + parts.joined(separator: "/")
+        return withRealSpaces("/" + parts.joined(separator: "/"), raw: path)
+    }
+
+    /// Folder and file names can end in spaces ("SHOPORA AI "), which the trimming above or the model may
+    /// drop. Where a name doesn't exist but the same name with trailing spaces does, that one is used (BUGS #24).
+    static func withRealSpaces(_ abs: String, raw: String) -> String {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: abs) { return abs }
+        var out = ""
+        for part in abs.split(separator: "/", omittingEmptySubsequences: true) {
+            var name = out + "/" + part
+            if !fm.fileExists(atPath: name) {
+                for pad in [" ", "  "] where fm.fileExists(atPath: name + pad) { name += pad; break }
+            }
+            out = name
+        }
+        return out.isEmpty ? "/" : out
     }
 
     /// Where an absolute path really leads, following symlinks. For a path that doesn't exist yet,

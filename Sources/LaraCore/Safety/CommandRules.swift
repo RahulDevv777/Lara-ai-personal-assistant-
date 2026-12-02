@@ -48,6 +48,8 @@ public enum CommandRules {
 
         // 3. Every piece must be a known read-only command used read-only.
         for words in pieces {
+            // What a checked redirect leaves behind as its own piece: "/dev/null", or "1" from "2>&1".
+            if words == ["/dev/null"] || words.allSatisfy({ $0.allSatisfy(\.isNumber) }) { continue }
             guard let name = words.first, !name.contains("="), readOnly.contains(name) else { return ask }
             if !readOnlyUse(name, Array(words.dropFirst())) { return ask }
         }

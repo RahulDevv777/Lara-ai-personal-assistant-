@@ -31,7 +31,10 @@ public enum AppleTools {
                                                             notes: a["notes"]?.stringValue, allDay: allDay))
                     return .ok("Added \"\(title)\": " + (allDay ? show(start, allDay: true) + ", all day." : "\(show(start)) until \(show(end))."))
                 default:
-                    guard let from = date(a["from"] ?? .string("")), let to = date(a["to"] ?? .string("")), to > from else {
+                    // A date-only end means the whole of that day ("from 6 Dec to 6 Dec" is all of 6 Dec).
+                    let toRaw = a["to"]?.stringValue ?? ""
+                    let toDate = date(.string(toRaw)).map { toRaw.contains("T") || toRaw.contains(" ") ? $0 : $0.addingTimeInterval(86_400) }
+                    guard let from = date(a["from"] ?? .string("")), let to = toDate, to > from else {
                         return .failed("Give from and to. \(DateArg.hint)")
                     }
                     let list = try await calendar.events(from: from, to: to).sorted { $0.start < $1.start }

@@ -82,3 +82,12 @@ private func tool(_ list: [ToolSpec], _ n: String) -> ToolSpec { list.first { $0
     let r = try await tool(tools(cal), "calendar").run(.object(["action": .string("add"), "title": .string("Call"), "start": .string("2026-12-03T15:00"), "end": .string("")]), ctx)
     #expect(r.status == .ok && cal.added.count == 1)
 }
+
+// Owner report (BUGS #24): "list from 2026-12-06 to 2026-12-06" failed; a date-only end means the whole day.
+@Test func oneDayRangeWorks() async throws {
+    let cal = FakeCalendar()
+    let d = { DateArg.parse($0, timeZone: ist)! }
+    cal.events = [EventInfo(id: "1", title: "Dentist", start: d("2026-12-06T10:00"), end: d("2026-12-06T11:00"), location: nil, calendar: "Home", allDay: false)]
+    let r = try await tool(tools(cal), "calendar").run(.object(["action": .string("list"), "from": .string("2026-12-06"), "to": .string("2026-12-06")]), ctx)
+    #expect(r.status == .ok && r.text.contains("Dentist"))
+}
