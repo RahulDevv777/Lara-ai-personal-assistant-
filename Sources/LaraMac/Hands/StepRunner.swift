@@ -11,7 +11,7 @@ public protocol AppDriver: Sendable {
     func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws
     func click(at point: CGPoint) async throws
     /// Where some words appear in the app's window, by reading the screenshot (Vision), in screen points.
-    func findTextOnScreen(_ words: String, app: String) async throws -> CGPoint?
+    func findTextOnScreen(_ words: String, app: String) async throws -> (point: CGPoint, text: String)?
 }
 
 /// One thing to do in an app.
@@ -65,7 +65,9 @@ public struct StepRunner: Sendable {
     static let fieldRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"]
     static let pickerRoles: Set<String> = ["AXPopUpButton", "AXComboBox", "AXMenuButton"]
 
-    public func run(_ steps: [Step], target: String) async -> ToolResult {
+    /// `approvedRisky`: the owner already said yes to risky clicks for this batch. Without it, a step whose
+    /// actual target turns out to be risky (words "Now" landing on "Buy Now") is refused.
+    public func run(_ steps: [Step], target: String, approvedRisky: Bool = false) async -> ToolResult {
         var done: [String] = []
         var unverified = false
         var app = target
@@ -88,17 +90,23 @@ public struct StepRunner: Sendable {
             let nearFrames = step.near.flatMap { n in found.controls.filter { TextMatch.normal($0.0.text).contains(TextMatch.normal(n)) }.compactMap(\.0.frame) } ?? []
             func node(for c: UIControl) -> UINode? { found.controls.first { $0.0.id == c.id }?.1 }
             func needFront() async -> String? { await driver.bringToFront(app) ? nil : "\(app) isn't in front, so I didn't type or click there." }
+            func riskyRefusal(_ actual: String) -> String? {
+                guard !approvedRisky, RiskyLabels.kind(of: actual) != nil else { return nil }
+                return "That would click \"\(actual)\", which needs your OK first. Ask again naming \"\(actual)\"."
+            }
 
             do {
                 switch step.kind {
                 case .clickText:
                     guard let words = step.text, !words.isEmpty else { return await finish(.failed, "click_text needs text.") }
                     if let m = TextMatch.best(words, in: found.controls.map(\.0), nearFrames: nearFrames), let n = node(for: m.control) {
+                        if let why = riskyRefusal(m.control.text) { return await finish(.failed, why) }
                         try n.press()
                         done.append("clicked \"\(m.control.text)\"" + (m.note.map { " (\($0))" } ?? ""))
-                    } else if let p = try await driver.findTextOnScreen(words, app: app) {
+                    } else if let hit = try await driver.findTextOnScreen(words, app: app) {
+                        if let why = riskyRefusal(hit.text) { return await finish(.failed, why) }
                         if let why = await needFront() { return await finish(.failed, why) }
-                        try await driver.click(at: p)
+                        try await driver.click(at: hit.point)
                         done.append("clicked the words \"\(words)\" on screen")
                     } else {
                         return await finish(.failed, "I can't find \"\(words)\" in \(app).")
@@ -125,14 +133,22 @@ public struct StepRunner: Sendable {
                         return await finish(.failed, "I can't find a menu called \"\(fieldWords)\" in \(app).")
                     }
                     try n.press()
-                    let menu = UITree.collect(from: n).controls + ((try? await driver.window(target)).map { UITree.collect(from: $0.root).controls } ?? [])
-                    let items = menu.filter { $0.0.role == "AXMenuItem" || $0.0.role == "AXCell" }
-                    guard let item = TextMatch.best(option, in: items.map(\.0)), let itemNode = items.first(where: { $0.0.id == item.control.id && $0.0.text == item.control.text })?.1 else {
+                    // Menus can take a moment to open: look in the menu itself for up to a second.
+                    var picked: (UIControl, UINode)?
+                    for _ in 0..<6 {
+                        let items = UITree.collect(from: n).controls.filter { $0.0.role == "AXMenuItem" }
+                        if let best = TextMatch.best(option, in: items.map(\.0)) { picked = items.first { $0.0.id == best.control.id }; break }
+                        try await Task.sleep(for: .milliseconds(200))
+                    }
+                    guard let (item, itemNode) = picked else {
+                        try? await driver.key("escape")
                         return await finish(.failed, "\"\(option)\" isn't in the \(m.control.text) menu.")
                     }
+                    if let why = riskyRefusal(item.text) { try? await driver.key("escape"); return await finish(.failed, why) }
                     try itemNode.press()
-                    done.append("chose \"\(item.control.text)\" in \"\(m.control.text)\"")
+                    done.append("chose \"\(item.text)\" in \"\(m.control.text)\"")
                 case .scroll:
+                    if let why = await needFront() { return await finish(.failed, why) }
                     try await driver.scroll(step.direction ?? "down", amount: max(1, min(step.amount ?? 5, 50)), in: window.root.frame)
                     done.append("scrolled \(step.direction ?? "down")")
                 case .key:

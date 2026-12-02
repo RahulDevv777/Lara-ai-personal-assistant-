@@ -26,3 +26,18 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     let schema = tool("operate").declaration.parameters.jsonValue()
     #expect(schema["properties"]?["steps"]?["items"]?["properties"]?["do"]?["enum"]?.arrayValue?.count == Step.Kind.allCases.count)
 }
+
+@Test func submittingKeysAndPointClicksAsk() {
+    #expect(tool("operate").classify(args(#"{"steps":[{"do":"key","key":"return"}]}"#)) != .act)
+    #expect(tool("operate").classify(args(#"{"steps":[{"do":"key","key":"cmd+return"}]}"#)) != .act)
+    #expect(tool("operate").classify(args(#"{"steps":[{"do":"click_at","x":1,"y":2}]}"#)) != .act)
+    #expect(tool("operate").classify(args(#"{"steps":[{"do":"type","text":"hi\n"}]}"#)) != .act)
+    #expect(tool("operate").classify(args(#"{"steps":[{"do":"key","key":"cmd+a"}]}"#)) == .act)
+}
+
+@Test func passwordAppsBlockedByBundle() {
+    #expect(HandsTools.blocksApp(bundleID: "com.1password.1password", name: "1Password 8"))
+    #expect(HandsTools.blocksApp(bundleID: "com.apple.keychainaccess", name: "Keychain Access"))
+    #expect(HandsTools.blocksApp(bundleID: "com.apple.Passwords", name: "Passwords"))
+    #expect(!HandsTools.blocksApp(bundleID: "com.apple.Safari", name: "Safari"))
+}

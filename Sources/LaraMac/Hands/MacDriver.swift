@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import ApplicationServices
 import ScreenCaptureKit
 import Vision
@@ -20,6 +21,8 @@ public struct MacDriver: AppDriver {
             return apps.first { $0.localizedName?.lowercased() == t } ?? apps.first { $0.localizedName?.lowercased().hasPrefix(t) == true }
         }
         guard let found, found.processIdentifier != me else { throw HandsError("\(target) isn't open. Open it first.") }
+        // Checked on the app actually found (also when the target was "front"), every step.
+        if HandsTools.blocksApp(bundleID: found.bundleIdentifier, name: found.localizedName) { throw HandsError(HandsTools.offReason) }
         return found
     }
 
@@ -60,6 +63,11 @@ public struct MacDriver: AppDriver {
 
     public func key(_ combo: String) async throws {
         guard let k = KeyCombo.parse(combo), let code = Self.keyCodes[k.key] else { throw HandsError("I don't know the key \(combo).") }
+        // Key codes follow key positions on a US keyboard; on other layouts a letter shortcut could be another key
+        // (cmd+a becomes cmd+q on AZERTY), so those are refused.
+        if k.key.count == 1, k.cmd || k.ctrl || k.option, !Self.usLayout() {
+            throw HandsError("Your keyboard layout isn't US, so I won't press letter shortcuts like \(combo). Use the menus instead.")
+        }
         var flags = CGEventFlags()
         if k.cmd { flags.insert(.maskCommand) }
         if k.shift { flags.insert(.maskShift) }
@@ -71,6 +79,13 @@ public struct MacDriver: AppDriver {
             e.post(tap: .cghidEventTap)
         }
         try await Task.sleep(for: .milliseconds(60))
+    }
+
+    static func usLayout() -> Bool {
+        guard let src = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let raw = TISGetInputSourceProperty(src, kTISPropertyInputSourceID) else { return false }
+        let id = Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
+        return ["com.apple.keylayout.US", "com.apple.keylayout.ABC", "com.apple.keylayout.USExtended", "com.apple.keylayout.British", "com.apple.keylayout.Australian", "com.apple.keylayout.Canadian"].contains(id)
     }
 
     public func type(_ text: String) async throws {
@@ -88,7 +103,6 @@ public struct MacDriver: AppDriver {
     }
 
     public func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws {
-        if let f = frame { CGWarpMouseCursorPosition(CGPoint(x: f.midX, y: f.midY)) }
         let n = Int32(amount)
         let (dy, dx): (Int32, Int32) = switch direction.lowercased() {
         case "up": (n, 0)
@@ -96,7 +110,11 @@ public struct MacDriver: AppDriver {
         case "right": (0, -n)
         default: (-n, 0)
         }
-        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)?.post(tap: .cghidEventTap)
+        // Posted at the window's centre without moving the owner's pointer.
+        if let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) {
+            if let f = frame { e.location = CGPoint(x: f.midX, y: f.midY) }
+            e.post(tap: .cghidEventTap)
+        }
         try await Task.sleep(for: .milliseconds(150))
     }
 
@@ -107,7 +125,7 @@ public struct MacDriver: AppDriver {
         try await Task.sleep(for: .milliseconds(100))
     }
 
-    public func findTextOnScreen(_ words: String, app name: String) async throws -> CGPoint? {
+    public func findTextOnScreen(_ words: String, app name: String) async throws -> (point: CGPoint, text: String)? {
         let a = try await app(name)
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let windows = content.windows.filter { $0.owningApplication?.processID == a.processIdentifier && $0.windowLayer == 0 }
@@ -119,13 +137,14 @@ public struct MacDriver: AppDriver {
         request.recognitionLevel = .accurate
         try VNImageRequestHandler(cgImage: image).perform([request])
         let want = TextMatch.normal(words)
-        let hits = (request.results ?? []).compactMap { obs -> CGRect? in
+        let hits = (request.results ?? []).compactMap { obs -> (CGRect, String)? in
             guard let s = obs.topCandidates(1).first?.string, TextMatch.normal(s).contains(want) else { return nil }
-            return obs.boundingBox
+            return (obs.boundingBox, s)
         }
-        guard let box = hits.first else { return nil }
+        // An exact match beats words that merely contain the request ("end" must not pick "Send").
+        guard let (box, text) = hits.first(where: { TextMatch.normal($0.1) == want }) ?? hits.first else { return nil }
         let f = window.frame
-        return CGPoint(x: f.minX + box.midX * f.width, y: f.minY + (1 - box.midY) * f.height)
+        return (CGPoint(x: f.minX + box.midX * f.width, y: f.minY + (1 - box.midY) * f.height), text)
     }
 
     /// Open windows, front first, as "App — Title".

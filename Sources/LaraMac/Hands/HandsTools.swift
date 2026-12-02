@@ -5,13 +5,47 @@ import LaraCore
 public enum HandsTools {
     /// Apps Lara never reads or works: password managers and herself.
     static let handsOff = ["keychain access", "passwords", "1password", "bitwarden", "lastpass", "dashlane", "lara"]
+    static let blockedBundles = ["com.apple.keychainaccess", "com.apple.passwords", "com.agilebits", "com.1password",
+                                 "com.bitwarden", "com.lastpass", "com.dashlane", "ai.lara.app"]
+    static let offReason = "That app holds passwords or is me, so I don't read or work it."
 
-    static func isHandsOff(_ target: String?) -> Bool {
-        guard let t = target?.lowercased().trimmingCharacters(in: .whitespaces), !t.isEmpty else { return false }
-        return handsOff.contains { t == $0 || t.hasPrefix($0 + " ") }
+    static func isHandsOff(_ name: String?) -> Bool {
+        guard let t = name?.lowercased().trimmingCharacters(in: .whitespaces), !t.isEmpty else { return false }
+        return handsOff.contains { t == $0 || t.hasPrefix($0 + " ") || $0.hasPrefix(t) && t.count >= 4 }
     }
 
-    static let offReason = "That app holds passwords or is me, so I don't read or work it."
+    /// Whether an app is off limits, by bundle id, or by name.
+    public static func blocksApp(bundleID: String?, name: String?) -> Bool {
+        if let b = bundleID?.lowercased(), blockedBundles.contains(where: { b == $0 || b.hasPrefix($0 + ".") }) { return true }
+        return isHandsOff(name)
+    }
+
+    /// Steps that can send or submit without a risky word: Return/Enter, a click at a point, typing a line break.
+    static func submits(_ s: Step) -> Bool {
+        switch s.kind {
+        case .clickAt: return true
+        case .key: return KeyCombo.parse(s.key ?? "").map { ["return", "enter"].contains($0.key) } ?? false
+        case .type: return (s.text ?? "").contains("\n") || (s.text ?? "").contains("\r")
+        default: return false
+        }
+    }
+
+    static func classifyOperate(_ a: JSONValue) -> RiskClass {
+        let target = a["target"]?.stringValue
+        if isHandsOff(target) { return .blocked(offReason) }
+        let steps = (a["steps"]?.arrayValue ?? []).compactMap(Step.parse)
+        if steps.count > 30 { return .blocked("That's too many steps for one go; split it up.") }
+        let app = (target?.isEmpty == false && target?.lowercased() != "front") ? target! : "the front app"
+        for s in steps where s.kind == .clickText || s.kind == .choose {
+            let words = (s.kind == .choose ? s.option : s.text) ?? ""
+            if RiskyLabels.kind(of: words) != nil { return .outward(.riskyClick, summary: "Click \"\(words)\" in \(app)?") }
+        }
+        if let s = steps.first(where: submits) {
+            let what = s.kind == .clickAt ? "Click a spot" : s.kind == .key ? "Press \(s.key ?? "Return")" : "Type a line break"
+            return .outward(.riskyClick, summary: "\(what) in \(app)? It may send or submit something.")
+        }
+        return .act
+    }
 
     public static func make(driver: AppDriver, listWindows: @escaping @Sendable () async -> [String]) -> [ToolSpec] {
         let windows = ToolSpec(
@@ -51,25 +85,16 @@ public enum HandsTools {
         let operate = ToolSpec(
             declaration: ToolDeclaration(
                 name: "operate",
-                description: "Work an app for the owner: a list of steps run in order in one app. Prefer click_text and fill by visible words (no inspect needed when you know the words); choose picks from a menu; key presses keys (cmd shortcuts on a Mac); type types into the focused field. Put a whole task in one call. The result shows the window afterwards; check it. After sending or posting, look at the screen to confirm.",
+                description: "Work an app for the owner: a list of steps run in order in one app. Prefer click_text and fill by visible words (no inspect needed when you know the words); choose picks from a menu; key presses keys (cmd shortcuts on a Mac); type types into the focused field. Put a whole task in one call. For a web search, open the search page's address instead of typing into a box. The result shows the window afterwards; check it. After sending or posting, look at the screen to confirm.",
                 parameters: .object(["target": .string("front (default) or an app name"), "steps": .array(of: stepSchema)], required: ["steps"])),
             timeout: .seconds(90),
-            classify: { a in
-                let target = a["target"]?.stringValue
-                if isHandsOff(target) { return .blocked(offReason) }
-                let steps = (a["steps"]?.arrayValue ?? []).compactMap(Step.parse)
-                if steps.count > 30 { return .blocked("That's too many steps for one go; split it up.") }
-                let app = (target?.isEmpty == false && target?.lowercased() != "front") ? target! : "the front app"
-                for s in steps where s.kind == .clickText || s.kind == .choose {
-                    let words = (s.kind == .choose ? s.option : s.text) ?? ""
-                    if RiskyLabels.kind(of: words) != nil { return .outward(.riskyClick, summary: "Click \"\(words)\" in \(app)?") }
-                }
-                return .act
-            },
+            classify: { a in classifyOperate(a) },
             run: { a, _ in
                 let steps = (a["steps"]?.arrayValue ?? []).compactMap(Step.parse)
                 guard !steps.isEmpty else { return .failed("No steps I understand.") }
-                return await StepRunner(driver: driver).run(steps, target: a["target"]?.stringValue ?? "front")
+                // This only runs after the safety gate: an outward batch means the owner already said yes.
+                let approved: Bool = { if case .outward = classifyOperate(a) { return true }; return false }()
+                return await StepRunner(driver: driver).run(steps, target: a["target"]?.stringValue ?? "front", approvedRisky: approved)
             })
 
         return [windows, inspect, operate]

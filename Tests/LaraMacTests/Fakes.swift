@@ -121,11 +121,12 @@ final class FakeNode: UINode, @unchecked Sendable {
     var children: [UINode] = []
     var pressed = 0, focused = 0
     var acceptsValue = true
+    var onPress: (() -> Void)?
 
     init(_ role: String, title: String? = nil, value: String? = nil, children: [UINode] = []) {
         self.role = role; self.title = title; self.value = value; self.children = children
     }
-    func press() throws { pressed += 1 }
+    func press() throws { pressed += 1; onPress?() }
     func setValue(_ s: String) throws { if acceptsValue { value = s } }
     func focus() throws { focused += 1 }
 }
@@ -135,6 +136,7 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
     var trees: [FakeNode]
     var front = true
     var visionPoint: CGPoint?
+    var visionText = "Subscribe"
     private(set) var keys: [String] = [], typed: [String] = [], clicks: [CGPoint] = []
     private var served = 0
     init(_ trees: [FakeNode]) { self.trees = trees }
@@ -147,5 +149,5 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
     func type(_ text: String) async throws { typed.append(text) }
     func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws {}
     func click(at point: CGPoint) async throws { clicks.append(point) }
-    func findTextOnScreen(_ words: String, app: String) async throws -> CGPoint? { visionPoint }
+    func findTextOnScreen(_ words: String, app: String) async throws -> (point: CGPoint, text: String)? { visionPoint.map { ($0, visionText) } }
 }

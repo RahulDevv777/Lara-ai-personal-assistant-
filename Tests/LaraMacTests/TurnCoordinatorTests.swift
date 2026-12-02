@@ -155,3 +155,15 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
     #expect(await c.ask("Delete it?") == nil)
 }
+
+@MainActor @Test func askGivesWayToListening() async {
+    let (c, mic, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    let asking = Task { await c.ask("Send?") }
+    try? await Task.sleep(for: .milliseconds(30))
+    c.summon()
+    let start = Date()
+    let answer = await asking.value
+    #expect(answer == nil)
+    #expect(Date().timeIntervalSince(start) < 0.3)
+    #expect(c.state == .listening && mic.starts >= 2)
+}

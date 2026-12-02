@@ -8,7 +8,7 @@ private func step(_ json: String) -> Step { Step.parse(try! JSONValue(parsing: j
 
 @Test func clickTextPressesMatch() async {
     let send = FakeNode("AXButton", title: "Send")
-    let r = await StepRunner(driver: FakeDriver([win([send])])).run([step(#"{"do":"click_text","text":"Send"}"#)], target: "front")
+    let r = await StepRunner(driver: FakeDriver([win([send])])).run([step(#"{"do":"click_text","text":"Send"}"#)], target: "front", approvedRisky: true)
     #expect(send.pressed == 1 && r.status == .ok)
 }
 
@@ -69,4 +69,39 @@ private func step(_ json: String) -> Step { Step.parse(try! JSONValue(parsing: j
     #expect(KeyCombo.parse("Return")?.key == "return")
     #expect(KeyCombo.parse("hyper+x") == nil)
     #expect(KeyCombo.parse("cmd+banana") == nil)
+}
+
+@Test func riskyActualTargetNeedsApproval() async {
+    let buy = FakeNode("AXButton", title: "Buy Now")
+    let r = await StepRunner(driver: FakeDriver([win([buy])])).run([step(#"{"do":"click_text","text":"Now"}"#)], target: "front")
+    #expect(r.status == .failed && buy.pressed == 0)
+    let ok = await StepRunner(driver: FakeDriver([win([buy])])).run([step(#"{"do":"click_text","text":"Now"}"#)], target: "front", approvedRisky: true)
+    #expect(ok.status == .ok && buy.pressed == 1)
+}
+
+@Test func riskyScreenWordsNeedApproval() async {
+    let d = FakeDriver([win([])]); d.visionPoint = CGPoint(x: 5, y: 5); d.visionText = "Send"
+    let r = await StepRunner(driver: d).run([step(#"{"do":"click_text","text":"end"}"#)], target: "front")
+    #expect(r.status == .failed && d.clicks.isEmpty)
+}
+
+@Test func chooseWaitsForMenuAndIgnoresCells() async {
+    let popup = FakeNode("AXPopUpButton", title: "Country")
+    let cell = FakeNode("AXCell", title: "India")
+    let item = FakeNode("AXMenuItem", title: "India")
+    popup.onPress = { DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { popup.children = [FakeNode("AXMenu", children: [item])] } }
+    let r = await StepRunner(driver: FakeDriver([win([popup, cell])])).run([step(#"{"do":"choose","field":"Country","option":"India"}"#)], target: "front")
+    #expect(r.status == .ok && item.pressed == 1 && cell.pressed == 0)
+}
+
+@Test func scrollNeedsFront() async {
+    let d = FakeDriver([win([])]); d.front = false
+    let r = await StepRunner(driver: d).run([step(#"{"do":"scroll","direction":"down"}"#)], target: "front")
+    #expect(r.status == .failed)
+}
+
+@Test func walkStopsAtNodeBudget() {
+    let deep = (0..<50).map { _ in FakeNode("AXGroup", children: (0..<200).map { _ in FakeNode("AXGroup") }) }
+    let r = UITree.controls(from: win(deep), maxNodes: 3000)
+    #expect(r.truncated)
 }

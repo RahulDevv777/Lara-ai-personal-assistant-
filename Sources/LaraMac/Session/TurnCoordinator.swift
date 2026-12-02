@@ -101,18 +101,25 @@ public final class TurnCoordinator: ObservableObject {
         stopMic()
         await speech.say(question)
         await speech.finish()
+        if Task.isCancelled { return nil }
         var detector = makeDetector()
         var samples: [Float] = []
         let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
         do { try mic.start { cont.yield($0) } } catch { return nil }
+        // The mic is shared: anything else that needs it (listening again, a click on the card) ends this.
+        micOn = true
+        askStream = cont
         var ended = false
-        for await chunk in stream {
-            samples += chunk
-            let e = detector.feed(chunk)
-            if e == .utteranceEnded { ended = true; break }
-            if e == .gaveUp { break }
-        }
-        mic.stop()
+        await withTaskCancellationHandler {
+            for await chunk in stream {
+                samples += chunk
+                let e = detector.feed(chunk)
+                if e == .utteranceEnded { ended = true; break }
+                if e == .gaveUp { break }
+            }
+        } onCancel: { cont.finish() }
+        if askStream != nil { askStream = nil; stopMic() }
+        if Task.isCancelled { return nil }
         guard ended, let text = try? await transcriber.transcribe(samples) else { return nil }
         switch ControlWord.detect(text, awaitingAnswer: true) {
         case .yes?: return true
@@ -158,7 +165,10 @@ public final class TurnCoordinator: ObservableObject {
         }
     }
 
+    private var askStream: AsyncStream<[Float]>.Continuation?
+
     private func stopMic() {
+        if let a = askStream { askStream = nil; a.finish() }
         if micOn { mic.stop(); micOn = false }
         micTask?.cancel(); micTask = nil
         level = 0

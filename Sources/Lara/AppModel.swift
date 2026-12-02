@@ -8,6 +8,8 @@ import LaraMac
 final class OverlayConfirmer: ObservableObject, Confirmer {
     @Published var question: String?
     weak var voice: TurnCoordinator?
+    private var asked = 0
+    private var listening: Task<Void, Never>?
     private var waiting: CheckedContinuation<Bool, Never>?
 
     nonisolated func confirm(_ question: String) async -> Bool {
@@ -18,10 +20,12 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
                     self.waiting?.resume(returning: false)
                     self.waiting = c
                     self.question = question
+                    self.asked += 1
+                    let id = self.asked
                     // The owner can also just say yes or no.
                     if let voice = self.voice {
-                        Task { @MainActor in
-                            if let yes = await voice.ask(question), self.question == question { self.answer(yes) }
+                        self.listening = Task { @MainActor in
+                            if let yes = await voice.ask(question), self.asked == id, self.question != nil { self.answer(yes) }
                         }
                     }
                 }
@@ -32,6 +36,7 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
     }
 
     func answer(_ yes: Bool) {
+        listening?.cancel(); listening = nil
         waiting?.resume(returning: yes); waiting = nil
         question = nil
     }
