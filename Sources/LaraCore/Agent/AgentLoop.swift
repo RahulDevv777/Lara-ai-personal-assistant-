@@ -92,14 +92,20 @@ public struct AgentLoop: Sendable {
                                 case .toolCall(let c): got.add(call: c)
                                 case .usage(let i, let o): NSLog("[lara] usage in=%d out=%d", i, o)
                                 case .finished(let reason): NSLog("[lara] model %@ finished: %@", ref.description, reason)
+                                case .working: got.touch()
                                 }
                             }
                             return true
                         }
                         g.addTask {
-                            try await Task.sleep(for: limit)
-                            if got.spoke { try await Task.sleep(for: limit * 2) }
-                            return false
+                            // Times out on silence since the last thing the model sent (review I6), with an
+                            // overall cap so a model that dribbles forever still ends.
+                            let started = ContinuousClock.now
+                            while true {
+                                try await Task.sleep(for: limit / 4)
+                                if ContinuousClock.now - got.lastActivity > limit { return false }
+                                if ContinuousClock.now - started > max(limit * 6, .seconds(120)) { return false }
+                            }
                         }
                         let r = try await g.next() ?? false
                         g.cancelAll()
@@ -348,9 +354,12 @@ private final class Race: @unchecked Sendable {
 final class StepSoFar: @unchecked Sendable {
     private let lock = NSLock()
     private var t = "", c: [ToolCall] = [], s = false
+    private var last = ContinuousClock.now
     var text: String { lock.withLock { t } }
     var calls: [ToolCall] { lock.withLock { c } }
     var spoke: Bool { lock.withLock { s } }
-    func add(text: String) { lock.withLock { t += text; s = true } }
-    func add(call: ToolCall) { lock.withLock { c.append(call); s = true } }
+    var lastActivity: ContinuousClock.Instant { lock.withLock { last } }
+    func touch() { lock.withLock { last = .now } }
+    func add(text: String) { lock.withLock { t += text; s = true; last = .now } }
+    func add(call: ToolCall) { lock.withLock { c.append(call); s = true; last = .now } }
 }

@@ -283,3 +283,27 @@ final class SilentModel: ModelClient, @unchecked Sendable {
 @Test func busyModelHandsOverQuickly() {
     #expect(LoopLimits().stepTimeout <= .seconds(20))
 }
+
+// Review I6 (BUGS #28): a model that's busy (thinking, writing a long tool call) is not cut off while
+// it keeps sending; only real silence counts.
+final class TrickleModel: ModelClient, @unchecked Sendable {
+    let providerID = "trickle"
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelEvent, Error> {
+        AsyncThrowingStream { c in
+            let t = Task {
+                for _ in 0..<8 { try? await Task.sleep(for: .milliseconds(100)); c.yield(.working) }
+                c.yield(.text("Here's the long answer."))
+                c.finish()
+            }
+            c.onTermination = { _ in t.cancel() }
+        }
+    }
+}
+
+@Test func aBusyModelIsNotCutOff() async {
+    var limits = LoopLimits(); limits.stepTimeout = .milliseconds(300)
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ref)), client: { _ in TrickleModel() }, registry: ToolRegistry([]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), limits: limits)
+    let out = await run(l)
+    #expect(out.status == .completed && out.finalText == "Here's the long answer.")
+}

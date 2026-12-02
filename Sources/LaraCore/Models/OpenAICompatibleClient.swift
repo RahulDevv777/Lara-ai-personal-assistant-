@@ -107,6 +107,7 @@ public struct OpenAICompatibleClient: ModelClient {
                             cont.yield(.usage(input: u["prompt_tokens"]?.intValue ?? 0, output: u["completion_tokens"]?.intValue ?? 0))
                         }
                         guard let choice = json["choices"]?[0] else { continue }
+                        cont.yield(.working)
                         let delta = choice["delta"]
                         if let text = delta?["content"]?.stringValue {
                             let shown = think.push(text)

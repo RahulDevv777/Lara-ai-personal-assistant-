@@ -76,4 +76,6 @@ public enum ModelEvent: Sendable, Equatable {
     case toolCall(ToolCall)
     case usage(input: Int, output: Int)
     case finished(String)
+    /// The model is still sending (thinking, or building a tool call): not silent, so not timed out.
+    case working
 }
