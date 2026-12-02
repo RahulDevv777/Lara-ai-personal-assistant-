@@ -53,6 +53,8 @@ on their Mac. Regressions are the worst possible outcome.
 - Only email sends, delete, pay/buy, overwrite and risky commands ask. Password apps and secret files are never touched.
 - One bundle ID (`ai.lara.app`). Aim: one stable signing identity (BUG-02); ask before touching the keychain.
 - Models live in `~/Library/Application Support/Lara/`. Keys stay in the Keychain; never print, paste or type them.
+- Memory is `memory.sqlite` there. Private things are refused in code (`LaraCore/Memory/MemoryFilter.swift`), and a fact
+  must come from the owner's own words. Never weaken either. The GitHub repo is public: placeholder data only.
 
 ## When stuck
 - After 2 failed fix attempts on one bug, STOP. Report evidence, what's ruled out, and the option to go back.

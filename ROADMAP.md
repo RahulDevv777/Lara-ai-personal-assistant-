@@ -5,19 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 1:05 AM)
+## ▶ WHERE WE STOPPED (2026-12-03, about 1:30 AM)
 
-- **M3 accepted. BUG-16 fix installed 01:00** (`e49a227`); watching for new crash reports.
-- Owner: "Let's clear the bug 16 and then let's go to M4." **M4 is in planning; no M4 code yet.**
-- Mic locked as git tag `mic-locked-v1`. BUG-13: owner accepted, no fix.
-- GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: keep real names, numbers and keys out of new files.
+- **Current: M4.1 (told facts), installed 01:26 (`6b72a5c`), waiting for the owner's check** (`docs/verification/m4.md`).
+- Design approved with changes: `docs/superpowers/specs/2026-12-03-memory-design.md` §0.
+- BUG-16 fix installed 01:00; watching for crash reports. Mic locked as git tag `mic-locked-v1`.
+- GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
   Commits since the last push are local only.
 
 ### Next steps, in order
-1. First M4 slice: **Memory** (told facts + learning on her own, with restrictions). Design written:
-   `docs/superpowers/specs/2026-12-03-memory-design.md`, **waiting for the owner's approval**. Then the plan, then code.
-2. Build one slice, install, owner checks it, record in `docs/verification/m4.md`. Then the next slice.
-3. Anything where Lara speaks or listens without a Right Shift turn touches the locked mic: ask first.
+1. Owner runs the M4.1 sheet. Fix only what fails.
+2. **M4.2 learning on her own** (owner's words and tool names only; repeated requests; stop/start; capped side calls).
+3. **M4.3 task know-how** (hints only, never replayed). Then the other M4 parts.
 
 ### Files involved
 | Area | Files | May change? |
@@ -63,7 +62,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: planning (no code yet)
+## M4 — Memory and doing things on her own — 🔶 NOW: M4.1 installed, waiting for the owner's check
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
