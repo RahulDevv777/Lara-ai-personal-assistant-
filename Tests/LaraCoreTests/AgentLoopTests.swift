@@ -253,3 +253,33 @@ final class SilentModel: ModelClient, @unchecked Sendable {
     let end = try #require(try await log.recent(limit: 10).first { $0.kind == .toolEnd })
     #expect(end.data["why"] == .string("I can't find ~/Desktop/SHOPORA AI."))
 }
+
+// Owner report (BUGS #23): "in a continuous loop doing the task, never answering me back".
+@Test func repeatedFailuresStopAndExplain() async {
+    // A model that keeps trying things that fail.
+    let steps: [[Result<ModelEvent, ProviderError>]] = (1...10).map { i in [call("c\(i)", "poke", .object(["n": .number(Double(i))]))] }
+    let m = ScriptedModel(steps: steps + [[.success(.text("never"))]])
+    let poke = tool("poke", risk: .act, schema: .object(["n": .number()])) { _ in .failed("That button isn't there.") }
+    let (l, _, _) = loop([ref: m], tools: [poke])
+    let out = await run(l)
+    guard case .stopped = out.status else { Issue.record("expected stopped, got \(out.status)"); return }
+    #expect(m.requests.count <= 4)
+    #expect(out.finalText.contains("That button isn't there."))
+}
+
+@Test func aTurnHasATimeLimit() async {
+    var limits = LoopLimits(); limits.turnBudget = .milliseconds(300)
+    let slow = tool("slow", risk: .act, schema: .object(["n": .number()])) { _ in try await Task.sleep(for: .milliseconds(120)); return .ok("done a bit") }
+    let steps: [[Result<ModelEvent, ProviderError>]] = (1...10).map { i in [call("c\(i)", "slow", .object(["n": .number(Double(i))]))] }
+    let m = ScriptedModel(steps: steps)
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ref)), client: { _ in m }, registry: ToolRegistry([slow]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), limits: limits)
+    let started = Date()
+    let out = await run(l)
+    #expect(Date().timeIntervalSince(started) < 1.5)
+    guard case .stopped = out.status else { Issue.record("expected stopped, got \(out.status)"); return }
+}
+
+@Test func busyModelHandsOverQuickly() {
+    #expect(LoopLimits().stepTimeout <= .seconds(20))
+}

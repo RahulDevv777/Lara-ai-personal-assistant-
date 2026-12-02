@@ -32,7 +32,11 @@ public struct LoopLimits: Sendable {
     public var maxResultChars = 12_000
     /// How long a model may stay silent before Lara gives up on it and tries the backup.
     /// Once it has started answering it gets three times this in all.
-    public var stepTimeout: Duration = .seconds(45)
+    public var stepTimeout: Duration = .seconds(20)
+    /// The longest one request may take before Lara stops and tells the owner where she got to.
+    public var turnBudget: Duration = .seconds(90)
+    /// Steps in a row where everything failed before Lara stops and says what's in the way.
+    public var maxFailStreak = 3
     public init() {}
 }
 
@@ -61,6 +65,9 @@ public struct AgentLoop: Sendable {
         var seen: [String: Int] = [:]
         var totalCalls = 0
         var ownerSaidNo = false
+        var failStreak = 0
+        let clock = ContinuousClock(), started = clock.now
+        func overTime() -> Bool { clock.now - started > limits.turnBudget }
         func end(_ status: TurnOutcome.Status, _ text: String) -> TurnOutcome { TurnOutcome(messages: new, finalText: text, status: status) }
         func stopped(_ why: String) -> TurnOutcome { end(.stopped(why), why) }
         func failed(_ why: String) -> TurnOutcome { end(.failed(why), why) }
@@ -153,6 +160,17 @@ public struct AgentLoop: Sendable {
 
             let (results, declined) = await runCalls(calls, turn: turn, onEvent: onEvent)
             if declined { ownerSaidNo = true }
+            // Never loop on without answering (BUGS #23): stop when stuck or when it's taking too long.
+            failStreak = results.allSatisfy { $0.status == .failed } ? failStreak + 1 : 0
+            if failStreak >= limits.maxFailStreak, !Task.isCancelled {
+                for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
+                let why = results.last.map { String($0.text.prefix(160)) } ?? ""
+                return stopped("I'm stuck, so I stopped trying. The last problem: \(why)")
+            }
+            if overTime(), !Task.isCancelled {
+                for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
+                return stopped("That was taking too long, so I stopped here. Say \"keep going\" if you want me to carry on.")
+            }
             for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
             if Task.isCancelled { return stopped("Stopped.") }
         }
