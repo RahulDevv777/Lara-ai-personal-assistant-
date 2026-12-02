@@ -142,18 +142,18 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
 @MainActor @Test func spokenYesAllows() async {
     let (c, _, _, out) = make(utterances: 1, transcripts: ["Yes please."], brain: FakeBrain(events: []))
     let answer = await c.ask("Send it to Priya?")
-    #expect(answer == true)
+    #expect(answer == .yes)
     #expect(out.played == ["Send it to Priya?"])
 }
 
 @MainActor @Test func spokenNoRefuses() async {
     let (c, _, _, _) = make(utterances: 1, transcripts: ["no"], brain: FakeBrain(events: []))
-    #expect(await c.ask("Delete it?") == false)
+    #expect(await c.ask("Delete it?") == .no)
 }
 
 @MainActor @Test func silenceLeavesItToTheCard() async {
     let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
-    #expect(await c.ask("Delete it?") == nil)
+    #expect(await c.ask("Delete it?") == .nothing)
 }
 
 @MainActor @Test func askGivesWayToListening() async {
@@ -163,7 +163,40 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     c.summon()
     let start = Date()
     let answer = await asking.value
-    #expect(answer == nil)
+    #expect(answer == .nothing)
     #expect(Date().timeIntervalSince(start) < 0.3)
     #expect(c.state == .listening && mic.starts >= 2)
+}
+
+// Owner report: during a yes/no question a new command ("leave that, open Messages") was thrown away.
+@MainActor @Test func aNewCommandDuringAQuestionIsKept() async {
+    let (c, _, _, _) = make(utterances: 1, transcripts: ["Leave that and open Messages."], brain: FakeBrain(events: []))
+    #expect(await c.ask("Click a spot?") == .other("Leave that and open Messages."))
+}
+
+@MainActor @Test func takeOverStopsTheOldJobAndStartsTheNewOne() async {
+    let brain = FakeBrain(events: [.text("Working on it.")])
+    let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: brain)
+    c.summon()
+    c.takeOver("Open Messages")
+    await waitUntil { brain.asked.contains("Open Messages") }
+    #expect(brain.asked.last == "Open Messages")
+}
+
+// Owner report: "close this up and open Messages" while she was working was never heard.
+@MainActor @Test func aCommandWhileSheWorksTakesOver() async {
+    let brain = FakeBrain(events: [], delay: .seconds(2))
+    let (c, _, _, _) = make(utterances: 2, transcripts: ["play some music", "leave that and open Messages"], brain: brain)
+    c.summon()
+    await waitUntil { brain.asked.count >= 2 }
+    #expect(brain.asked == ["play some music", "leave that and open Messages"])
+    #expect(brain.cancelled)
+}
+
+@MainActor @Test func noiseWhileSheWorksDoesNotInterrupt() async {
+    let brain = FakeBrain(events: [], delay: .milliseconds(600))
+    let (c, _, _, _) = make(utterances: 2, transcripts: ["play some music", "Thank you."], brain: brain)
+    c.summon()
+    try? await Task.sleep(for: .milliseconds(900))
+    #expect(brain.asked == ["play some music"] && !brain.cancelled)
 }

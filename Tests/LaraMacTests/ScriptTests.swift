@@ -55,3 +55,26 @@ private let evil = "\" & (do shell script \"echo pwned\") & \""
     let out = try await Script.run("on run argv\nset s to \"\"\nrepeat 9000 times\nset s to s & \"0123456789\"\nend repeat\nreturn s\nend run", args: [], timeout: .seconds(20))
     #expect(out.count == 90_000 && Date().timeIntervalSince(started) < 15)
 }
+
+@Test func gmailDraftOpensOneFilledComposeWindow() async throws {
+    let opened = Box<[URL]>([])
+    let tools = NotesMail.make(run: ScriptSpy().runner, openURL: { u in opened.update { $0.append(u) }; return true })
+    let mail = tools.first { $0.name == "mail" }!
+    let a: JSONValue = .object(["action": .string("draft"), "via": .string("gmail"), "to": .string("priya@example.com"),
+                                "subject": .string("Lunch & plans"), "body": .string("See you at 1?\nThanks")])
+    #expect(mail.classify(a) == .act)
+    let r = try await mail.run(a, ToolContext(turn: 1, callID: "c"))
+    let u = try #require(opened.get().first)
+    #expect(opened.get().count == 1 && r.status == .ok)
+    let q = URLComponents(url: u, resolvingAgainstBaseURL: false)!.queryItems!
+    #expect(u.host == "mail.google.com")
+    #expect(q.first { $0.name == "to" }?.value == "priya@example.com")
+    #expect(q.first { $0.name == "su" }?.value == "Lunch & plans")
+    #expect(q.first { $0.name == "body" }?.value == "See you at 1?\nThanks")
+}
+
+@Test func appleMailFailureSuggestsGmail() async throws {
+    let failing: Script.Runner = { _, _ in throw HandsError("Mail got an error: no accounts") }
+    let r = try await NotesMail.make(run: failing).first { $0.name == "mail" }!.run(.object(["action": .string("recent")]), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && r.text.contains("gmail"))
+}

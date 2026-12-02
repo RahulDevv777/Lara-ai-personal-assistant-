@@ -27,7 +27,11 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
                     self.listening = Task { @MainActor in
                         let yes: Bool
                         if let voice = self.voice {
-                            yes = await YesNo.byVoice(question) { await voice.ask($0) }
+                            yes = await YesNo.byVoice(question, ask: { await voice.ask($0) }, onOther: { text in
+                                // Their new command wins: answer this question no, then start it.
+                                self.answer(false)
+                                voice.takeOver(text)
+                            })
                         } else {
                             try? await Task.sleep(for: .seconds(60)); yes = false
                         }

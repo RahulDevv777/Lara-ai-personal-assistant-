@@ -151,3 +151,11 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
     func click(at point: CGPoint) async throws { clicks.append(point) }
     func findTextOnScreen(_ words: String, app: String) async throws -> (point: CGPoint, text: String)? { visionPoint.map { ($0, visionText) } }
 }
+
+final class Box<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T
+    init(_ v: T) { value = v }
+    func get() -> T { lock.withLock { value } }
+    func update(_ f: (inout T) -> Void) { lock.withLock { f(&value) } }
+}

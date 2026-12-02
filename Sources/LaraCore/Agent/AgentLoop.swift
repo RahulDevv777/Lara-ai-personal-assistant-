@@ -60,6 +60,7 @@ public struct AgentLoop: Sendable {
         var i = 0
         var seen: [String: Int] = [:]
         var totalCalls = 0
+        var ownerSaidNo = false
         func end(_ status: TurnOutcome.Status, _ text: String) -> TurnOutcome { TurnOutcome(messages: new, finalText: text, status: status) }
         func stopped(_ why: String) -> TurnOutcome { end(.stopped(why), why) }
         func failed(_ why: String) -> TurnOutcome { end(.failed(why), why) }
@@ -137,6 +138,11 @@ public struct AgentLoop: Sendable {
             if Task.isCancelled { return stopBeforeRunning("Stopped.") }
             if calls.isEmpty { return end(.completed, text) }
 
+            // The owner said no: the model may answer in words, but tries nothing else (no asking again).
+            if ownerSaidNo {
+                for c in calls { new.append(.toolResult(callID: c.id, name: c.name, result: .failed("Not run: the owner said no."))) }
+                return stopped(text.isEmpty ? "Okay, I'll leave that." : text)
+            }
             for c in calls {
                 let key = c.name + "|" + c.arguments.encoded()
                 seen[key, default: 0] += 1
@@ -145,7 +151,8 @@ public struct AgentLoop: Sendable {
             totalCalls += calls.count
             if totalCalls > limits.maxToolCalls { return stopBeforeRunning("That took too many steps, so I stopped. Here's where I got to.") }
 
-            let results = await runCalls(calls, turn: turn, onEvent: onEvent)
+            let (results, declined) = await runCalls(calls, turn: turn, onEvent: onEvent)
+            if declined { ownerSaidNo = true }
             for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
             if Task.isCancelled { return stopped("Stopped.") }
         }
@@ -172,7 +179,7 @@ public struct AgentLoop: Sendable {
 
     /// Runs a step's calls. Neighbouring read-only calls run together; anything that changes things runs
     /// alone, in the order the model gave. Results come back in call order.
-    private func runCalls(_ calls: [ToolCall], turn: Int, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> [ToolResult] {
+    private func runCalls(_ calls: [ToolCall], turn: Int, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool) {
         let prepared = calls.map(prepare)
         var results = [ToolResult?](repeating: nil, count: calls.count)
         var declined = false
@@ -223,13 +230,13 @@ public struct AgentLoop: Sendable {
                         results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)
                     } else {
                         declined = true
-                        results[idx] = .failed("The owner said no, so this was not done.")
+                        results[idx] = .failed("The owner said no, so this was not done. Don't try another way; just say you left it.")
                     }
                 }
             }
             idx += 1
         }
-        return results.map { $0 ?? .failed("Not run.") }
+        return (results.map { $0 ?? .failed("Not run.") }, declined)
     }
 
     private func execute(_ spec: ToolSpec, _ args: JSONValue, _ call: ToolCall, turn: Int,

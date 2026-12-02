@@ -217,3 +217,25 @@ final class SilentModel: ModelClient, @unchecked Sendable {
     let out = await run(l)
     #expect(out.status == .completed && out.finalText == "Here you go")
 }
+
+// MARK: after a "no" the turn ends (owner report: asked again and again after saying no)
+
+@Test func afterNoTheModelAnswersWithoutTools() async {
+    let ran = Box<[String]>([])
+    let m = ScriptedModel(steps: [[call("c1", "send")], [.success(.text("Okay, I left it."))]])
+    let (l, _, _) = loop([ref: m], tools: [tool("send", risk: .outward(.sendMessage, summary: "Send?"), ran: ran)], confirm: false)
+    let out = await run(l)
+    #expect(m.requests.count == 2)
+    #expect(out.status == .completed && out.finalText == "Okay, I left it.")
+}
+
+@Test func afterNoNothingElseIsTriedOrAsked() async {
+    let ran = Box<[String]>([])
+    // A model that keeps trying another way after the owner said no.
+    let m = ScriptedModel(steps: [[call("c1", "send")], [call("c2", "send", .object(["x": .string("again")]))], [.success(.text("x"))]])
+    let (l, _, confirmer) = loop([ref: m], tools: [tool("send", risk: .outward(.sendMessage, summary: "Send?"), ran: ran)], confirm: false)
+    let out = await run(l)
+    #expect(confirmer.asked.count == 1 && ran.get().isEmpty)
+    if case .stopped = out.status {} else { Issue.record("expected stopped, got \(out.status)") }
+    #expect(out.messages.last?.role == .tool)  // every call still answered
+}
