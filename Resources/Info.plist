@@ -24,6 +24,16 @@
 	<string>Lara listens when you call her.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Lara listens for "Hey Lara" on this Mac.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Lara reads your calendar and adds events when you ask.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Lara reads your calendar and adds events when you ask.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Lara reads and adds reminders when you ask.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Lara reads and adds reminders when you ask.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Lara looks people up when you ask her to message or email them.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Lara opens and controls apps when you ask.</string>
 </dict>
