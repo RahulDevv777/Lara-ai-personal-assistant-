@@ -20,9 +20,7 @@ public enum WebTools {
             run: { a, _ in
                 let q = a["query"]?.stringValue?.trimmingCharacters(in: .whitespaces) ?? ""
                 guard !q.isEmpty else { return .failed("What should I search for?") }
-                var c = URLComponents(string: "https://lite.duckduckgo.com/lite/")!
-                c.queryItems = [URLQueryItem(name: "q", value: q)]
-                let (data, _, _) = try await fetch(c.url!)
+                let (data, _, _) = try await fetch(searchURL(q))
                 let results = parseLite(String(decoding: data, as: UTF8.self))
                 guard !results.isEmpty else {
                     return .failed("The quiet search didn't give results (it may be limiting robots), so open the search in the browser instead.")
@@ -90,20 +88,94 @@ public enum WebTools {
         return u
     }
 
+    static func searchURL(_ q: String) -> URL {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "+&=?#")
+        return URL(string: "https://lite.duckduckgo.com/lite/?q=" + (q.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""))!
+    }
+
+    static let localSuffixes = [".local", ".localhost", ".lan", ".home.arpa", ".internal", ".localdomain", ".intranet", ".corp"]
+
     /// Why an address is off limits: not the web, or this Mac / the home network.
     static func refusal(_ s: String) -> String? {
-        guard let u = webURL(s), let host = u.host?.lowercased() else { return "That isn't a web address." }
-        let local = host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".localhost") || host == "0.0.0.0" || host == "::1" || host == "[::1]"
-            || host.hasPrefix("127.") || host.hasPrefix("10.") || host.hasPrefix("192.168.") || host.hasPrefix("169.254.")
-            || (host.hasPrefix("172.") && (Int(host.split(separator: ".").dropFirst().first ?? "") ?? 0) >= 16 && (Int(host.split(separator: ".").dropFirst().first ?? "") ?? 0) <= 31)
-        return local ? "I don't read pages on this Mac or the home network." : nil
+        guard let u = webURL(s), var host = u.host?.lowercased() else { return "That isn't a web address." }
+        let local = "I don't read pages on this Mac or the home network."
+        host = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        while host.hasSuffix(".") { host.removeLast() }
+        if host == "localhost" || !host.contains(".") && !host.contains(":") && Int(host) == nil && !host.hasPrefix("0x") { return local }
+        if localSuffixes.contains(where: { host.hasSuffix($0) }) { return local }
+        if let ip = numericIP(host), isPrivate(ip) { return local }
+        return nil
+    }
+
+    /// A host written as a number in any form inet_aton accepts ("2130706433", "0x7f000001", "127.1"), or an IPv6 address.
+    static func numericIP(_ host: String) -> String? {
+        var v4 = in_addr()
+        if inet_aton(host, &v4) != 0 {
+            var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            inet_ntop(AF_INET, &v4, &buf, socklen_t(buf.count))
+            return String(cString: buf)
+        }
+        var v6 = in6_addr()
+        return inet_pton(AF_INET6, host, &v6) == 1 ? host : nil
+    }
+
+    /// Loopback, private, link-local, carrier-grade NAT, unique-local or unspecified addresses.
+    public static func isPrivate(_ ip: String) -> Bool {
+        var v4 = in_addr()
+        if inet_pton(AF_INET, ip, &v4) == 1 {
+            let b = withUnsafeBytes(of: v4.s_addr) { Array($0) }
+            switch (b[0], b[1]) {
+            case (0, _), (10, _), (127, _): return true
+            case (169, 254), (192, 168): return true
+            case (172, 16...31), (100, 64...127): return true
+            default: return false
+            }
+        }
+        var v6 = in6_addr()
+        guard inet_pton(AF_INET6, ip, &v6) == 1 else { return true }
+        let b = withUnsafeBytes(of: v6) { Array($0) }
+        if b.allSatisfy({ $0 == 0 }) || (b[0..<15].allSatisfy { $0 == 0 } && b[15] == 1) { return true }
+        if b[0] & 0xfe == 0xfc || (b[0] == 0xfe && b[1] & 0xc0 == 0x80) { return true }
+        if b[0..<10].allSatisfy({ $0 == 0 }) && b[10] == 0xff && b[11] == 0xff { return isPrivate("\(b[12]).\(b[13]).\(b[14]).\(b[15])") }
+        return false
+    }
+
+    /// Whether a host name resolves to a private address (so a public-looking name can't reach the home network).
+    static func resolvesPrivate(_ host: String) -> Bool {
+        var hints = addrinfo(ai_flags: 0, ai_family: AF_UNSPEC, ai_socktype: SOCK_STREAM, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+        var res: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &res) == 0, let first = res else { return false }
+        defer { freeaddrinfo(res) }
+        var p: UnsafeMutablePointer<addrinfo>? = first
+        while let a = p {
+            var buf = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(a.pointee.ai_addr, a.pointee.ai_addrlen, &buf, socklen_t(buf.count), nil, 0, NI_NUMERICHOST) == 0,
+               isPrivate(String(cString: buf).split(separator: "%").first.map(String.init) ?? "") { return true }
+            p = a.pointee.ai_next
+        }
+        return false
+    }
+
+    /// Checks every redirect before it's followed.
+    final class Guard: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            guard let u = request.url, refusal(u.absoluteString) == nil, !resolvesPrivate(u.host ?? "") else { return nil }
+            return request
+        }
     }
 
     /// The real fetch: a browser-like user agent, 20 s timeout.
     public static let live: Fetch = { url in
         var r = URLRequest(url: url, timeoutInterval: 20)
         r.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
-        let (data, resp) = try await URLSession.shared.data(for: r)
+        if let h = url.host, url.host != "lite.duckduckgo.com", resolvesPrivate(h) {
+            throw URLError(.cannotConnectToHost, userInfo: [NSLocalizedDescriptionKey: "That name points to this Mac or the home network."])
+        }
+        let (bytes, resp) = try await URLSession.shared.bytes(for: r, delegate: Guard())
+        var data = Data()
+        for try await b in bytes { data.append(b); if data.count > maxPageBytes { break } }
         return (data, (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type"), resp.url ?? url)
     }
 }

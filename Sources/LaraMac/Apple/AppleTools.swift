@@ -26,7 +26,7 @@ public enum AppleTools {
                     guard let start = date(a["start"]) else { return .failed("I need the start. \(DateArg.hint)") }
                     let allDay = a["all_day"]?.boolValue == true
                     var end = start.addingTimeInterval(allDay ? 86_400 : 3_600)
-                    if let e = a["end"] { guard let d = date(e), d > start else { return .failed("The end must be after the start. \(DateArg.hint)") }; end = d }
+                    if let e = a["end"], !(e.stringValue ?? "").isEmpty { guard let d = date(e), d > start else { return .failed("The end must be after the start. \(DateArg.hint)") }; end = d }
                     _ = try await calendar.addEvent(NewEvent(title: title, start: start, end: end, location: a["location"]?.stringValue,
                                                             notes: a["notes"]?.stringValue, allDay: allDay))
                     return .ok("Added \"\(title)\": " + (allDay ? show(start, allDay: true) + ", all day." : "\(show(start)) until \(show(end))."))

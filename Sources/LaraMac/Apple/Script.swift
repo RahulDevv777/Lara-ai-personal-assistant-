@@ -9,23 +9,11 @@ public enum Script {
     public static let live: Runner = { source, args in try await run(source, args: args) }
 
     public static func run(_ source: String, args: [String], timeout: Duration = .seconds(30)) async throws -> String {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-"] + args
-        let input = Pipe(), output = Pipe(), errors = Pipe()
-        p.standardInput = input; p.standardOutput = output; p.standardError = errors
-        let done = ShellTools.Flag()
-        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-            p.terminationHandler = { _ in if done.set() { c.resume() } }
-            do { try p.run() } catch { if done.set() { c.resume(throwing: error) }; return }
-            input.fileHandleForWriting.write(Data(source.utf8))
-            try? input.fileHandleForWriting.close()
-            Task { try? await Task.sleep(for: timeout); if p.isRunning { p.terminate() } }
-        }
-        let out = String(decoding: (try? output.fileHandleForReading.readToEnd()) ?? Data(), as: UTF8.self)
-        let err = String(decoding: (try? errors.fileHandleForReading.readToEnd()) ?? Data(), as: UTF8.self)
-        guard p.terminationStatus == 0 else { throw HandsError(friendly(err)) }
-        return out.trimmingCharacters(in: .newlines)
+        let r = try await Spawn.run("/usr/bin/osascript", ["-"] + args, environment: ProcessInfo.processInfo.environment,
+                                    input: Data(source.utf8), timeout: timeout, maxBytes: 400_000)
+        if r.timedOut { throw HandsError("The app took too long (over \(Int(timeout.components.seconds)) s), so I stopped.") }
+        guard r.status == 0 else { throw HandsError(friendly(String(decoding: r.errors, as: UTF8.self))) }
+        return String(decoding: r.output, as: UTF8.self).trimmingCharacters(in: .newlines)
     }
 
     /// osascript's error in words the owner can act on.

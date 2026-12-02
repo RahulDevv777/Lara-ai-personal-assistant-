@@ -87,3 +87,17 @@ private let ctx = ToolContext(turn: 1, callID: "c")
     if case .outward(.delete, _) = fileTool("trash").classify(.object(["path": .string("~/Desktop/old.txt")])) {} else { Issue.record("trash should ask") }
     #expect(fileTool("trash").classify(.object(["path": .string("~/.ssh/id_rsa")])).isBlocked)
 }
+
+@Test func hardLinkedFilesAskBeforeAnyWrite() async throws {
+    let d = try tmpDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let real = d.appendingPathComponent("real.txt"), link = d.appendingPathComponent("link.txt")
+    try "x".write(to: real, atomically: true, encoding: .utf8)
+    try FileManager.default.linkItem(at: real, to: link)
+    let a: JSONValue = .object(["path": .string(link.path), "text": .string("y"), "append": .bool(true)])
+    if case .outward(.overwrite, _) = fileTool("write_file").classify(a) {} else { Issue.record("hard link should ask") }
+}
+
+@Test func trashSummaryShowsTheRealPlace() {
+    guard case .outward(_, let s) = fileTool("trash").classify(.object(["path": .string("~/Desktop/../Documents")])) else { Issue.record("should ask"); return }
+    #expect(s.contains("Documents") && !s.contains(".."))
+}

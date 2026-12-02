@@ -62,7 +62,13 @@ public enum FileTools {
                                      "append": .boolean("Add to the end of an existing file")], required: ["path", "text"])),
             classify: { a in
                 let path = a["path"]?.stringValue ?? ""
-                let exists = FileManager.default.fileExists(atPath: PathRules.normalize(path, home: home))
+                let full = PathRules.normalize(path, home: home)
+                let exists = FileManager.default.fileExists(atPath: full)
+                // A hard-linked file is also somewhere else (maybe a startup file): any write to it asks.
+                if exists, ((try? FileManager.default.attributesOfItem(atPath: full)[.referenceCount] as? Int) ?? 1) > 1 {
+                    if case .block(let r) = PathRules.check(path, mode: .write(exists: true), home: home, readOnly: readOnly).verdict { return .blocked(r) }
+                    return .outward(.overwrite, summary: "\(path) is also linked elsewhere. Change it anyway?")
+                }
                 switch PathRules.check(path, mode: .write(exists: exists && a["append"]?.boolValue != true), home: home, readOnly: readOnly).verdict {
                 case .block(let r): return .blocked(r)
                 case .ask(let q): return .outward(.overwrite, summary: q)
@@ -114,7 +120,8 @@ public enum FileTools {
             classify: { a in
                 let path = a["path"]?.stringValue ?? ""
                 if case .block(let r) = PathRules.check(path, mode: .write(exists: false), home: home, readOnly: readOnly).verdict { return .blocked(r) }
-                return .outward(.delete, summary: "Move \(path) to the Bin?")
+                let real = PathRules.resolved(PathRules.normalize(path, home: home)).replacingOccurrences(of: PathRules.resolved(home) + "/", with: "~/")
+                return .outward(.delete, summary: "Move \(real) to the Bin?")
             },
             run: { a, _ in
                 let path = PathRules.normalize(a["path"]?.stringValue ?? "", home: home)
@@ -133,8 +140,9 @@ public enum FileTools {
         guard let walker = FileManager.default.enumerator(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey],
                                                           options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
         var hits: [String] = [], walked = 0
+        let deadline = Date().addingTimeInterval(20)
         for case let u as URL in walker {
-            if walked >= 5000 || hits.count >= 50 { break }
+            if walked >= 5000 || hits.count >= 50 || Date() > deadline { break }
             walked += 1
             let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
             if v?.isDirectory == true {

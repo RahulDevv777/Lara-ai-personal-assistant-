@@ -9,7 +9,9 @@ public enum HTMLText {
     private static let tags = re(#"<[^>]+>"#)
     private static let title = re(#"<title\b[^>]*>(.*?)</title>"#)
 
-    public static func readable(_ html: String) -> (title: String, text: String) {
+    public static func readable(_ whole: String) -> (title: String, text: String) {
+        // The patterns below are slow on huge pages with unclosed tags, so only the first 1 MB is read.
+        let html = whole.count > 1_000_000 ? String(whole.prefix(1_000_000)) : whole
         let t = first(title, in: html).map { clean(decode($0)) } ?? ""
         var s = replace(comments, in: html, with: " ")
         s = replace(re(#"<head\b[^>]*>.*?</head\s*>"#), in: s, with: " ")

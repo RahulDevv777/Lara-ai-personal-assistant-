@@ -68,3 +68,22 @@ private let ctx = ToolContext(turn: 1, callID: "c")
     let r = try await search.run(.object(["query": .string("x")]), ctx)
     #expect(r.status == .failed && r.text.contains("open"))
 }
+
+@Test func sneakyLocalAddressesAreRefused() {
+    for u in ["http://2130706433/", "http://0x7f000001/", "http://0/", "http://localhost./", "http://[::ffff:127.0.0.1]/", "http://[fd00::1]/",
+              "http://[fe80::1]/", "http://100.64.1.1/", "http://router.lan/", "http://box.home.arpa/", "http://x.internal/", "http://172.20.0.1/"] {
+        #expect(WebTools.refusal(u) != nil, "\(u)")
+    }
+    #expect(WebTools.refusal("https://example.org") == nil)
+}
+
+@Test func privateAddressCheckIsNumeric() {
+    for ip in ["127.0.0.1", "10.1.2.3", "192.168.0.1", "172.16.0.1", "169.254.1.1", "100.100.1.1", "0.0.0.0", "::1", "fd12::1", "fe80::1", "::ffff:10.0.0.1"] {
+        #expect(WebTools.isPrivate(ip), "\(ip)")
+    }
+    for ip in ["8.8.8.8", "93.184.216.34", "2606:4700::1111"] { #expect(!WebTools.isPrivate(ip), "\(ip)") }
+}
+
+@Test func plusSignsSurviveInSearches() {
+    #expect(WebTools.searchURL("c++ tutorial").absoluteString.contains("c%2B%2B"))
+}

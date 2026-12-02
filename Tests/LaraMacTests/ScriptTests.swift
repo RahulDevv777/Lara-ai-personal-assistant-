@@ -49,3 +49,9 @@ private let evil = "\" & (do shell script \"echo pwned\") & \""
     let out = try await Script.run("on run argv\nreturn (item 1 of argv) & \"|\" & (item 2 of argv)\nend run", args: [evil, "two"])
     #expect(out == evil + "|two")
 }
+
+@Test func longScriptOutputDoesNotDeadlock() async throws {
+    let started = Date()
+    let out = try await Script.run("on run argv\nset s to \"\"\nrepeat 9000 times\nset s to s & \"0123456789\"\nend repeat\nreturn s\nend run", args: [], timeout: .seconds(20))
+    #expect(out.count == 90_000 && Date().timeIntervalSince(started) < 15)
+}

@@ -87,8 +87,10 @@ public final class EventKitStore: CalendarStore, @unchecked Sendable {
         guard let cal = store.defaultCalendarForNewReminders() else { throw HandsError("There's no Reminders list to add to.") }
         r.calendar = cal
         if let due {
-            r.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
-            r.addAlarm(EKAlarm(absoluteDate: due))
+            // A bare date (midnight) is a due day with no alert; a time gets an alert then.
+            let midnight = Calendar.current.startOfDay(for: due) == due
+            r.dueDateComponents = Calendar.current.dateComponents(midnight ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute], from: due)
+            if !midnight { r.addAlarm(EKAlarm(absoluteDate: due)) }
         }
         try store.save(r, commit: true)
         return r.calendarItemIdentifier

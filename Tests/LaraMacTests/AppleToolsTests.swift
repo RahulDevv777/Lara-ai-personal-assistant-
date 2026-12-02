@@ -76,3 +76,9 @@ private func tool(_ list: [ToolSpec], _ n: String) -> ToolSpec { list.first { $0
     let r = try await t.run(.object(["name": .string("priya")]), ctx).text
     #expect(r.contains("Priya Shah") && r.contains("+91 98765 43210") && r.contains("priya@example.com"))
 }
+
+@Test func emptyEndIsIgnored() async throws {
+    let cal = FakeCalendar()
+    let r = try await tool(tools(cal), "calendar").run(.object(["action": .string("add"), "title": .string("Call"), "start": .string("2026-12-03T15:00"), "end": .string("")]), ctx)
+    #expect(r.status == .ok && cal.added.count == 1)
+}

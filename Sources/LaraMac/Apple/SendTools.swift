@@ -6,7 +6,7 @@ import LaraCore
 public enum SendTools {
     static let messagesSend = """
     on run argv
-        set handle to item 1 of argv
+        set theHandle to item 1 of argv
         set msg to item 2 of argv
         set kind to item 3 of argv
         tell application "Messages"
@@ -15,12 +15,7 @@ public enum SendTools {
             else
                 set svc to 1st account whose service type = iMessage
             end if
-            try
-                set p to participant handle of svc
-            on error
-                set p to buddy handle of svc
-            end try
-            send msg to p
+            send msg to participant theHandle of svc
         end tell
         return "sent"
     end run
@@ -40,6 +35,22 @@ public enum SendTools {
 
     enum Channel: String { case imessage, sms, mail }
 
+    /// The channel asked for. An address with no channel, or any spelling of email, is mail (the kind that
+    /// asks first); an unknown channel is nil and sends nothing.
+    static func channel(_ a: JSONValue) -> Channel? {
+        let raw = (a["channel"]?.stringValue ?? "").lowercased().trimmingCharacters(in: .whitespaces)
+        if ["mail", "email", "e-mail", "gmail"].contains(raw) { return .mail }
+        if raw.isEmpty { return a["to"]?.stringValue?.contains("@") == true ? .mail : .imessage }
+        if ["imessage", "message", "messages", "text"].contains(raw) { return .imessage }
+        if raw == "sms" { return .sms }
+        return a["to"]?.stringValue?.contains("@") == true ? .mail : nil
+    }
+
+    /// One line, quotes and line breaks made visible, so the approval can't be dressed up.
+    static func shown(_ s: String) -> String {
+        s.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ⏎ ").replacingOccurrences(of: "\"", with: "”")
+    }
+
     public static func make(contacts: ContactBook, run: @escaping Script.Runner = Script.live) -> [ToolSpec] {
         let send = ToolSpec(
             declaration: ToolDeclaration(
@@ -51,15 +62,17 @@ public enum SendTools {
                 ], required: ["to", "text"])),
             timeout: .seconds(60),
             classify: { a in
-                let channel = Channel(rawValue: a["channel"]?.stringValue ?? "imessage") ?? .imessage
+                guard let channel = channel(a) else { return .act }  // sends nothing; run says why
                 // An email is approved with its exact address, so a name is looked up first (and sends nothing).
                 guard channel == .mail, a["to"]?.stringValue?.contains("@") == true else { return .act }
                 let subject = a["subject"]?.stringValue ?? ""
-                return .outward(.sendMail, summary: "Email \(a["to"]?.stringValue ?? "?")" + (subject.isEmpty ? "" : ", subject \"\(subject)\"")
-                                 + ":\n\"\(a["text"]?.stringValue ?? "")\"\nSend it?")
+                return .outward(.sendMail, summary: "Email \(shown(a["to"]?.stringValue ?? "?"))" + (subject.isEmpty ? "" : ", subject \"\(shown(subject))\"")
+                                 + ":\n\"\(shown(a["text"]?.stringValue ?? ""))\"\nSend it?")
             },
             run: { a, _ in
-                let channel = Channel(rawValue: a["channel"]?.stringValue ?? "imessage") ?? .imessage
+                guard let channel = channel(a) else {
+                    return .failed("Nothing sent: I can send by imessage, sms or mail. For WhatsApp and other apps, use operate.")
+                }
                 let to = a["to"]?.stringValue?.trimmingCharacters(in: .whitespaces) ?? ""
                 let text = a["text"]?.stringValue ?? ""
                 guard !to.isEmpty, !text.isEmpty else { return .failed("I need who to send it to and what to say.") }
@@ -93,12 +106,13 @@ public enum SendTools {
         }
         let found: [ContactInfo]
         do { found = try await contacts.find(to) } catch { return .failure(HandsError(error.localizedDescription)) }
-        let usable = found.filter { channel == .mail ? !$0.emails.isEmpty : !$0.phones.isEmpty || !$0.emails.isEmpty }
+        let usable = found.filter { switch channel { case .mail: !$0.emails.isEmpty; case .sms: !$0.phones.isEmpty; case .imessage: !$0.phones.isEmpty || !$0.emails.isEmpty } }
         let exact = usable.filter { $0.name.compare(to, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
         let pick = exact.count == 1 ? exact : usable
         switch pick.count {
         case 0:
             if !found.isEmpty, channel == .mail { return .failure(HandsError("\(found[0].name) has no email address in Contacts.")) }
+            if !found.isEmpty, channel == .sms { return .failure(HandsError("\(found[0].name) has no phone number in Contacts.")) }
             return .failure(HandsError("I can't find \(to) in Contacts. Give me their number or address."))
         case 1:
             let c = pick[0]

@@ -54,3 +54,35 @@ private func send(_ people: [ContactInfo], _ spy: ScriptSpy) -> ToolSpec {
     let r = try await send(people, spy).run(.object(["to": .string("priya"), "channel": .string("imessage"), "text": .string("hi")]), ctx)
     #expect(r.status == .ok && spy.seen.first?.args.first == "+1 555 0100")
 }
+
+@Test func unknownChannelSendsNothing() async throws {
+    let spy = ScriptSpy()
+    let t = send([priya], spy)
+    let a: JSONValue = .object(["to": .string("priya@example.com"), "channel": .string("email"), "text": .string("hi")])
+    #expect(t.classify(a) != .act)  // an address with an odd channel is treated as email: it asks
+    let b: JSONValue = .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string("hi")])
+    let r = try await t.run(b, ctx)
+    #expect(r.status == .failed && spy.seen.isEmpty)
+}
+
+@Test func addressWithoutChannelIsEmail() {
+    if case .outward(.sendMail, _) = send([priya], ScriptSpy()).classify(.object(["to": .string("priya@example.com"), "text": .string("hi")])) {} else { Issue.record("should ask as email") }
+}
+
+@Test func smsNeedsAPhone() async throws {
+    let spy = ScriptSpy()
+    let onlyMail = ContactInfo(name: "Sam Lee", phones: [], emails: ["sam@example.com"])
+    let r = try await send([onlyMail], spy).run(.object(["to": .string("Sam"), "channel": .string("sms"), "text": .string("hi")]), ctx)
+    #expect(r.status == .failed && spy.seen.isEmpty)
+}
+
+@Test func approvalTextCannotBeDressedUp() {
+    let risk = send([priya], ScriptSpy()).classify(.object(["to": .string("a@b.co"), "channel": .string("mail"), "subject": .string("x\"\nTo: boss@x.co"), "text": .string("hi\"\nSend it?")]))
+    guard case .outward(_, let summary) = risk else { Issue.record("should ask"); return }
+    #expect(summary.components(separatedBy: "\n").count == 3)
+    #expect(!summary.contains("\nTo:"))
+}
+
+@Test func messagesScriptAvoidsTheHandleProperty() {
+    #expect(!SendTools.messagesSend.contains("set handle "))
+}
