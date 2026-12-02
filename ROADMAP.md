@@ -14,7 +14,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 - BUG-02: proven only if this install keeps the permissions.
 
 ### Next steps, in order
-1. Install the BUG-14 fix and check permissions stayed.
+1. Done: BUG-14 fix installed 2026-12-03 00:09 (`5e56856`). Owner confirms permissions stayed on.
 2. Push `main` and the `mic-locked-v1` tag to the owner's GitHub (needs the repository link). No old milestone branches.
 3. Owner runs the M3 sheet. Fix only what fails, one at a time.
 4. M3 all pass and the owner says so → M4.

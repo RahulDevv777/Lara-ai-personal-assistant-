@@ -93,6 +93,8 @@ now always signs with it, never ad-hoc, and fails if the built app has no certif
 Checked: `build/Lara.app` → `identifier "ai.lara.app" and certificate leaf = H"0e67a5eb…"`; the installed app is still
 the ad-hoc `cdhash` one. The first install with it should need permissions granted once more; checklist R6 and
 M9 on the install after that prove they stay. Don't delete or recreate the certificate: a new one resets them again.
+**Second install 2026-12-03 00:09** (same certificate): no mismatch logged after it, so far. FIXED only once the
+owner sees the switches still on and `look` works without re-granting (M9).
 **Installed 2026-12-02 23:35** (`6f8f762`). Not yet FIXED: the owner has to grant permissions once, and the next
 install must show they stayed.
 
@@ -188,7 +190,7 @@ no fix wanted. (The code still has no block in `open`/`look`.)
 The owner reported all M2 tests as passing, so check with them what they saw.
 **Root cause:** not proven. Likely `operate` needs a window before running any step, even the key that makes one. Reproduce first.
 **Fix:** none yet; needs the owner's OK.
-**Update 2026-12-03 — FIXED-NOT-INSTALLED** (owner: "the bug 14 has really failed" — "hello from Lara" never appeared).
+**Update 2026-12-03 — installed 00:09 (`5e56856`), awaiting the owner's re-check** (owner: "the bug 14 has really failed" — "hello from Lara" never appeared).
 **Root cause (log rows 373–374 and code):** `StepRunner.run` read the window before every step and stopped without it,
 so even Cmd+N, which makes the window, was never pressed.
 **Fix:** `MacDriver.window` throws `NoWindowError`; the runner waits about 1 s for a window, and with none still runs
