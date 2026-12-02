@@ -33,16 +33,29 @@ public actor MemoryStore {
     }
 
     /// The owner's own words for a turn: the only thing a told fact may be made from.
+    /// "Stop learning" and "start learning" are done here, so they never depend on the model (BUG-19).
     public func heard(_ words: String, turn: Int) {
         said[turn] = words
         said = said.filter { $0.key > turn - 5 }
+        let command = #"^\W*((hey )?lara\W+)?(please )?(stop|start) learning( (on your own|by yourself|about me))?( (again|please))*\W*$"#
+        if let r = words.range(of: command, options: [.regularExpression, .caseInsensitive]) {
+            try? setLearning(words[r].lowercased().contains("start learning"))
+        }
+    }
+
+    /// This turn's words with the two before it, for "remember that". Private and message turns are left out.
+    private func recentWords(_ turn: Int) -> String {
+        let earlier = [turn - 2, turn - 1].compactMap { said[$0] }.filter { MemoryFilter.refusal($0) == nil && !Learner.isMessage($0) }
+        return (earlier + [said[turn] ?? ""]).joined(separator: ". ")
     }
 
     public enum Refused: Error, Equatable { case isPrivate(String), notYourWords, tooLong, empty }
 
     /// Saves a fact the owner asked for; one with the same topic replaces the old one.
     public func remember(topic: String, text: String, turn: Int) throws -> Fact {
-        let fact = try save(topic: topic, text: text, words: said[turn] ?? "", learned: false)
+        let fact: Fact
+        do { fact = try save(topic: topic, text: text, words: said[turn] ?? "", learned: false) }
+        catch Refused.notYourWords { fact = try save(topic: topic, text: text, words: recentWords(turn), learned: false) }
         try db.run("DELETE FROM forgotten WHERE topic = ?", [.text(fact.topic)])
         return fact
     }
@@ -63,16 +76,20 @@ public actor MemoryStore {
     /// Counts what the owner asks for (their words only, no model). True when it has just become something they often ask.
     public func noteRequest(_ words: String) -> Bool {
         guard learningOn, MemoryFilter.refusal(words) == nil else { return false }
-        // Plurals count as the same word: speech-to-text writes "song" or "songs" for one request (BUG-18).
-        let plain = MemoryFilter.telling(words).map { $0.count >= 4 && $0.hasSuffix("s") && !$0.hasSuffix("ss") ? String($0.dropLast()) : $0 }
-        let key = Set(plain).sorted().joined(separator: " ")
-        guard key.contains(" ") else { return false }
+        let asked = Habits.words(words)
+        guard asked.count >= 2 else { return false }
+        let key = asked.sorted().joined(separator: " ")
         let now = Date().timeIntervalSince1970
         _ = try? db.run("DELETE FROM requests WHERE at < ?", [.double(now - 30 * 86400)])
         _ = try? db.run("INSERT INTO requests(key, n, at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET n = n + 1, at = excluded.at",
                         [.text(key), .double(now)])
-        let n = Int((try? db.run("SELECT n FROM requests WHERE key = ?", [.text(key)]).first?.first) ?? "") ?? 0
+        // Every earlier wording of the same thing counts towards it.
+        let n = ((try? db.run("SELECT key, n FROM requests")) ?? [])
+            .filter { Habits.alike(asked, Habits.words($0[0])) }.reduce(0) { $0 + (Int($1[1]) ?? 0) }
         guard n >= Self.repeats else { return false }
+        // Noted once; and one the owner made her forget stays forgotten, however it is worded next.
+        let known = ((try? facts().map(\.topic)) ?? []) + ((try? db.run("SELECT topic FROM forgotten").map { $0[0] }) ?? [])
+        guard !known.contains(where: { $0.hasPrefix("often: ") && Habits.alike(asked, Habits.words(String($0.dropFirst(7)))) }) else { return false }
         return learn(topic: "often: " + key, text: "Often asks: " + String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(150)), words: words)
     }
 
@@ -131,11 +148,13 @@ public actor MemoryStore {
 
     /// The facts holding all these words. Only a single match is removed; with several, the owner picks.
     public func forget(words: String) throws -> [Fact] {
-        let want = MemoryFilter.words(words)
+        // By the meaningful words, plural or not: "I often ask for lofi song" finds "Often asks: … lofi songs".
+        var want = Habits.words(words)
+        if want.isEmpty { want = Set(MemoryFilter.words(words)) }
         guard !want.isEmpty else { return [] }
         let hits = try facts().filter { f in
-            let have = Set(MemoryFilter.words(f.topic + " " + f.text))
-            return want.allSatisfy(have.contains)
+            let all = f.topic + " " + f.text
+            return want.isSubset(of: Habits.words(all).union(MemoryFilter.words(all)))
         }
         if hits.count == 1 { _ = try forget(id: hits[0].id) }
         return hits

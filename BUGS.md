@@ -258,6 +258,10 @@ plainAndPluralWordingCountAsTheSameRequest failed on the old code; different req
 mishearings can still split a count. FIXED only after the owner's check on the Mac.
 **Owner (2026-12-03):** skip further checks of this part. Installed, not confirmed on the Mac; differently worded
 requests (three different songs) still count apart, as built.
+**Owner (2026-12-03):** "it has to remember on its own… do not remove the learning part… write the code that perfect."
+**Update:** requests are alike when most meaningful words match and one is specific (`Memory/Habits.swift`); every
+earlier wording counts, noted once, and a forgotten habit stays forgotten however worded. "Forget …" matches the same
+way. Tests use the wordings speech-to-text really wrote; they failed on the old code. Not yet seen in real use.
 
 ## BUG-19 — "Stop learning" and "Remember that…" left nothing saved in the M4.2 check — OPEN (found 2026-12-03 in the log)
 **Symptom:** no `stop_learning`, `start_learning` or second `remember` call is in the activity log, no such setting or
@@ -269,6 +273,9 @@ and the fact visible in memory.sqlite.
 **Owner (2026-12-03):** they did not ask her to remember the dosa line, so the "remember" part is withdrawn. "Stop
 learning" is still unexplained; the log can now show a refused call (BUG-17).
 **Owner (2026-12-03):** skip further tests. "Stop learning" stays unconfirmed.
+**Owner (2026-12-03):** "it has to remember on its own… do not remove the learning part… write the code that perfect."
+**Update:** "stop learning" / "start learning" said on their own are now done in code, not left to the model.
+Test stopLearningWorksWithoutTheModel failed on the old code. Not yet seen in real use.
 
 ## BUG-20 — A click step ran for 73 seconds until "Stopped." — OPEN, to confirm (seen 2026-12-03 01:47:56 in the log)
 **Symptom:** an `operate` call with two `click_text` steps in Safari did not finish; it ended when the next request
@@ -280,3 +287,7 @@ owner says in their request"). Nothing was saved. Not reported by the owner.
 **Root cause:** not proven. Likely the word check: the place name as heard and as the model wrote it did not match.
 **Fix:** none; the owner asked for no further tests now. Look here first if "remember" fails. **Verify:** a test with a
 misheard place name, then the same request on the Mac.
+**Owner (2026-12-03):** "it has to remember on its own… do not remove the learning part… write the code that perfect."
+**Update:** one cause is proven by a test: a fact said in one request and "remember that" in the next was always
+refused. The check now also looks at the two requests before, leaving out private and message ones. Still only the
+owner's words. Whether this was the 02:18 refusal is not proven.

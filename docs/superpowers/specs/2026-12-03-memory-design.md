@@ -14,6 +14,14 @@ Status: **approved by the owner 2026-12-03, with the changes below.** M4.1 is be
   extra model calls; only a capped list of facts is sent; a told fact must match the owner's own words of that
   request; M4.2 caps and skips side calls.
 
+## 0b. Owner's request, 2026-12-03 ("it has to remember on its own")
+
+- A told fact may use the owner's words of this request **and the two before it** (never private or message ones).
+- Similar wordings count as one habit.
+- The side call now runs for requests where the owner speaks about themselves (my, I, we, an email, a long number),
+  not every third request. Still after the answer, no tools, 40 a day, skipped while the model is resting.
+- "Stop learning" / "start learning" are done in code.
+
 ## 1. Intent
 
 Owner (2026-12-03): remember what they ask her to, and also pick things up herself, "so next time it can perform way

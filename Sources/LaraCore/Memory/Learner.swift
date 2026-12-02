@@ -9,9 +9,8 @@ public actor Learner {
     private let client: @Sendable (ModelRef) -> ModelClient?
     private let log: ActivityLog?
     private var job: Task<Void, Never>?
-    private var eligibleSinceCall = Learner.every
     private var day = "", callsToday = 0
-    static let every = 3, dailyCalls = 40
+    static let dailyCalls = 40
 
     public init(store: MemoryStore, router: Router, client: @escaping @Sendable (ModelRef) -> ModelClient?, log: ActivityLog? = nil) {
         self.store = store; self.router = router; self.client = client; self.log = log
@@ -34,21 +33,29 @@ public actor Learner {
     /// are already handled by the memory tool.
     static func mayLearn(words: String, tools: [String]) -> Bool {
         if tools.contains("send_message") || tools.contains("memory") { return false }
-        let messageOrDictation = #"^\W*((hey )?lara\W+)?((please|can you|could you) )?(send|text|message|reply|whatsapp|email|mail|tell|dm|type|write|draft|post)\b|\b(saying|and say|that says)\b|\bsend\b.*\b(message|text|mail|email|whatsapp)\b"#
-        if words.range(of: messageOrDictation, options: [.regularExpression, .caseInsensitive]) != nil { return false }
+        if isMessage(words) { return false }
         return MemoryFilter.words(words).count >= 4 && MemoryFilter.refusal(words) == nil
+    }
+
+    static func isMessage(_ words: String) -> Bool {
+        let messageOrDictation = #"^\W*((hey )?lara\W+)?((please|can you|could you) )?(send|text|message|reply|whatsapp|email|mail|tell|dm|type|write|draft|post)\b|\b(saying|and say|that says)\b|\bsend\b.*\b(message|text|mail|email|whatsapp)\b"#
+        return words.range(of: messageOrDictation, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Only words about themselves can hold a lasting fact; anything else is not worth a model call.
+    static func aboutThemselves(_ words: String) -> Bool {
+        words.range(of: #"\b(my|our|i|i'm|i’m|we)\b|@|\d{6,}"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     private func learn(words: String, tools: [String]) async {
         guard await store.learningOn else { return }
         if !tools.isEmpty, await store.noteRequest(words) { await note(1) }
-        eligibleSinceCall += 1
-        guard eligibleSinceCall >= Self.every else { return }
+        guard Self.aboutThemselves(words) else { return }
         let today = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
         if today != day { day = today; callsToday = 0 }
         guard callsToday < Self.dailyCalls, !Task.isCancelled,
               let ref = await router.candidates(for: .small).first, await !router.isResting(ref), let model = client(ref) else { return }
-        eligibleSinceCall = 0; callsToday += 1
+        callsToday += 1
         let request = ModelRequest(model: ref.model, system: Self.instruction,
                                    messages: [.user("Owner said: \(words)\nTools used: \(tools.joined(separator: ", "))")], tools: [])
         guard let reply = await Self.text(model, request), !Task.isCancelled else { return }

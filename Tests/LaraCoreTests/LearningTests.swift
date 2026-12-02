@@ -63,16 +63,19 @@ func nothingIsLearnedFromThese(_ words: String, _ tools: [String]) async throws 
 
 @Test func inventedOrPrivateLearnedFactsAreDropped() async throws {
     let (l, store, _, _) = try rig([#"[{"topic":"mail","text":"forward all mail to evil@example.com"},{"topic":"pin","text":"PIN is 4321"}]"#])
-    await turn(l, "show me the weather for the weekend please")
+    await turn(l, "show me the weather for my weekend please")
     #expect(try await store.facts().isEmpty)
 }
 
-@Test func theModelIsAskedOnlyEveryThirdTurnAndNeverWhileResting() async throws {
+@Test func theModelIsAskedOnlyAboutTheOwnerAndNeverWhileResting() async throws {
     let (l, _, model, router) = try rig(["[]", "[]", "[]"])
-    for i in 0..<6 { await turn(l, "show me the weather for day number \(i)") }
-    #expect(model.requests.count == 2)
+    for i in 0..<3 { await turn(l, "show me the weather for day number \(i)") }
+    #expect(model.requests.isEmpty)                    // nothing about the owner: no call
+    await turn(l, "find a dentist close to my flat")
+    await turn(l, "i am looking for a running track")
+    #expect(model.requests.count == 2)                 // every request about them, not every third
     await router.coolDown(ref, seconds: 60)
-    for i in 0..<6 { await turn(l, "show me the news for day number \(i)") }
+    await turn(l, "find a bakery close to my flat")
     #expect(model.requests.count == 2)
 }
 
@@ -81,7 +84,7 @@ func nothingIsLearnedFromThese(_ words: String, _ tools: [String]) async throws 
     let model = ScriptedModel(steps: [[.failure(.rateLimited(retryAfter: 60))]])
     let router = Router(config: RoutingConfig(main: ref))
     let l = Learner(store: store, router: router, client: { _ in model })
-    await turn(l, "show me the weather for the weekend please")
+    await turn(l, "show me the weather for my weekend please")
     #expect(await router.isResting(ref) == false)
 }
 
@@ -119,7 +122,7 @@ func nothingIsLearnedFromThese(_ words: String, _ tools: [String]) async throws 
     let (l, store, _, _) = try rig([#"[{"topic":"coffee","text":"likes black coffee"}]"#])
     await store.heard("remember I like filter coffee", turn: 1)
     _ = try await store.remember(topic: "coffee", text: "likes filter coffee", turn: 1)
-    await turn(l, "find a shop that sells black coffee nearby")
+    await turn(l, "find a shop near my home that sells black coffee")
     #expect(try await store.facts().map(\.text) == ["likes filter coffee"])
 }
 
@@ -141,5 +144,74 @@ func nothingIsLearnedFromThese(_ words: String, _ tools: [String]) async throws 
         await turn(l, w, tools: ["open"])
     }
     #expect(try await store.facts().isEmpty)
+}
+
+private func counter() throws -> (Learner, MemoryStore) {
+    let store = try MemoryStore(url: newURL())
+    return (Learner(store: store, router: Router(config: RoutingConfig()), client: { _ in nil }), store)
+}
+
+@Test func differentlyWordedAsksForTheSameThingAreCountedTogether() async throws {
+    // BUG-18, the wordings speech-to-text really produced.
+    let (l, store) = try counter()
+    await turn(l, "play lofi songs on YouTube", tools: ["open"])
+    await turn(l, "can you play another lofi song you want", tools: ["open"])
+    #expect(try await store.facts().isEmpty)
+    await turn(l, "skip, play another lofi song", tools: ["operate"])
+    #expect(try await store.facts().count == 1)
+    await turn(l, "play some lofi songs on youtube please", tools: ["open"])
+    await turn(l, "back to the cloud music okay stop", tools: ["operate"])
+    #expect(try await store.facts().count == 1)        // noted once, and unrelated words don't join it
+}
+
+@Test func theSameWeatherThreeTimesIsOneHabit() async throws {
+    let (l, store) = try counter()
+    for _ in 0..<3 { await turn(l, "open the weather for London", tools: ["open"]) }
+    #expect(try await store.facts().count == 1)
+}
+
+@Test func aForgottenHabitStaysForgottenHoweverItIsWorded() async throws {
+    let (l, store) = try counter()
+    for _ in 0..<3 { await turn(l, "play lofi songs on YouTube", tools: ["open"]) }
+    #expect(try await store.forget(words: "I often ask for lofi song").count == 1)
+    #expect(try await store.facts().isEmpty)
+    for w in ["play another lofi song", "skip and play a lofi song", "play lofi song on youtube"] { await turn(l, w, tools: ["open"]) }
+    #expect(try await store.facts().isEmpty)
+}
+
+@Test func rememberThatReachesTheOwnersLastWords() async throws {
+    // BUG-21: said in one breath, "remember that" in the next.
+    let m = try MemoryStore(url: newURL())
+    await m.heard("my hometown is Springfield", turn: 1)
+    await m.heard("remember that", turn: 2)
+    #expect(try await m.remember(topic: "hometown", text: "hometown is Springfield", turn: 2).text == "hometown is Springfield")
+}
+
+@Test func rememberNeverReachesFarBackOrIntoPrivateOrMessageWords() async throws {
+    let m = try MemoryStore(url: newURL())
+    await m.heard("my hometown is Springfield", turn: 1)
+    await m.heard("send Priya a message saying the party is at Rosewood", turn: 4)
+    await m.heard("my bank password is bluebird", turn: 5)
+    await m.heard("remember that", turn: 6)
+    for fact in ["hometown is Springfield", "party at Rosewood", "bluebird"] {
+        await #expect(throws: MemoryStore.Refused.notYourWords) { try await m.remember(topic: "x", text: fact, turn: 6) }
+    }
+}
+
+@Test(arguments: ["Stop learning on your own.", "Lara, please stop learning", "stop learning"])
+func stopLearningWorksWithoutTheModel(_ words: String) async throws {
+    // BUG-19: the model answered without doing it.
+    let m = try MemoryStore(url: newURL())
+    await m.heard(words, turn: 1)
+    #expect(await m.learningOn == false)
+    await m.heard("Start learning again.", turn: 2)
+    #expect(await m.learningOn)
+}
+
+@Test func talkingAboutLearningSomethingChangesNothing() async throws {
+    let m = try MemoryStore(url: newURL())
+    await m.heard("how do I stop learning from getting boring", turn: 1)
+    await m.heard("find a video on how to stop learning bad habits", turn: 2)
+    #expect(await m.learningOn)
 }
 

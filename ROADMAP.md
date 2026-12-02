@@ -5,18 +5,19 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 2:30 AM)
+## ▶ WHERE WE STOPPED (2026-12-03)
 
 - **M4.1 (told facts): accepted by the owner.**
-- **M4.2 (learning on her own): installed; closed by the owner's choice without full verification** ("skip this part").
-  They rely on asking her to remember. Open: BUG-19 (stop learning), BUG-20, BUG-21 (a refused "remember").
+- **Learning stays (owner: "it has to remember on its own"); improved and installed** (`Memory/Habits.swift`; design
+  §0b). BUG-18, BUG-19, BUG-21 changed, not yet seen in real use. The owner wants no more test sheets for it:
+  check `memory.sqlite` and the log at the start of the next session. BUG-20 open.
 - BUG-16 fix installed 01:00; no new crash report since. Mic locked as git tag `mic-locked-v1`.
 - GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
-  Pushed 2026-12-03 on the owner's request.
+  Last push 2026-12-03 before these learning improvements; push only when the owner asks.
 
 ### Next steps, in order
-1. Ask the owner what is next. M4.3 (task know-how) is not started and builds on the repeat counting they skipped.
-2. Other M4 parts: lists and reminders, briefing, notes folder, skills, background jobs, focus mode.
+1. Check learning from real use (a lofi "often" fact, no wrong or odd facts). Fix only what is wrong.
+2. The owner picks the next M4 part: task know-how, lists and reminders, briefing, notes folder, focus mode.
 
 ### Files involved
 | Area | Files | May change? |
