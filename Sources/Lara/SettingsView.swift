@@ -1,4 +1,6 @@
 import AVFoundation
+import Contacts
+import EventKit
 import Combine
 import ApplicationServices
 import CoreGraphics
@@ -146,6 +148,16 @@ struct PermissionsView: View {
             row("Accessibility", "So Right Shift works in every app.", ok: AXIsProcessTrusted(), pane: "Privacy_Accessibility") {
                 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             }
+            row("Calendars", "So Lara can read and add events.", ok: EKEventStore.authorizationStatus(for: .event) == .fullAccess, pane: "Privacy_Calendars") {
+                Task { _ = try? await EKEventStore().requestFullAccessToEvents() }
+            }
+            row("Reminders", "So Lara can read and add reminders.", ok: EKEventStore.authorizationStatus(for: .reminder) == .fullAccess, pane: "Privacy_Reminders") {
+                Task { _ = try? await EKEventStore().requestFullAccessToReminders() }
+            }
+            row("Contacts", "So Lara can find who to message.", ok: CNContactStore.authorizationStatus(for: .contacts) == .authorized, pane: "Privacy_Contacts") {
+                CNContactStore().requestAccess(for: .contacts) { _, _ in }
+            }
+            Text("Notes, Mail and Messages ask the first time Lara uses them (Automation).").font(.caption).foregroundStyle(.secondary)
             Text("After turning on Screen Recording or Accessibility, quit and reopen Lara.").font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
