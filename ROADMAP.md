@@ -5,19 +5,17 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03)
+## ▶ WHERE WE STOPPED (2026-12-03, about 12:45 AM)
 
-- **M2 (hands): accepted by the owner.** BUG-14 (#6, TextEdit) did fail and is now fixed; re-check it.
-- BUG-13: owner accepted her spoken refusal; no fix wanted.
-- **Current milestone: M3 (work)** — fully unchecked on the owner's Mac. Test sheet: `docs/verification/m3.md`.
-- Mic locked as git tag `mic-locked-v1`.
-- BUG-02: proven only if this install keeps the permissions.
+- **Current milestone: M3 (work).** Owner reports everything works except WhatsApp (#10, BUG-15).
+- BUG-15 fixed in code; install and re-test #10. M3 is done only after that and the owner's OK.
+- BUG-14 fixed. BUG-13: owner accepted, no fix. Mic locked as git tag `mic-locked-v1`.
+- GitHub: `RahulDevv777/Lara-ai-personal-assistant-`. It was **public** when checked; push waits for the owner's choice.
 
 ### Next steps, in order
-1. Done: BUG-14 fix installed 2026-12-03 00:09 (`5e56856`). Owner confirms permissions stayed on.
-2. Push `main` and the `mic-locked-v1` tag to the owner's GitHub (needs the repository link). No old milestone branches.
-3. Owner runs the M3 sheet. Fix only what fails, one at a time.
-4. M3 all pass and the owner says so → M4.
+1. Owner re-tests M3 #10 with a person saved in Contacts, and checks no group got it.
+2. Owner makes the GitHub repository private (or says push public); push `main` and tag `mic-locked-v1` only.
+3. M3 OK from the owner → M4.
 
 ### Files involved
 | Area | Files | May change? |

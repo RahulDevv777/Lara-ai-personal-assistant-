@@ -103,6 +103,7 @@ public struct StepRunner: Sendable {
                     continue
                 }
                 guard let combo = step.key, KeyCombo.parse(combo) != nil else { return await finish(.failed, "I don't know the key \"\(step.key ?? "")\".") }
+                if HandsTools.isWhatsApp(app: app, title: nil), HandsTools.sendsByHand(step) { return await finish(.failed, HandsTools.whatsAppReason) }
                 // Coming to the front re-checks that the app isn't off limits.
                 guard await driver.bringToFront(app) else { return await finish(.failed, "\(app) isn't in front, so I didn't type or click there.") }
                 do { try await driver.key(combo) } catch { return await finish(.failed, error.localizedDescription) }
@@ -112,11 +113,18 @@ public struct StepRunner: Sendable {
                 return await finish(.failed, error.localizedDescription)
             }
             app = window.app
+            // Checked on the app actually found (the target may have been "front"): no chat is sent by hand (BUG-15).
+            if HandsTools.isWhatsApp(app: app, title: window.root.title), HandsTools.sendsByHand(step) {
+                return await finish(.failed, HandsTools.whatsAppReason)
+            }
             let found = UITree.collect(from: window.root)
             let nearFrames = step.near.flatMap { n in found.controls.filter { TextMatch.normal($0.0.text).contains(TextMatch.normal(n)) }.compactMap(\.0.frame) } ?? []
             func node(for c: UIControl) -> UINode? { found.controls.first { $0.0.id == c.id }?.1 }
             func needFront() async -> String? { await driver.bringToFront(app) ? nil : "\(app) isn't in front, so I didn't type or click there." }
             func riskyRefusal(_ actual: String) -> String? {
+                if HandsTools.isWhatsApp(app: app, title: window.root.title), let k = RiskyLabels.kind(of: actual), HandsTools.sendWords.contains(k) {
+                    return HandsTools.whatsAppReason
+                }
                 guard !approvedRisky, let kind = RiskyLabels.kind(of: actual) else { return nil }
                 if allowSend && HandsTools.sendWords.contains(kind) { return nil }
                 return "That would click \"\(actual)\", which needs your OK first. Ask again naming \"\(actual)\"."

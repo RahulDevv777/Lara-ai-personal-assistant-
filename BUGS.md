@@ -149,7 +149,7 @@ a question can also be asked just after turning off. Tap Right Shift again.
 shell/AppleScript hangs. Fixes: PathRules by name, bundle-id blocks, shell allow-list, Spawn runner.
 **Verify:** SafetyTests (all), ShellToolsTests (all), HandsToolsTests passwordAppsBlockedByBundle, ScriptTests longScriptOutputDoesNotDeadlock.
 
-## BUG-09 — Sending: asks too much / wrong chat / wrong number — FIXED (WhatsApp/Slack need on-Mac check)
+## BUG-09 — Sending: asks too much / wrong chat / wrong number — REOPENED 2026-12-03 for the wrong WhatsApp chat (see BUG-15)
 
 #13 owner rule (only email asks), #16 wrong channel, #19 Gmail, #26 WhatsApp/Slack verify, #27 phone countries.
 **Verify:** SendToolsTests (all), HandsToolsTests submittingKeysAskOnlyInEmail, ScriptTests gmailDraftOpensOneFilledComposeWindow. Checklist M8.
@@ -184,7 +184,7 @@ Keychain Access (by name, and a front/whole-screen picture that contains them); 
 allowed to read the passwords and talk back, so that is fine. No need to work on that." Status: OPEN, owner accepted,
 no fix wanted. (The code still has no block in `open`/`look`.)
 
-## BUG-14 — Typing into an app that opened without a window fails — OPEN (found 2026-12-02 in the log, M2 #6)
+## BUG-14 — Typing into an app that opened without a window fails — FIXED (2026-12-03: owner reports working; log 00:12 TextEdit `operate` ok)
 
 **Symptom:** `open TextEdit` ok, then `operate` (also with Cmd+N first) and `look` failed: "TextEdit has no window open".
 The owner reported all M2 tests as passing, so check with them what they saw.
@@ -197,3 +197,21 @@ so even Cmd+N, which makes the window, was never pressed.
 `key` and `wait` steps. Every other step, and every other error (blocked app, permission off), stops as before.
 **Verify:** StepRunnerTests keyMakesTheFirstWindowThenTypes (failed on the old code), noWindowStillStopsOtherSteps,
 otherWindowErrorsStopEvenKeys; M2 #6 on the Mac.
+
+## BUG-15 — WhatsApp: message sent into a group chat — FIXED-NOT-INSTALLED (owner, 2026-12-03, M3 #10)
+
+**Symptom:** asked to message a person, Lara opened WhatsApp, found them, and also sent the text in a group they are in.
+The log shows type + Return in WhatsApp several times over three requests (00:19–00:22), so copies may exist.
+**Root cause (log, code, the running app's name):**
+1. WhatsApp's app name starts with an invisible mark (U+200E). `MacDriver` and `look` compared names exactly:
+   "WhatsApp isn't open". `send_message`'s own safe path (that person's chat link) could not work either.
+2. `send_message` also failed: the person wasn't found in Contacts.
+3. The model then worked WhatsApp by hand through `operate`: searched, clicked a match by words, clicked a fixed
+   point and pressed Return. Nothing in code stopped it; the tool description alone did not.
+**Fix:** names compared without invisible marks (`Hands/AppName.swift`). In WhatsApp (app or web) `operate` is blocked
+from Return/Enter, line breaks, `click_at` and Send clicks, both before running and on the app actually found.
+WhatsApp messages go only through `send_message`, to one person's number. Not in Contacts → nothing is sent, she asks
+for the number. Lara can no longer send to WhatsApp groups at all.
+One older expectation was changed because the owner changed the rule: submittingKeysAskOnlyInEmail (WhatsApp "Send" click).
+**Verify:** WhatsAppGuardTests (4 of 5 checks failed on the old code); M3 #10 on the Mac, then check no group got it.
+**Related:** BUG-09 (sending: wrong chat) — came back through this path.

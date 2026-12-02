@@ -149,6 +149,8 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
     var front = true
     /// An app that has no window until a key is pressed (BUG-14).
     var noWindowUntilKey = false
+    var appName = "Mail"
+    var windowTitle: String?
     /// What reading the window throws, when set (a blocked app, permission off).
     var windowError: Error?
     var visionPoint: CGPoint?
@@ -160,7 +162,8 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
         if let windowError { throw windowError }
         if noWindowUntilKey && keys.isEmpty { throw NoWindowError(app: "TextEdit") }
         let t = trees[min(served, trees.count - 1)]; served += 1
-        return ("Mail", t)
+        if let windowTitle { t.title = windowTitle }
+        return (appName, t)
     }
     func bringToFront(_ app: String) async -> Bool { front }
     func key(_ combo: String) async throws { keys.append(combo) }

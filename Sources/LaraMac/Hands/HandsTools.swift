@@ -10,7 +10,8 @@ public enum HandsTools {
     static let offReason = "That app holds passwords or is me, so I don't read or work it."
 
     static func isHandsOff(_ name: String?) -> Bool {
-        guard let t = name?.lowercased().trimmingCharacters(in: .whitespaces), !t.isEmpty else { return false }
+        let t = AppName.key(name)
+        guard !t.isEmpty else { return false }
         return handsOff.contains { t == $0 || t.hasPrefix($0 + " ") || $0.hasPrefix(t) && t.count >= 4 }
     }
 
@@ -28,6 +29,25 @@ public enum HandsTools {
         case .type: return (s.text ?? "").contains("\n") || (s.text ?? "").contains("\r")
         default: return false
         }
+    }
+
+    static let whatsAppReason = "On WhatsApp I send only with send_message, which opens that one person's own chat. I never press send there by hand, so nothing lands in a group."
+    static let browsers = ["safari", "google chrome", "chrome", "firefox", "microsoft edge", "arc", "brave browser"]
+
+    /// The WhatsApp app, or WhatsApp Web in a browser (by the window's title).
+    static func isWhatsApp(app: String?, title: String?) -> Bool {
+        let a = AppName.key(app)
+        if a.hasPrefix("whatsapp") { return true }
+        return browsers.contains(a) && AppName.key(title).contains("whatsapp")
+    }
+
+    /// Whether a step could send a chat message: Return, a typed line break, a click at a point, a "Send" button.
+    static func sendsByHand(_ s: Step) -> Bool {
+        if submits(s) { return true }
+        guard s.kind == .clickText || s.kind == .choose, let kind = RiskyLabels.kind(of: (s.kind == .choose ? s.option : s.text) ?? "") else {
+            return s.kind == .fill && ((s.text ?? "").contains("\n") || (s.text ?? "").contains("\r"))
+        }
+        return sendWords.contains(kind)
     }
 
     static let mailApps = ["mail", "outlook", "microsoft outlook", "spark", "airmail", "mimestream", "canary mail"]
@@ -50,6 +70,13 @@ public enum HandsTools {
         if steps.count > 30 { return .blocked("That's too many steps for one go; split it up.") }
         let app = (target?.isEmpty == false && target?.lowercased() != "front") ? target! : "the front app"
         let mail = isMail(target: target, windows: windows)
+        let t = AppName.key(target)
+        let line = AppName.key(t.isEmpty || t == "front" ? windows.first : windows.first { AppName.key($0).hasPrefix(t) })
+        let seen = line.components(separatedBy: " — ")
+        let named = t.isEmpty || t == "front" ? seen[0].replacingOccurrences(of: " (front)", with: "") : t
+        if isWhatsApp(app: named, title: seen.dropFirst().joined(separator: " ")), steps.contains(where: sendsByHand) {
+            return .blocked(whatsAppReason)
+        }
         for s in steps where s.kind == .clickText || s.kind == .choose {
             let words = (s.kind == .choose ? s.option : s.text) ?? ""
             guard let kind = RiskyLabels.kind(of: words) else { continue }

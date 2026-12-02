@@ -13,12 +13,12 @@ public struct MacDriver: AppDriver {
         guard AXIsProcessTrusted() else {
             throw HandsError("Accessibility permission is off for Lara. Turn it on in System Settings, Privacy & Security, Accessibility.")
         }
-        let t = target.trimmingCharacters(in: .whitespaces).lowercased()
+        let t = AppName.key(target)
         let me = ProcessInfo.processInfo.processIdentifier
         let found: NSRunningApplication? = await MainActor.run {
             if t.isEmpty || t == "front" { return NSWorkspace.shared.frontmostApplication }
             let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
-            return apps.first { $0.localizedName?.lowercased() == t } ?? apps.first { $0.localizedName?.lowercased().hasPrefix(t) == true }
+            return apps.first { AppName.key($0.localizedName) == t } ?? apps.first { AppName.key($0.localizedName).hasPrefix(t) }
         }
         guard let found, found.processIdentifier != me else { throw HandsError("\(target) isn't open. Open it first.") }
         // Checked on the app actually found (also when the target was "front"), every step.
@@ -156,7 +156,7 @@ public struct MacDriver: AppDriver {
             guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowOwnerPID as String] as? Int32) != me,
                   let app = w[kCGWindowOwnerName as String] as? String else { continue }
             let title = (w[kCGWindowName as String] as? String) ?? ""
-            let line = title.isEmpty ? app : "\(app) — \(title)"
+            let line = AppName.clean(title.isEmpty ? app : "\(app) — \(title)")
             if !out.contains(line) { out.append(line) }
         }
         if let first = out.first { out[0] = first + " (front)" }

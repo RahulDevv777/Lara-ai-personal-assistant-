@@ -84,7 +84,7 @@ public enum SendTools {
         let send = ToolSpec(
             declaration: ToolDeclaration(
                 name: "send_message",
-                description: "Send a message for the owner, straight away. channel: imessage (default) or sms through Messages; whatsapp (to a name from Contacts or a phone number); slack (to a person's or channel's name, through the Slack app); mail through Apple Mail (with subject; shown to the owner to approve first). to: a name from Contacts, a phone number (local numbers are fine) or an email address. Always use this for messages instead of clicking through the apps.",
+                description: "Send a message for the owner, straight away. channel: imessage (default) or sms through Messages; whatsapp (to one person: a name from Contacts or a phone number; it opens only that person's own chat, never a group — if it can't, tell the owner and don't try WhatsApp by hand); slack (to a person's or channel's name, through the Slack app); mail through Apple Mail (with subject; shown to the owner to approve first). to: a name from Contacts, a phone number (local numbers are fine) or an email address. Always use this for messages instead of clicking through the apps.",
                 parameters: .object([
                     "to": .string("Name, phone number or email address"), "text": .string("The exact message"),
                     "channel": .string("imessage, sms, whatsapp, slack or mail", oneOf: ["imessage", "sms", "whatsapp", "slack", "mail"]), "subject": .string("mail: the subject"),
@@ -152,7 +152,7 @@ public enum SendTools {
         case 0:
             if !found.isEmpty, channel == .mail { return .failure(HandsError("\(found[0].name) has no email address in Contacts.")) }
             if !found.isEmpty, channel == .sms || channel == .whatsapp { return .failure(HandsError("\(found[0].name) has no phone number in Contacts.")) }
-            return .failure(HandsError("I can't find \(to) in Contacts. Give me their number or address."))
+            return .failure(HandsError("Nothing sent: I can't find \(to) in Contacts. Give me their number or address."))
         case 1:
             let c = pick[0]
             let handle = channel == .mail ? c.emails[0] : (c.phones.first ?? c.emails[0])

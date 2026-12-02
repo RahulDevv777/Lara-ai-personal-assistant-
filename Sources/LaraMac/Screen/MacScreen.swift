@@ -39,7 +39,7 @@ public struct MacScreen: ScreenSource {
             if t.isEmpty || t == "front" {
                 pid = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
             } else {
-                pid = content.applications.first { $0.applicationName.lowercased().hasPrefix(t) || $0.applicationName.lowercased() == t }?.processID
+                pid = content.applications.first { AppName.key($0.applicationName).hasPrefix(AppName.key(t)) }?.processID
             }
             guard let pid, pid != me else { throw ScreenError(errorDescription: "I can't see a window for \(target) on screen.") }
             let windows = content.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width > 80 && $0.frame.height > 60 }
