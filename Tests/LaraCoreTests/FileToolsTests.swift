@@ -29,3 +29,61 @@ import Testing
     try "x".write(to: dir.appendingPathComponent("b.txt"), atomically: true, encoding: .utf8)
     #expect(try await list.run(.object(["dir": .string(dir.path)]), ToolContext(turn: 1, callID: "c")) == .ok("b.txt\nsub/"))
 }
+
+// MARK: M3 — write, search, trash
+
+private func tmpDir() throws -> URL {
+    let d = URL(fileURLWithPath: PathRules.resolved(FileManager.default.temporaryDirectory.path)).appendingPathComponent("lara-\(UUID())")
+    try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+    return d
+}
+private func fileTool(_ n: String) -> ToolSpec { FileTools.make(home: NSHomeDirectory()).first { $0.name == n }! }
+private let ctx = ToolContext(turn: 1, callID: "c")
+
+@Test func writeNewFileRuns() async throws {
+    let d = try tmpDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let p = d.appendingPathComponent("new/notes.txt").path
+    let a: JSONValue = .object(["path": .string(p), "text": .string("milk")])
+    #expect(fileTool("write_file").classify(a) == .act)
+    #expect(try await fileTool("write_file").run(a, ctx).status == .ok)
+    #expect(try String(contentsOfFile: p, encoding: .utf8) == "milk")
+}
+
+@Test func overwriteAsksAndAppendDoesNot() async throws {
+    let d = try tmpDir(); defer { try? FileManager.default.removeItem(at: d) }
+    let p = d.appendingPathComponent("a.txt").path
+    try "one".write(toFile: p, atomically: true, encoding: .utf8)
+    if case .outward(.overwrite, _) = fileTool("write_file").classify(.object(["path": .string(p), "text": .string("x")])) {} else { Issue.record("overwrite should ask") }
+    let app: JSONValue = .object(["path": .string(p), "text": .string(" two"), "append": .bool(true)])
+    #expect(fileTool("write_file").classify(app) == .act)
+    _ = try await fileTool("write_file").run(app, ctx)
+    #expect(try String(contentsOfFile: p, encoding: .utf8) == "one two")
+    #expect(fileTool("write_file").classify(.object(["path": .string("~/.zshrc"), "text": .string("x")])).isBlocked)
+}
+
+@Test func searchFindsByNameAndText() async throws {
+    let d = try tmpDir(); defer { try? FileManager.default.removeItem(at: d) }
+    try FileManager.default.createDirectory(at: d.appendingPathComponent("sub"), withIntermediateDirectories: true)
+    try "the invoice total".write(to: d.appendingPathComponent("sub/march.txt"), atomically: true, encoding: .utf8)
+    try "nothing".write(to: d.appendingPathComponent("Invoice-April.txt"), atomically: true, encoding: .utf8)
+    let s = fileTool("search_files")
+    let byName = try await s.run(.object(["folder": .string(d.path), "name": .string("invoice")]), ctx).text
+    #expect(byName.contains("Invoice-April.txt") && !byName.contains("march.txt"))
+    let byText = try await s.run(.object(["folder": .string(d.path), "contains": .string("INVOICE")]), ctx).text
+    #expect(byText.contains("march.txt"))
+}
+
+@Test func searchSkipsSecretsAndHidden() async throws {
+    let d = try tmpDir(); defer { try? FileManager.default.removeItem(at: d) }
+    try FileManager.default.createDirectory(at: d.appendingPathComponent(".hidden"), withIntermediateDirectories: true)
+    try "k".write(to: d.appendingPathComponent(".hidden/key-notes.txt"), atomically: true, encoding: .utf8)
+    try "k".write(to: d.appendingPathComponent("google-backup-codes.txt"), atomically: true, encoding: .utf8)
+    let out = try await fileTool("search_files").run(.object(["folder": .string(d.path), "name": .string("t")]), ctx).text
+    #expect(!out.contains("key-notes") && !out.contains("backup-codes"))
+    #expect(fileTool("search_files").classify(.object(["folder": .string("~")])).isBlocked)
+}
+
+@Test func trashAsks() {
+    if case .outward(.delete, _) = fileTool("trash").classify(.object(["path": .string("~/Desktop/old.txt")])) {} else { Issue.record("trash should ask") }
+    #expect(fileTool("trash").classify(.object(["path": .string("~/.ssh/id_rsa")])).isBlocked)
+}

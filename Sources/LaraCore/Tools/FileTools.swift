@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reading and listing files, behind the path rules.
+/// Reading, listing, searching, writing and binning files, behind the path rules.
 public enum FileTools {
     static let maxBytes = 200_000
     static let maxEntries = 500
@@ -54,6 +54,101 @@ public enum FileTools {
                 return .ok(lines.joined(separator: "\n"))
             })
 
-        return [read, list]
+        let write = ToolSpec(
+            declaration: ToolDeclaration(
+                name: "write_file",
+                description: "Write a text file on this Mac (folders are made as needed). A new file is written straight away; replacing an existing one asks the owner first. append adds to the end instead.",
+                parameters: .object(["path": .string("The file's path, e.g. ~/Desktop/list.txt"), "text": .string("What to write"),
+                                     "append": .boolean("Add to the end of an existing file")], required: ["path", "text"])),
+            classify: { a in
+                let path = a["path"]?.stringValue ?? ""
+                let exists = FileManager.default.fileExists(atPath: PathRules.normalize(path, home: home))
+                switch PathRules.check(path, mode: .write(exists: exists && a["append"]?.boolValue != true), home: home, readOnly: readOnly).verdict {
+                case .block(let r): return .blocked(r)
+                case .ask(let q): return .outward(.overwrite, summary: q)
+                case .allow: return .act
+                }
+            },
+            run: { a, _ in
+                let path = PathRules.normalize(a["path"]?.stringValue ?? "", home: home)
+                let text = a["text"]?.stringValue ?? ""
+                let url = URL(fileURLWithPath: path)
+                do {
+                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    if a["append"]?.boolValue == true, let h = FileHandle(forWritingAtPath: path) {
+                        defer { try? h.close() }
+                        try h.seekToEnd(); try h.write(contentsOf: Data(text.utf8))
+                    } else {
+                        try text.write(to: url, atomically: true, encoding: .utf8)
+                    }
+                } catch { return .failed("I couldn't write \(path): \(error.localizedDescription)") }
+                return .ok("Wrote \(path) (\(text.count) characters).")
+            })
+
+        let search = ToolSpec(
+            declaration: ToolDeclaration(
+                name: "search_files",
+                description: "Find files in a folder and its subfolders by part of the name and/or text inside (text files up to 1 MB). Up to 50 matches.",
+                parameters: .object(["folder": .string("Where to look, e.g. ~/Documents"), "name": .string("Part of the file name"),
+                                     "contains": .string("Text the file contains")], required: ["folder"])),
+            timeout: .seconds(30),
+            classify: { a in
+                if case .block(let r) = PathRules.check(a["folder"]?.stringValue ?? "", mode: .readRecursive, home: home).verdict { return .blocked(r) }
+                return .observe
+            },
+            run: { a, _ in
+                let root = PathRules.normalize(a["folder"]?.stringValue ?? "", home: home)
+                let name = a["name"]?.stringValue?.lowercased() ?? ""
+                let needle = a["contains"]?.stringValue?.lowercased() ?? ""
+                if name.isEmpty && needle.isEmpty { return .failed("Give part of a name or some text to look for.") }
+                guard let hits = find(in: root, name: name, needle: needle, home: home) else { return .failed("I can't open the folder \(root).") }
+                if hits.isEmpty { return .ok("Nothing matched in \(root).") }
+                return .ok(hits.joined(separator: "\n") + (hits.count >= 50 ? "\n(stopped at 50 matches)" : ""))
+            })
+
+        let trash = ToolSpec(
+            declaration: ToolDeclaration(
+                name: "trash",
+                description: "Move a file or folder to the Bin (it can be put back). Asks the owner first.",
+                parameters: .object(["path": .string("What to move to the Bin")], required: ["path"])),
+            classify: { a in
+                let path = a["path"]?.stringValue ?? ""
+                if case .block(let r) = PathRules.check(path, mode: .write(exists: false), home: home, readOnly: readOnly).verdict { return .blocked(r) }
+                return .outward(.delete, summary: "Move \(path) to the Bin?")
+            },
+            run: { a, _ in
+                let path = PathRules.normalize(a["path"]?.stringValue ?? "", home: home)
+                guard FileManager.default.fileExists(atPath: path) else { return .failed("I can't find \(path).") }
+                do { try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil) }
+                catch { return .failed("I couldn't move it to the Bin: \(error.localizedDescription)") }
+                return .ok("Moved \(path) to the Bin.")
+            })
+
+        return [read, list, write, search, trash]
+    }
+
+    /// Files under `root` matching part of a name and/or some text. Secrets are skipped, and so are
+    /// hidden files, Library, build and dependency folders.
+    static func find(in root: String, name: String, needle: String, home: String) -> [String]? {
+        guard let walker = FileManager.default.enumerator(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey],
+                                                          options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
+        var hits: [String] = [], walked = 0
+        for case let u as URL in walker {
+            if walked >= 5000 || hits.count >= 50 { break }
+            walked += 1
+            let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+            if v?.isDirectory == true {
+                if ["Library", "node_modules", ".git", "build", ".build"].contains(u.lastPathComponent) { walker.skipDescendants() }
+                continue
+            }
+            if PathRules.check(u.path, mode: .read, home: home).verdict.isBlock { continue }
+            if !name.isEmpty && !u.lastPathComponent.lowercased().contains(name) { continue }
+            if !needle.isEmpty {
+                guard (v?.fileSize ?? .max) <= 1_000_000, let data = FileManager.default.contents(atPath: u.path),
+                      let t = String(data: data, encoding: .utf8), t.lowercased().contains(needle) else { continue }
+            }
+            hits.append(u.path.replacingOccurrences(of: home + "/", with: "~/"))
+        }
+        return hits
     }
 }
