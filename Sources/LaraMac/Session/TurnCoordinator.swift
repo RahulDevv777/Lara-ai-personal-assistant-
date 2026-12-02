@@ -1,0 +1,211 @@
+import Foundation
+import LaraCore
+
+public enum LaraState: Equatable, Sendable {
+    case hidden, listening, thinking, speaking
+    case error(String)
+}
+
+/// Lara's thinking, as the coordinator sees it: one owner message in, events while it works, an outcome.
+public protocol Brain: Sendable {
+    func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome
+}
+
+/// Ties ears, brain and voice together: listen, think, speak, listen again, and stop the moment the
+/// owner says so. The mic is never on while Lara is speaking, so she never hears herself.
+@MainActor
+public final class TurnCoordinator: ObservableObject {
+    @Published public private(set) var state: LaraState = .hidden
+    @Published public private(set) var heard = ""
+    @Published public private(set) var reply = ""
+    @Published public private(set) var chips: [String] = []
+    /// Mic loudness 0…1 while listening, for the orb.
+    @Published public private(set) var level: Float = 0
+
+    private let mic: MicSource
+    private let transcriber: Transcriber
+    private let speech: SpeechQueue
+    private let brain: Brain
+    private let makeDetector: () -> SilenceDetector
+
+    private var session = 0
+    private var micOn = false
+    private var micTask: Task<Void, Never>?
+    private var current: Task<Void, Never>?
+
+    private static let fillers: Set<String> = ["", "uh", "um", "hmm", "mm", "ah", "blank_audio", "silence", "you"]
+
+    public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
+                idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
+        self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
+        self.makeDetector = detector ?? { SilenceDetector(maxNoSpeech: idleTimeout) }
+    }
+
+    // MARK: controls
+
+    public func summon() {
+        guard state == .hidden || isError else { return }
+        session += 1
+        heard = ""; reply = ""; chips = []
+        startListening()
+    }
+
+    public func dismiss() {
+        session += 1
+        current?.cancel(); current = nil
+        stopMic()
+        let speech = self.speech
+        Task { await speech.stop() }
+        state = .hidden
+        level = 0
+    }
+
+    public func toggle() {
+        if state == .hidden { summon() } else { dismiss() }
+    }
+
+    /// Stops whatever Lara is saying or doing, keeps the bubble, and listens again.
+    public func stopTalking() async {
+        current?.cancel(); current = nil
+        await speech.stop()
+        guard state != .hidden else { return }
+        startListening()
+    }
+
+    /// A message typed in the overlay, handled like a spoken one.
+    public func submitTyped(_ text: String) async {
+        if state == .hidden { session += 1 }
+        stopMic()
+        current?.cancel(); current = nil
+        await speech.stop()
+        handle(text: text)
+    }
+
+    private var isError: Bool { if case .error = state { return true }; return false }
+
+    // MARK: listening
+
+    private func startListening() {
+        stopMic()
+        state = .listening
+        let s = session
+        var detector = makeDetector()
+        var samples: [Float] = []
+        let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
+        do {
+            try mic.start { cont.yield($0) }
+            micOn = true
+        } catch {
+            cont.finish()
+            state = .error(error.localizedDescription)
+            return
+        }
+        micTask = Task { [weak self] in
+            for await chunk in stream {
+                guard let self, s == self.session, self.micOn else { return }
+                self.level = SilenceDetector.rms(chunk)
+                samples += chunk
+                switch detector.feed(chunk) {
+                case .utteranceEnded?:
+                    self.stopMic()
+                    self.transcribe(samples, session: s)
+                    return
+                case .gaveUp?:
+                    self.dismiss()
+                    return
+                default: break
+                }
+            }
+        }
+    }
+
+    private func stopMic() {
+        if micOn { mic.stop(); micOn = false }
+        micTask?.cancel(); micTask = nil
+        level = 0
+    }
+
+    private func transcribe(_ samples: [Float], session s: Int) {
+        state = .thinking
+        let transcriber = self.transcriber
+        current = Task { [weak self] in
+            do {
+                let text = try await transcriber.transcribe(samples)
+                guard let self, s == self.session, !Task.isCancelled else { return }
+                self.handle(text: text)
+            } catch {
+                guard let self, s == self.session else { return }
+                await self.say(failure: "I couldn't make that out: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // MARK: thinking and speaking
+
+    private func handle(text raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bare = text.lowercased().filter { $0.isLetter || $0 == "_" }
+        if Self.fillers.contains(bare) { startListening(); return }
+        if ControlWord.detect(text, awaitingAnswer: false) == .stop {
+            Task { await self.stopTalking() }
+            return
+        }
+        heard = text; reply = ""; chips = []
+        state = .thinking
+        let s = session, brain = self.brain
+        current = Task { [weak self] in
+            let (events, cont) = AsyncStream.makeStream(of: TurnEvent.self)
+            let work = Task { () -> TurnOutcome in
+                let o = await brain.reply(to: text, image: nil) { cont.yield($0) }
+                cont.finish()
+                return o
+            }
+            let outcome = await withTaskCancellationHandler {
+                var chunker = SentenceChunker()
+                for await e in events {
+                    guard let self, s == self.session else { break }
+                    await self.apply(e, chunker: &chunker)
+                }
+                if let self, s == self.session, !Task.isCancelled, let rest = chunker.flush() { await self.speak(rest) }
+                return await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            guard let self, s == self.session, !Task.isCancelled else { return }
+            if outcome.status != .completed {
+                self.reply = self.reply.isEmpty ? outcome.finalText : self.reply + " " + outcome.finalText
+                await self.speak(outcome.finalText)
+            }
+            await self.speech.finish()
+            guard s == self.session, !Task.isCancelled else { return }
+            self.startListening()
+        }
+    }
+
+    private func apply(_ e: TurnEvent, chunker: inout SentenceChunker) async {
+        switch e {
+        case .text(let t):
+            reply += t
+            for sentence in chunker.push(t) { await speak(sentence) }
+        case .toolStarted(_, let name):
+            chips.append("\(name)…")
+        case .toolFinished(_, let name, let status):
+            let mark = status == .ok ? "✓" : "✗"
+            if let i = chips.lastIndex(of: "\(name)…") { chips[i] = "\(name) \(mark)" } else { chips.append("\(name) \(mark)") }
+        case .notice(let n):
+            chips.append(n)
+        }
+    }
+
+    private func speak(_ sentence: String) async {
+        await speech.say(sentence)
+        if state == .thinking { state = .speaking }
+    }
+
+    private func say(failure: String) async {
+        reply = failure
+        await speak(failure)
+        await speech.finish()
+        startListening()
+    }
+}

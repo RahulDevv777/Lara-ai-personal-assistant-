@@ -1,0 +1,114 @@
+import Foundation
+import Testing
+import LaraCore
+@testable import LaraMac
+
+@MainActor
+private func make(utterances: Int, transcripts: [String], brain: FakeBrain, clip: Duration = .milliseconds(20))
+    -> (TurnCoordinator, FakeMic, FakeTranscriber, FakeOut) {
+    let mic = FakeMic(utterances: utterances)
+    let out = FakeOut(clip: clip)
+    mic.playing = { out.isPlaying }
+    let tr = FakeTranscriber(transcripts)
+    let c = TurnCoordinator(mic: mic, transcriber: tr, speech: SpeechQueue(synth: FakeSynth(), out: out), brain: brain,
+                            detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) })
+    return (c, mic, tr, out)
+}
+
+@MainActor
+private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
+    let end = Date().addingTimeInterval(seconds)
+    while !cond(), Date() < end { try? await Task.sleep(for: .milliseconds(10)) }
+}
+
+@MainActor @Test func fullTurnSpeaksAndListensAgain() async {
+    let brain = FakeBrain(events: [.text("It's ten. "), .text("Nice day.")])
+    let (c, mic, _, out) = make(utterances: 1, transcripts: ["what's the time"], brain: brain)
+    c.summon()
+    await waitUntil { out.played.count == 2 && c.state == .listening && mic.starts == 2 }
+    #expect(out.played == ["It's ten.", "Nice day."])
+    #expect(c.heard == "what's the time")
+    #expect(c.reply == "It's ten. Nice day.")
+    #expect(c.state == .listening)
+}
+
+@MainActor @Test func silenceAfterwardsHides() async {
+    let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    c.summon()
+    await waitUntil { c.state == .hidden }
+    #expect(c.state == .hidden)
+}
+
+@MainActor @Test func emptyTranscriptIsIgnored() async {
+    let brain = FakeBrain(events: [.text("never")])
+    let (c, mic, tr, _) = make(utterances: 1, transcripts: ["  um. "], brain: brain)
+    c.summon()
+    await waitUntil { mic.starts == 2 }
+    #expect(await tr.calls == 1)
+    #expect(brain.asked.isEmpty)
+}
+
+@MainActor @Test func stopWordStopsWithoutBrain() async {
+    let brain = FakeBrain(events: [.text("never")])
+    let (c, mic, _, _) = make(utterances: 1, transcripts: ["Stop."], brain: brain)
+    c.summon()
+    await waitUntil { mic.starts == 2 }
+    #expect(brain.asked.isEmpty)
+}
+
+@MainActor @Test func stopWhileSpeakingCancels() async {
+    let brain = FakeBrain(events: [.text("Long answer. ")], delay: .seconds(2))
+    let (c, _, _, out) = make(utterances: 1, transcripts: ["tell me a story"], brain: brain)
+    c.summon()
+    await waitUntil { c.state == .thinking && !brain.asked.isEmpty }
+    await c.stopTalking()
+    await waitUntil { brain.cancelled }
+    #expect(brain.cancelled)
+    #expect(out.played.isEmpty)
+    #expect(c.state == .listening)
+}
+
+@MainActor @Test func micPausedWhileSpeaking() async {
+    let brain = FakeBrain(events: [.text("One. "), .text("Two. "), .text("Three.")])
+    let (c, mic, _, out) = make(utterances: 1, transcripts: ["count"], brain: brain, clip: .milliseconds(60))
+    c.summon()
+    await waitUntil { out.played.count == 3 && mic.starts == 2 }
+    #expect(mic.starts == 2)
+    #expect(!mic.startedWhilePlaying)
+}
+
+@MainActor @Test func failedTurnIsSpoken() async {
+    let msg = "nvidia's free limit is used up for now."
+    let brain = FakeBrain(events: [], outcome: TurnOutcome(messages: [], finalText: msg, status: .failed(msg)))
+    let (c, _, _, out) = make(utterances: 1, transcripts: ["hello"], brain: brain)
+    c.summon()
+    await waitUntil { out.played == [msg] }
+    #expect(out.played == [msg])
+    #expect(c.reply == msg)
+}
+
+@MainActor @Test func typedTextSkipsTranscription() async {
+    let brain = FakeBrain(events: [.text("Hi!")])
+    let (c, _, tr, out) = make(utterances: 0, transcripts: [], brain: brain)
+    c.summon()
+    await c.submitTyped("hi")
+    await waitUntil { out.played == ["Hi!"] }
+    #expect(brain.asked == ["hi"])
+    #expect(await tr.calls == 0)
+}
+
+@MainActor @Test func toggleHidesWhenVisible() async {
+    let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    c.toggle()
+    #expect(c.state == .listening)
+    c.toggle()
+    #expect(c.state == .hidden)
+}
+
+@MainActor @Test func toolEventsBecomeChips() async {
+    let brain = FakeBrain(events: [.toolStarted(id: "1", name: "look"), .toolFinished(id: "1", name: "look", status: .ok), .text("A page.")])
+    let (c, _, _, out) = make(utterances: 1, transcripts: ["what's this"], brain: brain)
+    c.summon()
+    await waitUntil { out.played == ["A page."] }
+    #expect(c.chips == ["look ✓"])
+}

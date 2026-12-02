@@ -1,4 +1,5 @@
 import Foundation
+import LaraCore
 @testable import LaraMac
 
 /// Returns the text itself as the "audio".
@@ -11,15 +12,94 @@ struct FakeSynth: Synthesizer {
 final class FakeOut: AudioOut, @unchecked Sendable {
     private let lock = NSLock()
     private var log: [String] = []
+    private var busy = false
     let clip: Duration
     init(clip: Duration = .milliseconds(50)) { self.clip = clip }
 
     var played: [String] { lock.withLock { log } }
+    var isPlaying: Bool { lock.withLock { busy } }
 
     func play(_ wav: Data) async throws {
-        lock.withLock { log.append(String(decoding: wav, as: UTF8.self)) }
+        lock.withLock { log.append(String(decoding: wav, as: UTF8.self)); busy = true }
+        defer { lock.withLock { busy = false } }
         try await Task.sleep(for: clip)
     }
 
-    func stop() async {}
+    func stop() async { lock.withLock { busy = false } }
+}
+
+/// Each start plays one scripted utterance (speech then quiet) if any are left, else quiet.
+/// Records whether it was ever started while audio was playing.
+final class FakeMic: MicSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var utterances: Int
+    private var task: Task<Void, Never>?
+    private(set) var starts = 0
+    private(set) var startedWhilePlaying = false
+    var playing: () -> Bool = { false }
+
+    init(utterances: Int) { self.utterances = utterances }
+
+    func start(_ onChunk: @escaping @Sendable ([Float]) -> Void) throws {
+        let speak: Bool = lock.withLock {
+            starts += 1
+            if playing() { startedWhilePlaying = true }
+            if utterances > 0 { utterances -= 1; return true }
+            return false
+        }
+        let loud: [Float] = (0..<1600).map { Float(sin(Double($0) * 0.2) * 0.1) }
+        let quiet = [Float](repeating: 0, count: 1600)
+        task = Task {
+            let chunks = (speak ? Array(repeating: loud, count: 3) : []) + Array(repeating: quiet, count: 200)
+            for c in chunks {
+                if Task.isCancelled { return }
+                onChunk(c)
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+        }
+    }
+
+    func stop() { task?.cancel(); task = nil }
+}
+
+actor FakeTranscriber: Transcriber {
+    private var script: [String]
+    private(set) var calls = 0
+    init(_ script: [String]) { self.script = script }
+    func prepare() async throws {}
+    func transcribe(_ samples: [Float]) async throws -> String {
+        calls += 1
+        return script.isEmpty ? "" : script.removeFirst()
+    }
+}
+
+/// Plays scripted events, waits `delay` (cancellable), then returns `outcome`.
+final class FakeBrain: Brain, @unchecked Sendable {
+    private let lock = NSLock()
+    let events: [TurnEvent]
+    let outcome: TurnOutcome
+    let delay: Duration
+    private var inputs: [String] = []
+    private(set) var cancelled = false
+
+    init(events: [TurnEvent], outcome: TurnOutcome? = nil, delay: Duration = .zero) {
+        self.events = events
+        self.delay = delay
+        let text = events.compactMap { if case .text(let t) = $0 { return t }; return nil }.joined()
+        self.outcome = outcome ?? TurnOutcome(messages: [], finalText: text, status: .completed)
+    }
+
+    var asked: [String] { lock.withLock { inputs } }
+
+    func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
+        lock.withLock { inputs.append(text) }
+        if delay > .zero {
+            do { try await Task.sleep(for: delay) } catch {
+                lock.withLock { cancelled = true }
+                return TurnOutcome(messages: [], finalText: "Stopped.", status: .stopped("Stopped."))
+            }
+        }
+        events.forEach(onEvent)
+        return outcome
+    }
 }

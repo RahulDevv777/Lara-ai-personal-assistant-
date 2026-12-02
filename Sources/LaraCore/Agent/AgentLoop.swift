@@ -19,6 +19,10 @@ public struct TurnOutcome: Sendable {
     public var messages: [ChatMessage]
     public var finalText: String
     public var status: Status
+
+    public init(messages: [ChatMessage], finalText: String, status: Status) {
+        self.messages = messages; self.finalText = finalText; self.status = status
+    }
 }
 
 public struct LoopLimits: Sendable {
