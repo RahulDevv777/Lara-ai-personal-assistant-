@@ -42,7 +42,7 @@ final class FakeMic: MicSource, @unchecked Sendable {
     var playing: () -> Bool = { false }
     /// Silent chunks (0.1 s of audio each) before each utterance.
     var leadingQuiet = 0
-    var canSpeak: @MainActor () -> Bool = { true }
+    var canSpeak: @Sendable () -> Bool = { true }
     /// The first start goes dead (no more audio, like a headset switching) after this many chunks.
     var dieAfter: Int?
 
@@ -60,7 +60,7 @@ final class FakeMic: MicSource, @unchecked Sendable {
             while !Task.isCancelled, let self {
                 if firstStart, let d = self.dieAfter, sent >= d { try? await Task.sleep(for: .milliseconds(20)); continue }
                 sent += 1
-                let ready = await self.canSpeak()
+                let ready = self.canSpeak()
                 if ready, self.takeUtterance() {
                     for c in Array(repeating: quiet, count: self.leadingQuiet) + Array(repeating: loud, count: 3) + Array(repeating: quiet, count: 4) {
                         if Task.isCancelled { return }

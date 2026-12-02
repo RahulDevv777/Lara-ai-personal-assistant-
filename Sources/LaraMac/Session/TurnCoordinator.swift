@@ -47,12 +47,16 @@ public final class TurnCoordinator: ObservableObject {
     private var spokeSinceHearing = false
     private var skipSamples = 0
     private static let echoSamples = 6_400  // 0.4 s at 16 kHz
-    private var lastChunkAt = Date()
+    /// When the mic last delivered audio, stamped on the audio thread itself, so a busy app never looks
+    /// like a dead mic (BUGS #29).
+    private let lastAudio = AudioStamp()
     private var watchdog: Task<Void, Never>?
     private let micWatchdog: Duration
     private let answerDeadline: Duration
     /// Whether Lara is taking in sound right now (tests use it to know when to "speak").
     var isHearing: Bool { micOn && ear != .deaf }
+    /// The same, readable from any thread (a test mic checks it without waiting for the main thread).
+    nonisolated let hearingNow = HearingFlag()
 
     /// Whole transcripts that are noise, not a request (fillers, and what Whisper "hears" in silence).
     private static let fillers: Set<String> = ["", "uh", "um", "hmm", "mm", "ah", "blank_audio", "silence", "you", "bye",
@@ -62,7 +66,7 @@ public final class TurnCoordinator: ObservableObject {
 
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
                 idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil,
-                micWatchdog: Duration = .milliseconds(1500), answerDeadline: Duration = .seconds(12)) {
+                micWatchdog: Duration = .seconds(3), answerDeadline: Duration = .seconds(12)) {
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
         self.micWatchdog = micWatchdog; self.answerDeadline = answerDeadline
         let make = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
@@ -185,17 +189,17 @@ public final class TurnCoordinator: ObservableObject {
     private func openMic() -> Bool {
         if micOn { return true }
         let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
-        do { try mic.start { cont.yield($0) } } catch {
+        let stamp = lastAudio
+        stamp.touch()
+        do { try mic.start { stamp.touch(); cont.yield($0) } } catch {
             cont.finish()
             state = .error(error.localizedDescription)
             return false
         }
         micOn = true
-        lastChunkAt = Date()
         micTask = Task { [weak self] in
             for await chunk in stream {
                 guard let self, self.micOn else { return }
-                self.lastChunkAt = Date()
                 self.hear(chunk)
             }
         }
@@ -212,7 +216,7 @@ public final class TurnCoordinator: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(for: limit / 3)
                 guard let self, self.micOn, !Task.isCancelled else { return }
-                if Date().timeIntervalSince(self.lastChunkAt) > Double(limit.components.seconds) + Double(limit.components.attoseconds) / 1e18 {
+                if self.lastAudio.age > Double(limit.components.seconds) + Double(limit.components.attoseconds) / 1e18 {
                     NSLog("[lara] mic went quiet; restarting it")
                     self.mic.stop(); self.micOn = false
                     self.micTask?.cancel(); self.micTask = nil
@@ -229,6 +233,7 @@ public final class TurnCoordinator: ObservableObject {
     private func setEar(_ e: Ear) {
         if ear == .answer, e != .answer { endAnswer(nil) }
         ear = e
+        hearingNow.set(micOn && e != .deaf)
         detector = makeDetector()
         samples = []
         if e == .deaf { level = 0 } else if spokeSinceHearing {
@@ -269,6 +274,7 @@ public final class TurnCoordinator: ObservableObject {
     private func stopMic() {
         setEar(.deaf)
         if micOn { mic.stop(); micOn = false }
+        hearingNow.set(false)
         micTask?.cancel(); micTask = nil
         watchdog?.cancel(); watchdog = nil
         level = 0
@@ -365,4 +371,19 @@ public final class TurnCoordinator: ObservableObject {
         guard s == session, !off, !Task.isCancelled else { return }
         startListening()
     }
+}
+
+/// A time stamp safe to set from the audio thread and read from the main one.
+final class AudioStamp: @unchecked Sendable {
+    private let lock = NSLock()
+    private var at = Date()
+    func touch() { lock.withLock { at = Date() } }
+    var age: TimeInterval { lock.withLock { Date().timeIntervalSince(at) } }
+}
+
+final class HearingFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    func set(_ v: Bool) { lock.withLock { on = v } }
+    var value: Bool { lock.withLock { on } }
 }

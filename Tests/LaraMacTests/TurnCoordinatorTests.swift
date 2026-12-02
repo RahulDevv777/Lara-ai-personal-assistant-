@@ -13,7 +13,7 @@ private func make(utterances: Int, transcripts: [String], brain: FakeBrain, clip
     let c = TurnCoordinator(mic: mic, transcriber: tr, speech: SpeechQueue(synth: FakeSynth(), out: out), brain: brain,
                             detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) },
                             micWatchdog: .milliseconds(300), answerDeadline: .milliseconds(800))
-    mic.canSpeak = { [weak c] in c?.isHearing == true }
+    mic.canSpeak = { [flag = c.hearingNow] in flag.value }
     return (c, mic, tr, out)
 }
 
@@ -263,7 +263,7 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     let out = FakeOut(clip: .milliseconds(100))
     let c = TurnCoordinator(mic: mic, transcriber: FailingTranscriber(), speech: SpeechQueue(synth: FakeSynth(), out: out),
                             brain: FakeBrain(events: []), detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) })
-    mic.canSpeak = { [weak c] in c?.isHearing == true }
+    mic.canSpeak = { [flag = c.hearingNow] in flag.value }
     c.summon()
     await waitUntil { out.isPlaying }
     c.dismiss()
@@ -277,3 +277,16 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     #expect(await c.ask("Delete it?") == .nothing)
     #expect(out.played.isEmpty && !c.isHearing)
 }
+
+// BUGS #29: the watchdog restarted a working mic whenever the app was busy (e.g. transcribing),
+// cutting the owner off. A busy app is not a dead mic.
+@MainActor @Test func aBusyAppDoesNotRestartAWorkingMic() async {
+    let (c, mic, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    c.summon()
+    try? await Task.sleep(for: .milliseconds(100))
+    blockMainThread(0.8)   // the main thread is busy for longer than the watchdog limit
+    try? await Task.sleep(for: .milliseconds(300))
+    #expect(mic.starts == 1)
+}
+
+@MainActor private func blockMainThread(_ seconds: Double) { usleep(useconds_t(seconds * 1_000_000)) }

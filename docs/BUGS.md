@@ -45,12 +45,15 @@ Read this before changing anything. Add to it; never delete entries.
 | 27 | 2026-12-02 | (review) Phone numbers could get the wrong country | Guessed from a small table; unknown regions left as bare digits | Unknown country → nothing sent, asks for the full number; trunk-0 and short codes handled | Never guess a recipient |
 | 28 | 2026-12-02 | (review) Echo: her own last words could become a command/answer; Right Shift off could be undone by a failure message; stop messages spoke model instructions | No gap after speaking; no session check; raw tool text | First 0.4 s after she speaks ignored; off means off (no questions, no listening); plain stop messages listing what's done | Off means off |
 
+| 29 | 2026-12-02 | **Mic not working at all** (after #25) | The dead-mic watchdog judged "audio arrived" on the main thread; whenever the app was busy (transcribing, speaking) it thought the mic was dead and restarted it every few seconds, cutting the owner off. Seen in the audio log: restarts at 22:15:26, :27, :28, :29, :35, :38 | Audio is stamped on the audio thread itself; the watchdog waits 3 s. Test `aBusyAppDoesNotRestartAWorkingMic` (fails on the old code, passes now) | A safety net must never fire on a busy app — test it with the main thread blocked |
+
 ## Open (not fixed yet)
 
 - `look` (screenshots) fails every time in the installed app: Screen Recording permission resets after each rebuild because the app is signed ad-hoc. Fix: stable signing identity.
 - Notes: "click New Note" by words sometimes misses; she then retries with slightly different words.
 - Kokoro voice still sounds flat.
 - Messages: a contact with several phones uses the first one; Mail "recent" order not checked live; marking a reminder done doesn't ask.
+- Every reinstall makes macOS ask for Microphone (and other) permission again, because the app is signed ad-hoc. Fix later: a stable signing identity.
 - With one mic open all session, Bluetooth headsets may switch to call mode (voice sounds like a phone call). Use the Mac speakers, or say if this bothers you.
 - Slack and WhatsApp sending need a live check by the owner (Accessibility must read those apps).
 - Interrupting her by voice while she works isn't possible yet (needs echo cancellation, planned with barge-in); tap Right Shift to stop her.
