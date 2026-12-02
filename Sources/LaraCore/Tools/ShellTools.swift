@@ -86,10 +86,11 @@ public enum ShellTools {
         }
     }
 
-    final class Flag: @unchecked Sendable {
+    public final class Flag: @unchecked Sendable {
         private let lock = NSLock()
         private var on = false
+        public init() {}
         /// True the first time only.
-        func set() -> Bool { lock.withLock { if on { return false }; on = true; return true } }
+        public func set() -> Bool { lock.withLock { if on { return false }; on = true; return true } }
     }
 }
