@@ -32,7 +32,8 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     let safari = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Kalyani songs - YouTube (front)"] }).first { $0.name == "operate" }!
     #expect(safari.classify(args(#"{"target":"Safari","steps":[{"do":"type","text":"kalyani"},{"do":"key","key":"return"}]}"#)) == .act)
     #expect(safari.classify(args(#"{"steps":[{"do":"click_at","x":1,"y":2}]}"#)) == .act)
-    #expect(safari.classify(args(#"{"target":"WhatsApp","steps":[{"do":"click_text","text":"Send"}]}"#)) == .act)
+    // Changed by the owner (2026-12-03, BUG-15): WhatsApp is only sent through send_message, never by hand.
+    #expect(safari.classify(args(#"{"target":"WhatsApp","steps":[{"do":"click_text","text":"Send"}]}"#)) == .blocked(HandsTools.whatsAppReason))
     let gmail = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Inbox (3) - Gmail (front)"] }).first { $0.name == "operate" }!
     #expect(gmail.classify(args(#"{"target":"Safari","steps":[{"do":"key","key":"return"}]}"#)) != .act)
     #expect(gmail.classify(args(#"{"steps":[{"do":"click_text","text":"Send"}]}"#)) != .act)
