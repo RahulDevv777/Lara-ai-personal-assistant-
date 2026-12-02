@@ -13,7 +13,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
   check `memory.sqlite` and the log at the start of the next session. BUG-20 open.
 - BUG-16 fix installed 01:00; no new crash report since. Mic locked as git tag `mic-locked-v1`.
 - GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
-  Last push 2026-12-03 before these learning improvements; push only when the owner asks.
+  Learning improvements pushed 2026-12-03; push only when the owner asks.
 
 ### Next steps, in order
 1. Check learning from real use (a lofi "often" fact, no wrong or odd facts). Fix only what is wrong.
