@@ -231,6 +231,7 @@ public struct AgentLoop: Sendable {
             }
             switch prepared[idx] {
             case .done(let r):
+                await logNotRun(call, r, turn: turn)
                 onEvent(.toolStarted(id: call.id, name: call.name))
                 onEvent(.toolFinished(id: call.id, name: call.name, status: r.status))
                 results[idx] = r
@@ -244,6 +245,7 @@ public struct AgentLoop: Sendable {
                     results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)
                 case .block(let reason):
                     results[idx] = .failed("Blocked: \(reason)")
+                    await logNotRun(call, .failed("Blocked: \(reason)"), turn: turn)
                 case .ask(let question):
                     try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["asked": .string(question)])))
                     let yes = await confirmer.confirm(question)
@@ -261,6 +263,13 @@ public struct AgentLoop: Sendable {
             idx += 1
         }
         return (results.map { $0 ?? .failed("Not run.") }, declined)
+    }
+
+    /// A call that was refused before running still leaves a line in the log (BUG-17): the tool and why, no arguments.
+    private func logNotRun(_ call: ToolCall, _ r: ToolResult, turn: Int) async {
+        let data: [String: JSONValue] = ["tool": .string(call.name), "status": .string(r.status.rawValue),
+                                         "why": .string(String(r.text.prefix(200)))]
+        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .toolEnd, data: .object(data)))
     }
 
     private func execute(_ spec: ToolSpec, _ args: JSONValue, _ call: ToolCall, turn: Int,

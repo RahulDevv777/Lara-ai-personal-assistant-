@@ -319,3 +319,22 @@ final class TrickleModel: ModelClient, @unchecked Sendable {
     #expect(!out.finalText.contains("Don't try") && !out.finalText.contains("call again"))
     #expect(out.finalText.contains("open app"))
 }
+
+@Test func aRefusedCallIsInTheLog() async throws {
+    // BUG-17: unknown tool, unreadable or wrong arguments and blocked calls left no trace.
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("act-\(UUID()).sqlite")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let log = try ActivityLog(url: url)
+    let m = ScriptedModel(steps: [[call("c1", "nope"), call("c2", "echo", .object(["v": .bool(true)])), call("c3", "peek")],
+                                  [.success(.text("ok"))]])
+    let echo = tool("echo", schema: .object(["v": .string()], required: ["v"]))
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ref)), client: { _ in m },
+                      registry: ToolRegistry([echo, tool("peek", risk: .blocked("keys"))]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), log: log)
+    _ = await run(l)
+    let ends = try await log.recent(limit: 20).filter { $0.kind == .toolEnd }.reversed()
+    #expect(ends.compactMap { $0.data["tool"]?.stringValue } == ["nope", "echo", "peek"])
+    #expect(ends.allSatisfy { $0.data["status"]?.stringValue == "failed" })
+    #expect(ends.compactMap { $0.data["why"]?.stringValue }.count == 3)
+}
+

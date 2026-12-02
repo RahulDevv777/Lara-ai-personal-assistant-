@@ -241,6 +241,10 @@ run). Test: keyboardLayoutCanBeAskedFromABackgroundTask. After install: no new c
 was done" hard to check.
 **Root cause:** `AgentLoop.runCalls`, the `.done` path sends screen events but never calls `log.record`.
 **Fix:** none yet; needs the owner's OK.
+**Owner's OK (2026-12-03):** "you can develop it a little further."
+**Update 2026-12-03:** refused (unknown tool, unreadable or wrong arguments) and blocked calls now write a `toolEnd`
+line with the tool and why, no arguments. Test aRefusedCallIsInTheLog failed on the old code. **Fixed in code; install
+recorded in `docs/verification/m4.md`.**
 
 ## BUG-18 — Repeated requests are not counted as the same one — OPEN (found 2026-12-03 in memory.sqlite)
 **Symptom:** the same song request made three times never became "Often asks…". The owner reported the test as passed;
@@ -249,6 +253,9 @@ an answer given from the conversation can look the same.
 "songs" and "lofis", so there were three separate entries counted once each.
 **Fix:** none yet; needs the owner's OK (proposed: ignore plural "s" and count near-identical requests together, with a
 test using those three variants). **Verify:** M4.2 sheet #3 and #4, checked in memory.sqlite. M4.3 builds on this count.
+**Update 2026-12-03 (owner: "develop it a little further"):** words are counted without a plural "s". Test
+plainAndPluralWordingCountAsTheSameRequest failed on the old code; different requests still count apart. Other
+mishearings can still split a count. FIXED only after the owner's check on the Mac.
 
 ## BUG-19 — "Stop learning" and "Remember that…" left nothing saved in the M4.2 check — OPEN (found 2026-12-03 in the log)
 **Symptom:** no `stop_learning`, `start_learning` or second `remember` call is in the activity log, no such setting or
@@ -257,6 +264,8 @@ fact is in memory.sqlite, and a request made after "stop learning" was still cou
 or the sentence was not said or heard as written.
 **Fix:** none yet. Fix BUG-17 first (log only) so this can be seen. **Verify:** M4.2 sheet #5 and #6, with the setting
 and the fact visible in memory.sqlite.
+**Owner (2026-12-03):** they did not ask her to remember the dosa line, so the "remember" part is withdrawn. "Stop
+learning" is still unexplained; the log can now show a refused call (BUG-17).
 
 ## BUG-20 — A click step ran for 73 seconds until "Stopped." — OPEN, to confirm (seen 2026-12-03 01:47:56 in the log)
 **Symptom:** an `operate` call with two `click_text` steps in Safari did not finish; it ended when the next request

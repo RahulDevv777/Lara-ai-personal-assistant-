@@ -63,7 +63,9 @@ public actor MemoryStore {
     /// Counts what the owner asks for (their words only, no model). True when it has just become something they often ask.
     public func noteRequest(_ words: String) -> Bool {
         guard learningOn, MemoryFilter.refusal(words) == nil else { return false }
-        let key = Set(MemoryFilter.telling(words)).sorted().joined(separator: " ")
+        // Plurals count as the same word: speech-to-text writes "song" or "songs" for one request (BUG-18).
+        let plain = MemoryFilter.telling(words).map { $0.count >= 4 && $0.hasSuffix("s") && !$0.hasSuffix("ss") ? String($0.dropLast()) : $0 }
+        let key = Set(plain).sorted().joined(separator: " ")
         guard key.contains(" ") else { return false }
         let now = Date().timeIntervalSince1970
         _ = try? db.run("DELETE FROM requests WHERE at < ?", [.double(now - 30 * 86400)])

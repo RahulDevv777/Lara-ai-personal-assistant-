@@ -122,3 +122,24 @@ func nothingIsLearnedFromThese(_ words: String, _ tools: [String]) async throws 
     await turn(l, "find a shop that sells black coffee nearby")
     #expect(try await store.facts().map(\.text) == ["likes filter coffee"])
 }
+
+@Test func plainAndPluralWordingCountAsTheSameRequest() async throws {
+    // BUG-18: speech-to-text writes "song", "songs" or "lofis" for the same request.
+    let store = try MemoryStore(url: newURL())
+    let l = Learner(store: store, router: Router(config: RoutingConfig()), client: { _ in nil })
+    await turn(l, "Play lofi songs on YouTube.", tools: ["open"])
+    await turn(l, "play lofis song on youtube", tools: ["open"])
+    #expect(try await store.facts().isEmpty)
+    await turn(l, "Play lofi song on YouTube", tools: ["open"])
+    #expect(try await store.facts().first?.text.lowercased().contains("often asks") == true)
+}
+
+@Test func differentRequestsAreStillCountedApart() async throws {
+    let store = try MemoryStore(url: newURL())
+    let l = Learner(store: store, router: Router(config: RoutingConfig()), client: { _ in nil })
+    for w in ["play lofi songs on youtube", "play jazz songs on youtube", "play rock songs on youtube"] {
+        await turn(l, w, tools: ["open"])
+    }
+    #expect(try await store.facts().isEmpty)
+}
+
