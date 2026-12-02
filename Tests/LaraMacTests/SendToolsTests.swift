@@ -110,29 +110,67 @@ private func sendWith(_ people: [ContactInfo], driver: FakeDriver, opened: Box<[
     #expect(spy.seen.first?.args.first == "+918904736734")
 }
 
-@Test func whatsappOpensTheChatFilledAndSendsWithoutAsking() async throws {
-    let driver = FakeDriver([FakeNode("AXWindow")]), opened = Box<[URL]>([])
+private func win(_ title: String, _ fields: [(String, String)]) -> FakeNode {
+    FakeNode("AXWindow", title: title, children: fields.map { FakeNode($0.0, value: $0.1) })
+}
+
+// Review I4 (BUGS #26): Return only once the message is really in that chat's box, and only "sent" when it went.
+@Test func whatsappSendsOnlyWhenTheMessageIsInTheBox() async throws {
+    let msg = "Running late & sorry"
+    let driver = FakeDriver([win("WhatsApp", [("AXTextArea", "")]), win("WhatsApp", [("AXTextArea", msg)]), win("WhatsApp", [("AXTextArea", "")])])
+    let opened = Box<[URL]>([])
     let t = sendWith([priya], driver: driver, opened: opened)
-    let a: JSONValue = .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string("Running late & sorry")])
+    let a: JSONValue = .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string(msg)])
     #expect(t.classify(a) == .act)
     let r = try await t.run(a, ToolContext(turn: 1, callID: "c"))
     let u = try #require(opened.get().first)
     let q = URLComponents(url: u, resolvingAgainstBaseURL: false)!.queryItems!
     #expect(u.scheme == "whatsapp" && q.first { $0.name == "phone" }?.value == "919876543210")
-    #expect(q.first { $0.name == "text" }?.value == "Running late & sorry")
+    #expect(q.first { $0.name == "text" }?.value == msg)
     #expect(driver.keys == ["return"])
-    #expect(r.status != .failed && r.text.contains("Priya Shah"))
+    #expect(r.status == .ok && r.text.contains("Priya Shah"))
 }
 
-@Test func slackUsesQuickSwitcherAndSends() async throws {
-    let driver = FakeDriver([FakeNode("AXWindow")]), opened = Box<[URL]>([])
-    let t = sendWith([], driver: driver, opened: opened)
-    let a: JSONValue = .object(["to": .string("design-team"), "channel": .string("slack"), "text": .string("Build is ready")])
+@Test func whatsappNeverPressesSendWhenTheMessageIsntThere() async throws {
+    let driver = FakeDriver([win("WhatsApp", [("AXTextArea", "")])])
+    let r = try await sendWith([priya], driver: driver, opened: Box<[URL]>([])).run(
+        .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string("hi there")]), ToolContext(turn: 1, callID: "c"))
+    #expect(driver.keys.isEmpty && r.status == .failed)
+}
+
+@Test func whatsappSaysWhenItWasTypedButNotSent() async throws {
+    let driver = FakeDriver([win("WhatsApp", [("AXTextArea", "hi there")]), win("WhatsApp", [("AXTextArea", "hi there")])])
+    let r = try await sendWith([priya], driver: driver, opened: Box<[URL]>([])).run(
+        .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string("hi there")]), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && r.text.contains("not sent"))
+}
+
+// Review C2 (BUGS #26): Slack sends only into the chat that was asked for.
+@Test func slackSendsIntoTheConfirmedChat() async throws {
+    let driver = FakeDriver([win("general - Acme - Slack", [("AXTextField", "design-team")]),
+                             win("design-team (Channel) - Acme - Slack", [("AXTextArea", "")])])
+    let t = sendWith([], driver: driver, opened: Box<[URL]>([]))
+    let a: JSONValue = .object(["to": .string("design-team"), "channel": .string("slack"), "text": .string("Build is ready\nShip it")])
     #expect(t.classify(a) == .act)
     let r = try await t.run(a, ToolContext(turn: 1, callID: "c"))
-    #expect(driver.keys == ["cmd+k", "return", "return"])
-    #expect(driver.typed == ["design-team", "Build is ready"])
+    #expect(driver.keys == ["escape", "cmd+k", "return", "shift+return", "return"])
+    #expect(driver.typed == ["design-team", "Build is ready", "Ship it"])
     #expect(r.status != .failed)
+}
+
+@Test func slackWrongChatSendsNothing() async throws {
+    let driver = FakeDriver([win("general - Acme - Slack", [("AXTextField", "priya")]), win("priya-launch (Channel) - Acme - Slack", [])])
+    let r = try await sendWith([], driver: driver, opened: Box<[URL]>([])).run(
+        .object(["to": .string("priya"), "channel": .string("slack"), "text": .string("hi")]), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && !driver.typed.contains("hi"))
+}
+
+@Test func slackNameInTheMessageBoxSendsNothing() async throws {
+    // ⌘K was ignored (Slack still loading): the name landed in the message box. Never press Return.
+    let driver = FakeDriver([win("general - Acme - Slack", [("AXTextArea", "design-team")])])
+    let r = try await sendWith([], driver: driver, opened: Box<[URL]>([])).run(
+        .object(["to": .string("design-team"), "channel": .string("slack"), "text": .string("hi")]), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && !driver.keys.contains("return"))
 }
 
 @Test func slackRefusesWhenItCantGetToTheFront() async throws {

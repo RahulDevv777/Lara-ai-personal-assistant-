@@ -147,36 +147,93 @@ public enum SendTools {
         }
     }
 
-    /// WhatsApp's own chat link opens the chat with the message typed in; Return sends it.
+    static let boxRoles: Set<String> = ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"]
+
+    /// The app's text boxes and their contents, read through Accessibility.
+    static func boxes(_ app: String, driver: AppDriver) async -> (title: String, boxes: [(role: String, value: String)])? {
+        guard let w = try? await driver.window(app) else { return nil }
+        let found = UITree.collect(from: w.root)
+        return (w.root.title ?? "", found.controls.map(\.1).filter { boxRoles.contains($0.role) }.map { ($0.role, $0.value ?? "") })
+    }
+
+    static func squashed(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+
+    /// Whether Slack's window title ("design-team (Channel) - Acme - Slack", "Priya Shah (DM) - Acme - Slack")
+    /// shows the chat asked for: the same name, or a direct message whose first name matches.
+    static func slackChat(_ title: String, is to: String) -> Bool {
+        let first = title.components(separatedBy: " - ").first ?? title
+        let chat = first.replacingOccurrences(of: #"\s*\([^)]*\)\s*$"#, with: "", options: .regularExpression)
+        if squashed(chat) == squashed(to) { return true }
+        let dm = first.contains("(DM)") || first.contains("(Direct")
+        return dm && chat.split(separator: " ").first.map { squashed(String($0)) == squashed(to) } == true
+    }
+
+    /// WhatsApp's own chat link opens that person's chat with the message typed in. Return is pressed only
+    /// once the message is seen in the box, and it's "sent" only when the box has emptied (review I4).
     static func whatsapp(name: String, phone: String, text: String, driver: AppDriver, openURL: NotesMail.Opener, settle: Duration) async -> ToolResult {
         var c = URLComponents()
         c.scheme = "whatsapp"; c.host = "send"
         c.queryItems = [.init(name: "phone", value: phone.filter(\.isNumber)), .init(name: "text", value: text)]
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = c.url, await openURL(url) else { return .failed("I couldn't open WhatsApp. Is it installed?") }
-        try? await Task.sleep(for: settle)
-        var front = false
-        for _ in 0..<6 where !front { front = await driver.bringToFront("WhatsApp"); if !front { try? await Task.sleep(for: .milliseconds(500)) } }
-        guard front else { return .failed("WhatsApp opened the chat with \(name) but didn't come to the front, so I didn't press send.") }
-        do { try await driver.key("return") } catch { return .failed("The message is typed in WhatsApp but I couldn't press Enter: \(error.localizedDescription)") }
-        return .unverified("Sent to \(name) on WhatsApp (\(phone)): I pressed Enter in the chat. Look at the screen to confirm.")
+        let want = squashed(String(text.prefix(40)))
+        var ready = false
+        for _ in 0..<20 where !ready {   // up to ~10 s for WhatsApp to open the chat
+            try? await Task.sleep(for: settle / 3)
+            guard await driver.bringToFront("WhatsApp") else { continue }
+            if let b = await boxes("WhatsApp", driver: driver), b.boxes.contains(where: { squashed($0.value).contains(want) }) { ready = true; break }
+            if let seen = try? await driver.findTextOnScreen(String(text.prefix(25)), app: "WhatsApp"), seen != nil { ready = true }
+        }
+        guard ready else {
+            return .failed("Nothing sent: WhatsApp didn't show the message in \(name)'s chat, so I didn't press send.")
+        }
+        do { try await driver.key("return") } catch { return .failed("The message is typed in WhatsApp but not sent: I couldn't press Enter (\(error.localizedDescription)).") }
+        try? await Task.sleep(for: settle / 2)
+        if let b = await boxes("WhatsApp", driver: driver), !b.boxes.isEmpty {
+            if b.boxes.contains(where: { squashed($0.value).contains(want) }) {
+                return .failed("The message is typed in \(name)'s WhatsApp chat but not sent. Press Enter there to send it.")
+            }
+            return .ok("Sent to \(name) on WhatsApp (\(phone)).")
+        }
+        return .unverified("Sent to \(name) on WhatsApp (\(phone)): I pressed Enter but couldn't read the chat to confirm.")
     }
 
-    /// Slack's quick switcher (cmd+K) finds the person or channel; then the message is typed and sent.
+    /// Slack's quick switcher (⌘K) opens the chat; the message is typed only once the open chat is the one
+    /// named, and nothing is sent if the name lands anywhere else (review C2).
     static func slack(to: String, text: String, driver: AppDriver, openURL: NotesMail.Opener, settle: Duration) async -> ToolResult {
-        if !(await driver.bringToFront("Slack")) {
-            guard await openURL(URL(string: "slack://open")!) else { return .failed("Slack isn't installed, so nothing was sent.") }
-            try? await Task.sleep(for: settle * 2)
-            guard await driver.bringToFront("Slack") else { return .failed("Slack isn't open (or isn't installed), so nothing was sent.") }
+        guard await driver.bringToFront("Slack") else {
+            return .failed("Nothing sent: Slack isn't open. Open Slack and let it finish loading, then ask me again.")
+        }
+        let name = squashed(to)
+        do {
+            try await driver.key("escape")
+            try await driver.key("cmd+k"); try await Task.sleep(for: settle / 3)
+            try await driver.type(to); try await Task.sleep(for: settle / 2)
+        } catch { return .failed("Nothing sent: Slack didn't take the keys (\(error.localizedDescription)).") }
+        // The name must be in the switcher's search box, never in a message box.
+        guard let b = await boxes("Slack", driver: driver) else { return .failed("Nothing sent: I couldn't read Slack's window.") }
+        if b.boxes.contains(where: { $0.role == "AXTextArea" && squashed($0.value).contains(name) }) {
+            try? await driver.key("escape")
+            return .failed("Nothing sent: the name went into a message box instead of Slack's search (Slack may still be loading). Clear that box and ask me again.")
+        }
+        guard b.boxes.contains(where: { $0.role != "AXTextArea" && squashed($0.value) == name }) else {
+            try? await driver.key("escape")
+            return .failed("Nothing sent: Slack's search didn't open, so I stopped.")
+        }
+        do { try await driver.key("return"); try await Task.sleep(for: settle) } catch { return .failed("Nothing sent: \(error.localizedDescription)") }
+        // The open chat must be the one asked for.
+        guard await driver.bringToFront("Slack"), let opened = await boxes("Slack", driver: driver),
+              slackChat(opened.title, is: to) else {
+            return .failed("Nothing sent: Slack opened a different chat than \(to), so I stopped.")
         }
         do {
-            try await driver.key("cmd+k"); try await Task.sleep(for: settle / 3)
-            try await driver.type(to); try await Task.sleep(for: settle)
-            try await driver.key("return"); try await Task.sleep(for: settle)
-            guard await driver.bringToFront("Slack") else { return .failed("Slack lost focus, so I didn't type the message.") }
-            try await driver.type(text)
+            let lines = text.components(separatedBy: "\n")
+            for (i, line) in lines.enumerated() {
+                if i > 0 { try await driver.key("shift+return") }
+                if !line.isEmpty { try await driver.type(line) }
+            }
             try await driver.key("return")
-        } catch { return .failed("Slack didn't take it: \(error.localizedDescription)") }
-        return .unverified("Sent to \(to) on Slack: I opened the chat and pressed Enter. Look at the screen to confirm.")
+        } catch { return .failed("Slack didn't take the message: \(error.localizedDescription)") }
+        return .unverified("Sent to \(to) on Slack (the chat open was \"\(opened.title)\"). Look at the screen to confirm.")
     }
 }
