@@ -1,0 +1,239 @@
+import Foundation
+
+/// Asks the owner a yes/no question (a card on screen, or the voice). Returns their answer.
+public protocol Confirmer: Sendable {
+    func confirm(_ question: String) async -> Bool
+}
+
+/// What the UI hears while a turn runs.
+public enum TurnEvent: Sendable, Equatable {
+    case text(String)
+    case toolStarted(id: String, name: String)
+    case toolFinished(id: String, name: String, status: ToolStatus)
+    case notice(String)
+}
+
+public struct TurnOutcome: Sendable {
+    public enum Status: Sendable, Equatable { case completed, stopped(String), failed(String) }
+    /// The new messages only, the owner's message first.
+    public var messages: [ChatMessage]
+    public var finalText: String
+    public var status: Status
+}
+
+public struct LoopLimits: Sendable {
+    public var maxSteps = 12
+    public var maxToolCalls = 40
+    public var maxRepeats = 3
+    public var maxResultChars = 12_000
+    public init() {}
+}
+
+/// One turn: the model thinks, calls tools, sees results, and answers. Every call is checked against
+/// its schema and the safety gate before it runs, and every result goes back to the model.
+public struct AgentLoop: Sendable {
+    private let router: Router
+    private let client: @Sendable (ModelRef) -> ModelClient?
+    private let registry: ToolRegistry
+    private let gate: @Sendable () -> SafetyGate
+    private let confirmer: Confirmer
+    private let log: ActivityLog?
+    private let limits: LoopLimits
+
+    public init(router: Router, client: @escaping @Sendable (ModelRef) -> ModelClient?, registry: ToolRegistry,
+                gate: @escaping @Sendable () -> SafetyGate, confirmer: Confirmer, log: ActivityLog? = nil, limits: LoopLimits = .init()) {
+        self.router = router; self.client = client; self.registry = registry; self.gate = gate
+        self.confirmer = confirmer; self.log = log; self.limits = limits
+    }
+
+    public func run(system: String, history: [ChatMessage], user: ChatMessage, slot: Slot = .main, turn: Int,
+                    onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
+        var new: [ChatMessage] = [user]
+        let candidates = await router.candidates(for: slot)
+        var i = 0
+        var seen: [String: Int] = [:]
+        var totalCalls = 0
+        func end(_ status: TurnOutcome.Status, _ text: String) -> TurnOutcome { TurnOutcome(messages: new, finalText: text, status: status) }
+        func stopped(_ why: String) -> TurnOutcome { end(.stopped(why), why) }
+        func failed(_ why: String) -> TurnOutcome { end(.failed(why), why) }
+
+        for _ in 0..<limits.maxSteps {
+            // One model step. A model that fails before saying anything hands over to the next one.
+            var text = "", calls: [ToolCall] = []
+            while true {
+                guard i < candidates.count else { return failed("No model is ready. Add a key on the Models page.") }
+                let ref = candidates[i]
+                guard let model = client(ref) else { i += 1; continue }
+                let request = ModelRequest(model: ref.model, system: system, messages: history + new, tools: registry.declarations)
+                var spoke = false
+                do {
+                    for try await e in model.stream(request) {
+                        switch e {
+                        case .text(let t): spoke = true; text += t; onEvent(.text(t))
+                        case .toolCall(let c): spoke = true; calls.append(c)
+                        case .usage, .finished: break
+                        }
+                    }
+                    break
+                } catch {
+                    if error is CancellationError || Task.isCancelled { return stopped("Stopped.") }
+                    let name = ref.provider
+                    if spoke { return failed("\(name) stopped mid-answer. Ask me again?") }
+                    guard let pe = error as? ProviderError, pe.isTransient else { return failed("\(name) couldn't answer: \(error)") }
+                    var seconds = 10.0
+                    if case .rateLimited(let after) = pe { seconds = after ?? 30 }
+                    await router.coolDown(ref, seconds: seconds)
+                    if let next = candidates.dropFirst(i + 1).first(where: { client($0) != nil }) {
+                        i = candidates.firstIndex(of: next)!
+                        let note = "\(name) is busy, using \(next.provider) for this one."
+                        onEvent(.notice(note))
+                        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["note": .string(note)])))
+                        continue
+                    }
+                    if case .rateLimited = pe {
+                        return failed("\(name)'s free limit is used up for now. Try again in a minute, or add a backup model in Settings.")
+                    }
+                    return failed("\(name) isn't answering right now. Try again in a moment.")
+                }
+            }
+
+            new.append(.assistant(text, calls: calls))
+            if calls.isEmpty { return end(.completed, text) }
+
+            for c in calls {
+                let key = c.name + "|" + c.arguments.encoded()
+                seen[key, default: 0] += 1
+                if seen[key]! > limits.maxRepeats { return stopped("I was going round in circles, so I stopped.") }
+            }
+            totalCalls += calls.count
+            if totalCalls > limits.maxToolCalls { return stopped("That took too many steps, so I stopped. Here's where I got to.") }
+
+            let results = await runCalls(calls, turn: turn, onEvent: onEvent)
+            for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
+            if Task.isCancelled { return stopped("Stopped.") }
+        }
+        return stopped("That took too many steps, so I stopped. Here's where I got to.")
+    }
+
+    // MARK: running calls
+
+    private enum Prepared {
+        case done(ToolResult)
+        case ready(ToolSpec, JSONValue, RiskClass)
+    }
+
+    private func prepare(_ c: ToolCall) -> Prepared {
+        guard let spec = registry.spec(named: c.name) else { return .done(.failed(registry.unknownToolMessage(c.name))) }
+        if c.meta["invalidArguments"] == .bool(true) {
+            return .done(.failed("Arguments were not valid: they weren't readable JSON. Fix them and call again."))
+        }
+        switch SchemaCheck.clean(c.arguments, against: spec.declaration.parameters) {
+        case .failure(let e): return .done(.failed("Arguments were not valid: \(e.problems.joined(separator: "; ")). Fix them and call again."))
+        case .success(let args): return .ready(spec, args, spec.classify(args))
+        }
+    }
+
+    /// Runs a step's calls. Neighbouring read-only calls run together; anything that changes things runs
+    /// alone, in the order the model gave. Results come back in call order.
+    private func runCalls(_ calls: [ToolCall], turn: Int, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> [ToolResult] {
+        let prepared = calls.map(prepare)
+        var results = [ToolResult?](repeating: nil, count: calls.count)
+        var declined = false
+        var idx = 0
+        while idx < calls.count {
+            // A run of observe calls goes out together.
+            var batch: [Int] = []
+            while idx < calls.count, case .ready(_, _, .observe) = prepared[idx] { batch.append(idx); idx += 1 }
+            if !batch.isEmpty {
+                await withTaskGroup(of: (Int, ToolResult).self) { g in
+                    for b in batch {
+                        guard case .ready(let spec, let args, _) = prepared[b] else { continue }
+                        let call = calls[b]
+                        g.addTask { (b, await self.execute(spec, args, call, turn: turn, onEvent: onEvent)) }
+                    }
+                    for await (b, r) in g { results[b] = r }
+                }
+                continue
+            }
+            let call = calls[idx]
+            switch prepared[idx] {
+            case .done(let r):
+                onEvent(.toolStarted(id: call.id, name: call.name))
+                onEvent(.toolFinished(id: call.id, name: call.name, status: r.status))
+                results[idx] = r
+            case .ready(let spec, let args, let risk):
+                if declined {
+                    results[idx] = .failed("Skipped: an earlier step was declined.")
+                    break
+                }
+                switch gate().verdict(for: risk) {
+                case .allow:
+                    results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)
+                case .block(let reason):
+                    results[idx] = .failed("Blocked: \(reason)")
+                case .ask(let question):
+                    if await confirmer.confirm(question) {
+                        results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)
+                    } else {
+                        declined = true
+                        results[idx] = .failed("The owner said no, so this was not done.")
+                    }
+                }
+            }
+            idx += 1
+        }
+        return results.map { $0 ?? .failed("Not run.") }
+    }
+
+    private func execute(_ spec: ToolSpec, _ args: JSONValue, _ call: ToolCall, turn: Int,
+                         onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ToolResult {
+        onEvent(.toolStarted(id: call.id, name: call.name))
+        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .toolStart, data: .object(["tool": .string(call.name), "args": args])))
+        let ctx = ToolContext(turn: turn, callID: call.id)
+        var result = await Self.withTimeout(spec.timeout) { try await spec.run(args, ctx) }
+            ?? .failed("Timed out after \(Self.seconds(spec.timeout)) seconds.")
+        if result.text.count > limits.maxResultChars {
+            let extra = result.text.count - limits.maxResultChars
+            result.text = String(result.text.prefix(limits.maxResultChars)) + "\n[cut: \(extra) more characters]"
+        }
+        onEvent(.toolFinished(id: call.id, name: call.name, status: result.status))
+        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .toolEnd,
+                                             data: .object(["tool": .string(call.name), "status": .string(result.status.rawValue)])))
+        return result
+    }
+
+    /// Runs `op`, giving up after `limit` even if the tool ignores cancellation. nil means it timed out.
+    static func withTimeout(_ limit: Duration, _ op: @escaping @Sendable () async throws -> ToolResult) async -> ToolResult? {
+        let once = ResumeOnce()
+        return await withCheckedContinuation { (cont: CheckedContinuation<ToolResult?, Never>) in
+            let work = Task {
+                let r: ToolResult
+                do { r = try await op() } catch { r = .failed(Self.describe(error)) }
+                if once.claim() { cont.resume(returning: r) }
+            }
+            Task {
+                try? await Task.sleep(for: limit)
+                if once.claim() { work.cancel(); cont.resume(returning: nil) }
+            }
+        }
+    }
+
+    static func describe(_ error: Error) -> String {
+        if let e = error as? LocalizedError, let d = e.errorDescription { return d }
+        return "\(error)"
+    }
+
+    static func seconds(_ d: Duration) -> String {
+        let s = Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+        if s == s.rounded() { return String(Int(s)) }
+        var t = String(format: "%.2f", s)
+        while t.hasSuffix("0") { t.removeLast() }
+        return t
+    }
+}
+
+private final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func claim() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
+}

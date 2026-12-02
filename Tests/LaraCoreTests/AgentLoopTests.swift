@@ -1,0 +1,185 @@
+import Foundation
+import Testing
+@testable import LaraCore
+
+// MARK: helpers
+
+final class Box<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T
+    init(_ v: T) { value = v }
+    func get() -> T { lock.withLock { value } }
+    func update(_ f: (inout T) -> Void) { lock.withLock { f(&value) } }
+}
+
+private let ref = ModelRef("fake:m")!
+
+private func tool(_ name: String, risk: RiskClass = .observe, schema: JSONSchema = .object([:]),
+                  timeout: Duration = .seconds(5), ran: Box<[String]>? = nil,
+                  body: @escaping @Sendable (JSONValue) async throws -> ToolResult = { _ in .ok("ok") }) -> ToolSpec {
+    ToolSpec(declaration: ToolDeclaration(name: name, description: name, parameters: schema), timeout: timeout,
+             classify: { _ in risk },
+             run: { args, _ in ran?.update { $0.append(name) }; return try await body(args) })
+}
+
+private func loop(_ models: [ModelRef: ScriptedModel], tools: [ToolSpec], confirm: Bool = true,
+                  routing: RoutingConfig = RoutingConfig(main: ref)) -> (AgentLoop, Router, FakeConfirmer) {
+    let router = Router(config: routing)
+    let confirmer = FakeConfirmer(answer: confirm)
+    let l = AgentLoop(router: router, client: { models[$0] }, registry: ToolRegistry(tools),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer)
+    return (l, router, confirmer)
+}
+
+private func call(_ id: String, _ name: String, _ args: JSONValue = .object([:]), meta: [String: JSONValue] = [:]) -> Result<ModelEvent, ProviderError> {
+    .success(.toolCall(ToolCall(id: id, name: name, arguments: args, meta: meta)))
+}
+
+private func run(_ l: AgentLoop, _ text: String = "go", events: Box<[TurnEvent]>? = nil) async -> TurnOutcome {
+    await l.run(system: "sys", history: [], user: .user(text), turn: 1) { e in events?.update { $0.append(e) } }
+}
+
+private func toolText(_ m: ScriptedModel, request: Int) -> String {
+    m.requests[request].messages.last { $0.role == .tool }?.text ?? ""
+}
+
+// MARK: tests
+
+@Test func plainAnswer() async {
+    let m = ScriptedModel(steps: [[.success(.text("Hi!"))]])
+    let (l, _, _) = loop([ref: m], tools: [])
+    let out = await run(l)
+    #expect(out.status == .completed && out.finalText == "Hi!")
+    #expect(out.messages.map(\.role) == [.user, .assistant])
+}
+
+@Test func toolResultIsFedBack() async {
+    let m = ScriptedModel(steps: [[call("c1", "echo", .object(["v": .string("x")]))], [.success(.text("Done"))]])
+    let echo = tool("echo", schema: .object(["v": .string()], required: ["v"])) { .ok($0["v"]?.stringValue ?? "") }
+    let (l, _, _) = loop([ref: m], tools: [echo])
+    let out = await run(l)
+    #expect(m.requests[1].messages.last == .toolResult(callID: "c1", name: "echo", result: .ok("x")))
+    #expect(out.status == .completed && out.finalText == "Done")
+    #expect(out.messages.map(\.role) == [.user, .assistant, .tool, .assistant])
+}
+
+@Test func declinedOutwardStepIsReported() async {
+    let ran = Box<[String]>([])
+    let m = ScriptedModel(steps: [[call("c1", "send")], [.success(.text("Okay, not sent."))]])
+    let send = tool("send", risk: .outward(.sendMessage, summary: "Send 'hi' to Priya?"), ran: ran)
+    let (l, _, confirmer) = loop([ref: m], tools: [send], confirm: false)
+    _ = await run(l)
+    #expect(confirmer.asked == ["Send 'hi' to Priya?"])
+    #expect(ran.get().isEmpty)
+    #expect(toolText(m, request: 1).contains("said no"))
+}
+
+@Test func blockedStepNeverRuns() async {
+    let ran = Box<[String]>([])
+    let m = ScriptedModel(steps: [[call("c1", "peek")], [.success(.text("Can't."))]])
+    let (l, _, _) = loop([ref: m], tools: [tool("peek", risk: .blocked("keys"), ran: ran)])
+    _ = await run(l)
+    #expect(ran.get().isEmpty)
+    #expect(toolText(m, request: 1) == "Blocked: keys")
+}
+
+@Test func unknownToolIsReported() async {
+    let m = ScriptedModel(steps: [[call("c1", "nope")], [.success(.text("ok"))]])
+    let tools = [tool("real")]
+    let (l, _, _) = loop([ref: m], tools: tools)
+    _ = await run(l)
+    #expect(toolText(m, request: 1) == ToolRegistry(tools).unknownToolMessage("nope"))
+}
+
+@Test func invalidArgumentsBecomeFailedResult() async {
+    let m = ScriptedModel(steps: [[call("c1", "real", .string("{bad"), meta: ["invalidArguments": .bool(true)])], [.success(.text("ok"))]])
+    let (l, _, _) = loop([ref: m], tools: [tool("real")])
+    _ = await run(l)
+    #expect(toolText(m, request: 1).hasPrefix("Arguments were not valid"))
+    #expect(m.requests[1].messages.last?.isError == true)
+}
+
+@Test func schemaProblemsAreReported() async {
+    let m = ScriptedModel(steps: [[call("c1", "echo", .object([:]))], [.success(.text("ok"))]])
+    let (l, _, _) = loop([ref: m], tools: [tool("echo", schema: .object(["v": .string()], required: ["v"]))])
+    _ = await run(l)
+    #expect(toolText(m, request: 1) == "Arguments were not valid: v: required. Fix them and call again.")
+}
+
+@Test func rateLimitSwitchesBeforeOutput() async {
+    let a = ModelRef("a:m")!, b = ModelRef("b:m")!
+    let ma = ScriptedModel(id: "a", steps: [[.failure(.rateLimited(retryAfter: 5))]])
+    let mb = ScriptedModel(id: "b", steps: [[.success(.text("ok"))]])
+    let events = Box<[TurnEvent]>([])
+    let (l, router, _) = loop([a: ma, b: mb], tools: [], routing: RoutingConfig(main: a, fallbacks: [b]))
+    let out = await run(l, events: events)
+    #expect(events.get().contains(.notice("a is busy, using b for this one.")))
+    #expect(out.status == .completed && out.finalText == "ok")
+    #expect(await router.candidates(for: .main).first == b)
+}
+
+@Test func rateLimitWithNoBackupFails() async {
+    let m = ScriptedModel(steps: [[.failure(.rateLimited(retryAfter: nil))]])
+    let (l, _, _) = loop([ref: m], tools: [])
+    let out = await run(l)
+    #expect(out.status == .failed("fake's free limit is used up for now. Try again in a minute, or add a backup model in Settings."))
+}
+
+@Test func rateLimitAfterTextDoesNotSwitch() async {
+    let a = ModelRef("a:m")!, b = ModelRef("b:m")!
+    let ma = ScriptedModel(id: "a", steps: [[.success(.text("Sure, ")), .failure(.rateLimited(retryAfter: nil))]])
+    let mb = ScriptedModel(id: "b", steps: [[.success(.text("never"))]])
+    let (l, _, _) = loop([a: ma, b: mb], tools: [], routing: RoutingConfig(main: a, fallbacks: [b]))
+    let out = await run(l)
+    #expect(out.status == .failed("a stopped mid-answer. Ask me again?"))
+    #expect(mb.requests.isEmpty)
+}
+
+@Test func repeatingCallsStop() async {
+    let same = [call("c", "echo", .object(["v": .string("x")]))]
+    let m = ScriptedModel(steps: Array(repeating: same, count: 6))
+    let (l, _, _) = loop([ref: m], tools: [tool("echo", schema: .object(["v": .string()]))])
+    let out = await run(l)
+    #expect(out.status == .stopped("I was going round in circles, so I stopped."))
+}
+
+@Test func tooManyStepsStop() async {
+    let steps = (0..<20).map { [call("c\($0)", "echo", .object(["v": .string("\($0)")]))] }
+    let m = ScriptedModel(steps: steps)
+    let (l, _, _) = loop([ref: m], tools: [tool("echo", schema: .object(["v": .string()]))])
+    let out = await run(l)
+    #expect(out.status == .stopped("That took too many steps, so I stopped. Here's where I got to."))
+}
+
+@Test func observeCallsRunConcurrentlyActsInOrder() async {
+    let slow: @Sendable (JSONValue) async throws -> ToolResult = { _ in try await Task.sleep(for: .milliseconds(200)); return .ok("done") }
+    let m1 = ScriptedModel(steps: [[call("1", "slowA"), call("2", "slowB")], [.success(.text("ok"))]])
+    let (l1, _, _) = loop([ref: m1], tools: [tool("slowA", body: slow), tool("slowB", body: slow)])
+    let start = ContinuousClock.now
+    _ = await run(l1)
+    #expect(ContinuousClock.now - start < .milliseconds(350))
+
+    let order = Box<[String]>([])
+    let m2 = ScriptedModel(steps: [[call("1", "first"), call("2", "second")], [.success(.text("ok"))]])
+    let delayed: @Sendable (JSONValue) async throws -> ToolResult = { _ in try await Task.sleep(for: .milliseconds(50)); return .ok("1") }
+    let (l2, _, _) = loop([ref: m2], tools: [tool("first", risk: .act, ran: order, body: delayed), tool("second", risk: .act, ran: order)])
+    _ = await run(l2)
+    #expect(order.get() == ["first", "second"])
+}
+
+@Test func slowToolTimesOut() async {
+    let m = ScriptedModel(steps: [[call("1", "slow")], [.success(.text("ok"))]])
+    let slow = tool("slow", timeout: .milliseconds(50)) { _ in try await Task.sleep(for: .seconds(1)); return .ok("late") }
+    let (l, _, _) = loop([ref: m], tools: [slow])
+    _ = await run(l)
+    #expect(toolText(m, request: 1) == "Timed out after 0.05 seconds.")
+}
+
+@Test func declinedStepSkipsLaterActions() async {
+    let ran = Box<[String]>([])
+    let m = ScriptedModel(steps: [[call("1", "send"), call("2", "after")], [.success(.text("ok"))]])
+    let (l, _, _) = loop([ref: m], tools: [tool("send", risk: .outward(.sendMessage, summary: "Send?"), ran: ran), tool("after", risk: .act, ran: ran)], confirm: false)
+    _ = await run(l)
+    #expect(ran.get().isEmpty)
+    #expect(toolText(m, request: 1) == "Skipped: an earlier step was declined.")
+}

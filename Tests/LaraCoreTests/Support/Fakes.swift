@@ -13,6 +13,16 @@ extension ToolSpec {
     }
 }
 
+/// Answers every confirmation the same way and remembers the questions.
+final class FakeConfirmer: Confirmer, @unchecked Sendable {
+    private let lock = NSLock()
+    private let answer: Bool
+    private var questions: [String] = []
+    init(answer: Bool) { self.answer = answer }
+    var asked: [String] { lock.withLock { questions } }
+    func confirm(_ question: String) async -> Bool { lock.withLock { questions.append(question) }; return answer }
+}
+
 /// Plays back fixed response lines and records the requests it was given.
 final class FakeTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
