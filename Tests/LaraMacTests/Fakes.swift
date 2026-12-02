@@ -30,52 +30,43 @@ final class FakeOut: AudioOut, @unchecked Sendable {
 
 /// Each start plays one scripted utterance (speech then quiet) if any are left, else quiet.
 /// Records whether it was ever started while audio was playing.
-/// A mic like the real one: once started it streams until stopped. It "says" its utterances one at a
-/// time, each only when `canSpeak` is true (the owner waits for Lara to listen), with silence between.
 final class FakeMic: MicSource, @unchecked Sendable {
     private let lock = NSLock()
     private var utterances: Int
     private var task: Task<Void, Never>?
     private(set) var starts = 0
-    private(set) var stops = 0
     private(set) var startedWhilePlaying = false
     var playing: () -> Bool = { false }
-    /// Silent chunks (0.1 s of audio each) before each utterance.
+    /// Silent chunks (0.1 s each) before the speech, to test hearing someone after a long quiet spell.
     var leadingQuiet = 0
-    var canSpeak: @Sendable () -> Bool = { true }
-    /// The first start goes dead (no more audio, like a headset switching) after this many chunks.
-    var dieAfter: Int?
 
     init(utterances: Int) { self.utterances = utterances }
 
-    private func takeUtterance() -> Bool { lock.withLock { if utterances > 0 { utterances -= 1; return true }; return false } }
+    /// A mic that starts but never delivers audio (a headset switching away).
+    var dead = false
 
     func start(_ onChunk: @escaping @Sendable ([Float]) -> Void) throws {
-        lock.withLock { starts += 1; if playing() { startedWhilePlaying = true } }
+        if dead { lock.withLock { starts += 1 }; return }
+        let speak: Bool = lock.withLock {
+            starts += 1
+            if playing() { startedWhilePlaying = true }
+            if utterances > 0 { utterances -= 1; return true }
+            return false
+        }
         let loud: [Float] = (0..<1600).map { Float(sin(Double($0) * 0.2) * 0.1) }
         let quiet = [Float](repeating: 0, count: 1600)
-        let firstStart = lock.withLock { starts == 1 }
-        task = Task { [weak self] in
-            var sent = 0
-            while !Task.isCancelled, let self {
-                if firstStart, let d = self.dieAfter, sent >= d { try? await Task.sleep(for: .milliseconds(20)); continue }
-                sent += 1
-                let ready = self.canSpeak()
-                if ready, self.takeUtterance() {
-                    for c in Array(repeating: quiet, count: self.leadingQuiet) + Array(repeating: loud, count: 3) + Array(repeating: quiet, count: 4) {
-                        if Task.isCancelled { return }
-                        onChunk(c)
-                        try? await Task.sleep(for: .milliseconds(1))
-                    }
-                } else {
-                    onChunk(quiet)
-                }
-                try? await Task.sleep(for: .milliseconds(2))
+        task = Task {
+            let lead = speak ? Array(repeating: quiet, count: self.leadingQuiet) : []
+            let chunks = lead + (speak ? Array(repeating: loud, count: 3) : []) + Array(repeating: quiet, count: 200)
+            for c in chunks {
+                if Task.isCancelled { return }
+                onChunk(c)
+                try? await Task.sleep(for: .milliseconds(1))
             }
         }
     }
 
-    func stop() { lock.withLock { stops += 1 }; task?.cancel(); task = nil }
+    func stop() { task?.cancel(); task = nil }
 }
 
 struct FailingTranscriber: Transcriber {
