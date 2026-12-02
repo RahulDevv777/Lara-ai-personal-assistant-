@@ -16,6 +16,7 @@ public struct NewEvent: Sendable, Equatable {
 
 public struct ReminderInfo: Sendable, Equatable {
     public let id: String, title: String, due: Date?, done: Bool, list: String
+    public var repeats: Bool = false
 }
 
 public struct ContactInfo: Sendable, Equatable {
@@ -23,13 +24,18 @@ public struct ContactInfo: Sendable, Equatable {
     public init(name: String, phones: [String], emails: [String]) { self.name = name; self.phones = phones; self.emails = emails }
 }
 
-/// Calendar and Reminders. Lara adds and lists; she marks reminders done; she never edits or deletes.
+/// Calendar and Reminders. Events are only added and listed. Reminders can also be ticked off, moved to a later
+/// time, and deleted after the owner's yes.
 public protocol CalendarStore: Sendable {
     func events(from: Date, to: Date) async throws -> [EventInfo]
     func addEvent(_ e: NewEvent) async throws -> String
     func reminders(includeDone: Bool) async throws -> [ReminderInfo]
-    func addReminder(title: String, due: Date?, notes: String?) async throws -> String
+    func reminderLists() async throws -> [String]
+    /// A list that doesn't exist yet is created.
+    func addReminder(title: String, due: Date?, notes: String?, list: String?) async throws -> String
     func completeReminder(id: String) async throws
+    func moveReminder(id: String, due: Date) async throws
+    func deleteReminder(id: String) async throws
 }
 
 public protocol ContactBook: Sendable {
@@ -72,35 +78,72 @@ public final class EventKitStore: CalendarStore, @unchecked Sendable {
     public func reminders(includeDone: Bool) async throws -> [ReminderInfo] {
         try await access(.reminder)
         let p = includeDone ? store.predicateForReminders(in: nil) : store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
-        let items: [(String, String, DateComponents?, Bool, String)] = await withCheckedContinuation { c in
+        let items: [(String, String, DateComponents?, Bool, String, Bool)] = await withCheckedContinuation { c in
             store.fetchReminders(matching: p) { list in
-                c.resume(returning: (list ?? []).map { ($0.calendarItemIdentifier, $0.title ?? "", $0.dueDateComponents, $0.isCompleted, $0.calendar?.title ?? "") })
+                c.resume(returning: (list ?? []).map { ($0.calendarItemIdentifier, $0.title ?? "", $0.dueDateComponents, $0.isCompleted, $0.calendar?.title ?? "", $0.hasRecurrenceRules) })
             }
         }
-        return items.map { ReminderInfo(id: $0.0, title: $0.1, due: $0.2.flatMap { Calendar.current.date(from: $0) }, done: $0.3, list: $0.4) }
+        return items.map { ReminderInfo(id: $0.0, title: $0.1, due: $0.2.flatMap { Calendar.current.date(from: $0) }, done: $0.3, list: $0.4, repeats: $0.5) }
     }
 
-    public func addReminder(title: String, due: Date?, notes: String?) async throws -> String {
+    public func reminderLists() async throws -> [String] {
+        try await access(.reminder)
+        return store.calendars(for: .reminder).map(\.title)
+    }
+
+    public func addReminder(title: String, due: Date?, notes: String?, list: String?) async throws -> String {
         try await access(.reminder)
         let r = EKReminder(eventStore: store)
         r.title = title; r.notes = notes
-        guard let cal = store.defaultCalendarForNewReminders() else { throw HandsError("There's no Reminders list to add to.") }
-        r.calendar = cal
-        if let due {
-            // A bare date (midnight) is a due day with no alert; a time gets an alert then.
-            let midnight = Calendar.current.startOfDay(for: due) == due
-            r.dueDateComponents = Calendar.current.dateComponents(midnight ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute], from: due)
-            if !midnight { r.addAlarm(EKAlarm(absoluteDate: due)) }
-        }
+        r.calendar = try list.map(reminderList) ?? defaultList()
+        if let due { setDue(r, due) }
         try store.save(r, commit: true)
         return r.calendarItemIdentifier
     }
 
-    public func completeReminder(id: String) async throws {
+    private func defaultList() throws -> EKCalendar {
+        guard let cal = store.defaultCalendarForNewReminders() else { throw HandsError("There's no Reminders list to add to.") }
+        return cal
+    }
+
+    private func reminderList(_ name: String) throws -> EKCalendar {
+        if let found = store.calendars(for: .reminder).first(where: { $0.title == name }) { return found }
+        // Made where the owner's other reminders live, so it syncs the same way.
+        let new = EKCalendar(for: .reminder, eventStore: store)
+        new.title = name
+        new.source = try defaultList().source
+        try store.saveCalendar(new, commit: true)
+        return new
+    }
+
+    private func setDue(_ r: EKReminder, _ due: Date) {
+        // A bare date (midnight) is a due day with no alert; a time gets an alert then.
+        let midnight = Calendar.current.startOfDay(for: due) == due
+        r.dueDateComponents = Calendar.current.dateComponents(midnight ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute], from: due)
+        for alarm in r.alarms ?? [] where alarm.structuredLocation == nil { r.removeAlarm(alarm) }
+        if !midnight { r.addAlarm(EKAlarm(absoluteDate: due)) }
+    }
+
+    private func reminder(_ id: String) async throws -> EKReminder {
         try await access(.reminder)
         guard let r = store.calendarItem(withIdentifier: id) as? EKReminder else { throw HandsError("I can't find that reminder.") }
+        return r
+    }
+
+    public func completeReminder(id: String) async throws {
+        let r = try await reminder(id)
         r.isCompleted = true
         try store.save(r, commit: true)
+    }
+
+    public func moveReminder(id: String, due: Date) async throws {
+        let r = try await reminder(id)
+        setDue(r, due)
+        try store.save(r, commit: true)
+    }
+
+    public func deleteReminder(id: String) async throws {
+        try store.remove(try await reminder(id), commit: true)
     }
 }
 

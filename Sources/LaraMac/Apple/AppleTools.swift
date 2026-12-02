@@ -2,9 +2,10 @@ import Foundation
 import LaraCore
 
 /// `calendar`, `reminders` and `contacts`. Dates are parsed in code (`DateArg`); existing events are
-/// never edited or deleted.
+/// never edited or deleted. Deleting a reminder asks first.
 public enum AppleTools {
-    public static func make(calendar: CalendarStore, contacts: ContactBook, timeZone: TimeZone = .current) -> [ToolSpec] {
+    public static func make(calendar: CalendarStore, contacts: ContactBook, timeZone: TimeZone = .current,
+                            now: @escaping @Sendable () -> Date = { Date() }) -> [ToolSpec] {
         @Sendable func date(_ v: JSONValue?) -> Date? { v?.stringValue.flatMap { DateArg.parse($0, timeZone: timeZone) } }
         @Sendable func show(_ d: Date, allDay: Bool = false) -> String { DateArg.show(d, timeZone: timeZone, allDay: allDay) }
 
@@ -55,29 +56,90 @@ public enum AppleTools {
         let rem = ToolSpec(
             declaration: ToolDeclaration(
                 name: "reminders",
-                description: "The owner's Reminders. list: open reminders (with ids). add: a new reminder, optional due time (alerts then). complete: mark one done by id.",
+                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give id and its exact title from list). complete and snooze take an id, or title words when only one matches.",
                 parameters: .object([
-                    "action": .string("list, add or complete", oneOf: ["list", "add", "complete"]),
-                    "title": .string("add: what to remember"), "due": .string("add: optional, e.g. 2026-12-02T18:00"),
-                    "notes": .string("add: optional"), "id": .string("complete: the reminder's id from list"),
+                    "action": .string("What to do", oneOf: ["list", "add", "complete", "snooze", "delete"]),
+                    "title": .string("add: what to remember. complete, snooze, delete: which one"),
+                    "list": .string("The list's name, e.g. Shopping"), "today": .boolean("list: only due today or overdue"),
+                    "due": .string("add, snooze: e.g. 2026-12-02T18:00"), "minutes": .number("snooze: this many minutes from now"),
+                    "notes": .string("add: optional"), "id": .string("The reminder's id from list"),
                 ], required: ["action"])),
-            classify: { a in a["action"]?.stringValue == "list" ? .observe : .act },
+            classify: { a in
+                switch a["action"]?.stringValue {
+                case "list": return .observe
+                case "delete":
+                    guard let t = a["title"]?.stringValue, !t.isEmpty, a["id"]?.stringValue?.isEmpty == false else {
+                        return .blocked("To delete, list the reminders first, then give the id and its exact title.")
+                    }
+                    return .outward(.delete, summary: "Delete the reminder \"\(t)\"?")
+                default: return .act
+                }
+            },
             run: { a, _ in
+                let title = (a["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let id = a["id"]?.stringValue ?? ""
+                let wanted = Reminders.listName(a["list"]?.stringValue ?? "")
+                var due: Date?
+                if let d = a["due"], !(d.stringValue ?? "").isEmpty { guard let p = date(d) else { return .failed(DateArg.hint) }; due = p }
+                /// The list as the owner's Reminders spells it, if they have it.
+                func existing() async throws -> (String?, [String]) {
+                    let all = try await calendar.reminderLists()
+                    return (all.first { Reminders.listName($0).caseInsensitiveCompare(wanted) == .orderedSame }, all)
+                }
+                func line(_ r: ReminderInfo) -> String { "- \(r.title)" + (r.due.map { " (due \(show($0)))" } ?? "") + " [\(r.list)] id:\(r.id)" }
+
                 switch a["action"]?.stringValue {
                 case "add":
-                    guard let title = a["title"]?.stringValue, !title.isEmpty else { return .failed("What should the reminder say?") }
-                    var due: Date?
-                    if let d = a["due"], !(d.stringValue ?? "").isEmpty { guard let p = date(d) else { return .failed(DateArg.hint) }; due = p }
-                    _ = try await calendar.addReminder(title: title, due: due, notes: a["notes"]?.stringValue)
-                    return .ok("Reminder added: \"\(title)\"" + (due.map { ", \(show($0))." } ?? "."))
-                case "complete":
-                    guard let id = a["id"]?.stringValue, !id.isEmpty else { return .failed("Which reminder? List them first for the id.") }
-                    try await calendar.completeReminder(id: id)
-                    return .ok("Marked done.")
+                    guard !title.isEmpty else { return .failed("What should the reminder say?") }
+                    var list: String?
+                    if !wanted.isEmpty { list = try await existing().0 ?? wanted.prefix(1).uppercased() + wanted.dropFirst() }
+                    _ = try await calendar.addReminder(title: title, due: due, notes: a["notes"]?.stringValue, list: list)
+                    return .ok("Added \"\(title)\"" + (list.map { " to the \($0) list" } ?? " to Reminders") + (due.map { ", \(show($0))." } ?? "."))
+                case "complete", "snooze", "delete":
+                    let open = try await calendar.reminders(includeDone: false)
+                    let hits = Reminders.matches(open, id: id, title: title, list: wanted)
+                    // An id given for ticking off goes straight to Reminders, which knows if it exists.
+                    if hits.isEmpty, !id.isEmpty, a["action"]?.stringValue == "complete" {
+                        try await calendar.completeReminder(id: id)
+                        return .ok("Marked done.")
+                    }
+                    guard let r = hits.first else { return .failed("I can't find that reminder among the open ones.") }
+                    if hits.count > 1 { return .failed("Nothing changed: several match. Ask which:\n" + hits.prefix(8).map(line).joined(separator: "\n")) }
+                    switch a["action"]?.stringValue {
+                    case "complete":
+                        try await calendar.completeReminder(id: r.id)
+                        return .ok("Ticked off \"\(r.title)\".")
+                    case "snooze":
+                        if r.repeats { return .failed("\"\(r.title)\" repeats, so moving it would move the whole series. I left it; they can change it in Reminders.") }
+                        let minutes = a["minutes"]?.doubleValue ?? 0
+                        guard let to = due ?? (minutes > 0 ? now().addingTimeInterval(minutes * 60) : nil), to > now() else {
+                            return .failed("Say how long (minutes) or a new time that hasn't passed. \(DateArg.hint)")
+                        }
+                        try await calendar.moveReminder(id: r.id, due: to)
+                        return .ok("Snoozed \"\(r.title)\" to \(show(to)).")
+                    default:
+                        // The owner said yes to a question naming this title: nothing else may go.
+                        guard r.title.caseInsensitiveCompare(title) == .orderedSame else {
+                            return .failed("That id is \"\(r.title)\", not \"\(title)\". Nothing deleted.")
+                        }
+                        try await calendar.deleteReminder(id: r.id)
+                        return .ok("Deleted \"\(r.title)\".")
+                    }
                 default:
-                    let list = try await calendar.reminders(includeDone: false)
-                    if list.isEmpty { return .ok("No open reminders.") }
-                    return .ok(list.prefix(60).map { r in "- \(r.title)" + (r.due.map { " (due \(show($0)))" } ?? "") + " [\(r.list)] id:\(r.id)" }.joined(separator: "\n"))
+                    var list = try await calendar.reminders(includeDone: false)
+                    var scope = ""
+                    if !wanted.isEmpty {
+                        let (found, all) = try await existing()
+                        guard let found else { return .failed("There's no list called \(wanted). Their lists: \(all.joined(separator: ", ")).") }
+                        list = list.filter { $0.list == found }; scope = " on the \(found) list"
+                    }
+                    if a["today"]?.boolValue == true {
+                        var cal = Calendar(identifier: .gregorian); cal.timeZone = timeZone
+                        let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now()))!
+                        list = list.filter { ($0.due ?? .distantFuture) < end }; scope += " due today or overdue"
+                    }
+                    if list.isEmpty { return .ok("No open reminders\(scope).") }
+                    return .ok(list.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }.prefix(60).map(line).joined(separator: "\n"))
                 }
             })
 
@@ -97,5 +159,29 @@ public enum AppleTools {
             })
 
         return [cal, rem, people]
+    }
+}
+
+/// Matching what the owner calls a list or a reminder to what is really there.
+enum Reminders {
+    /// "my shopping list" is the Shopping list.
+    static func listName(_ s: String) -> String {
+        var words = s.split(separator: " ").map(String.init)
+        if let f = words.first?.lowercased(), ["my", "the", "a"].contains(f) { words.removeFirst() }
+        if words.count > 1, words.last?.lowercased() == "list" { words.removeLast() }
+        return words.joined(separator: " ")
+    }
+
+    /// By id when given; otherwise by title words, an exact title winning over longer ones.
+    static func matches(_ all: [ReminderInfo], id: String, title: String, list: String) -> [ReminderInfo] {
+        if !id.isEmpty { return all.filter { $0.id == id } }
+        func words(_ s: String) -> Set<String> {
+            Set(s.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)).subtracting(["the", "my", "a", "reminder"])
+        }
+        let want = words(title)
+        guard !want.isEmpty else { return [] }
+        let pool = list.isEmpty ? all : all.filter { listName($0.list).caseInsensitiveCompare(list) == .orderedSame }
+        let exact = pool.filter { words($0.title) == want }
+        return exact.isEmpty ? pool.filter { want.isSubset(of: words($0.title)) } : exact
     }
 }

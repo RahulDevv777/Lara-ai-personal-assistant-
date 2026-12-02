@@ -9,10 +9,21 @@ final class FakeCalendar: CalendarStore, @unchecked Sendable {
     var reminderList: [ReminderInfo] = []
     var addedReminders: [(String, Date?)] = []
     var completed: [String] = []
+    var lists = ["Reminders"]
+    var addedTo: [String?] = []
+    var moved: [(String, Date)] = []
+    var deleted: [String] = []
     func events(from: Date, to: Date) async throws -> [EventInfo] { events.filter { $0.start < to && $0.end > from } }
     func addEvent(_ e: NewEvent) async throws -> String { added.append(e); return "E1" }
     func reminders(includeDone: Bool) async throws -> [ReminderInfo] { reminderList }
-    func addReminder(title: String, due: Date?, notes: String?) async throws -> String { addedReminders.append((title, due)); return "R1" }
+    func reminderLists() async throws -> [String] { lists }
+    func addReminder(title: String, due: Date?, notes: String?, list: String?) async throws -> String {
+        addedReminders.append((title, due)); addedTo.append(list)
+        if let list, !lists.contains(list) { lists.append(list) }
+        return "R1"
+    }
+    func moveReminder(id: String, due: Date) async throws { moved.append((id, due)) }
+    func deleteReminder(id: String) async throws { deleted.append(id) }
     func completeReminder(id: String) async throws { completed.append(id) }
 }
 
@@ -101,3 +112,91 @@ private func tool(_ list: [ToolSpec], _ n: String) -> ToolSpec { list.first { $0
     let r = try await tool(tools(cal), "calendar").run(.object(["action": .string("list"), "from": .string("2026-12-03"), "to": .string("2026-12-04")]), ctx)
     #expect(r.text.contains("Today thing") && !r.text.contains("Tomorrow thing"))
 }
+
+// M4.3: lists and reminders with snooze.
+private let now = DateArg.parse("2026-12-03T10:00", timeZone: ist)!
+private func at(_ s: String) -> Date { DateArg.parse(s, timeZone: ist)! }
+private func item(_ id: String, _ title: String, list: String = "Reminders", due: String? = nil, repeats: Bool = false) -> ReminderInfo {
+    ReminderInfo(id: id, title: title, due: due.map(at), done: false, list: list, repeats: repeats)
+}
+private func reminders(_ cal: FakeCalendar) -> ToolSpec { tool(AppleTools.make(calendar: cal, contacts: FakeContacts([]), timeZone: ist, now: { now }), "reminders") }
+private func a(_ json: String) -> JSONValue { try! JSONValue(parsing: json) }
+
+@Test(arguments: ["Shopping", "shopping", "shopping list", "my Shopping List"])
+func addGoesToTheNamedListHoweverItIsSaid(_ said: String) async throws {
+    let cal = FakeCalendar(); cal.lists = ["Reminders", "Shopping"]
+    let r = try await reminders(cal).run(.object(["action": .string("add"), "title": .string("Milk"), "list": .string(said)]), ctx)
+    #expect(r.status == .ok && cal.addedTo == ["Shopping"] && r.text.contains("Shopping"))
+}
+
+@Test func aNewListIsNamedWithoutTheWordList() async throws {
+    let cal = FakeCalendar()
+    _ = try await reminders(cal).run(a(#"{"action":"add","title":"Tent","list":"camping list"}"#), ctx)
+    #expect(cal.addedTo == ["Camping"])
+}
+
+@Test func listingOneListShowsOnlyThatList() async throws {
+    let cal = FakeCalendar(); cal.lists = ["Reminders", "Shopping"]
+    cal.reminderList = [item("1", "Milk", list: "Shopping"), item("2", "Call the bank")]
+    let r = try await reminders(cal).run(a(#"{"action":"list","list":"shopping list"}"#), ctx)
+    #expect(r.text.contains("Milk") && !r.text.contains("Call the bank"))
+    let none = try await reminders(cal).run(a(#"{"action":"list","list":"garden"}"#), ctx)
+    #expect(none.status == .failed && none.text.contains("Shopping"))
+}
+
+@Test func todayShowsTodayAndOverdueOnly() async throws {
+    let cal = FakeCalendar()
+    cal.reminderList = [item("1", "Overdue", due: "2026-12-01T09:00"), item("2", "Tonight", due: "2026-12-03T23:00"),
+                        item("3", "Tomorrow", due: "2026-12-04T09:00"), item("4", "Someday")]
+    let r = try await reminders(cal).run(a(#"{"action":"list","today":true}"#), ctx).text
+    #expect(r.contains("Overdue") && r.contains("Tonight") && !r.contains("Tomorrow") && !r.contains("Someday"))
+}
+
+@Test func tickOffByItsWords() async throws {
+    let cal = FakeCalendar(); cal.reminderList = [item("1", "Milk", list: "Shopping"), item("2", "Call mom")]
+    let t = reminders(cal)
+    let call = a(#"{"action":"complete","title":"milk"}"#)
+    #expect(t.classify(call) == .act)
+    #expect(try await t.run(call, ctx).status == .ok && cal.completed == ["1"])
+}
+
+@Test func severalMatchesChangeNothing() async throws {
+    let cal = FakeCalendar(); cal.reminderList = [item("1", "Call mom"), item("2", "Call the bank")]
+    for action in ["complete", "snooze"] {
+        let r = try await reminders(cal).run(.object(["action": .string(action), "title": .string("call"), "minutes": .number(30)]), ctx)
+        #expect(r.status == .failed && r.text.contains("Call mom") && r.text.contains("Call the bank"))
+    }
+    #expect(cal.completed.isEmpty && cal.moved.isEmpty)
+}
+
+@Test func snoozeByMinutesOrToATime() async throws {
+    let cal = FakeCalendar(); cal.reminderList = [item("1", "Call mom", due: "2026-12-03T09:00")]
+    let t = reminders(cal)
+    #expect(t.classify(a(#"{"action":"snooze","title":"call mom","minutes":30}"#)) == .act)
+    _ = try await t.run(a(#"{"action":"snooze","title":"call mom","minutes":30}"#), ctx)
+    _ = try await t.run(a(#"{"action":"snooze","id":"1","due":"2026-12-04T09:00"}"#), ctx)
+    #expect(cal.moved.map(\.0) == ["1", "1"] && cal.moved.map(\.1) == [now.addingTimeInterval(1800), at("2026-12-04T09:00")])
+}
+
+@Test func snoozeNeedsATimeAheadAndLeavesRepeatsAlone() async throws {
+    let cal = FakeCalendar(); cal.reminderList = [item("1", "Call mom"), item("2", "Water plants", repeats: true)]
+    let t = reminders(cal)
+    for bad in [#"{"action":"snooze","id":"1"}"#, #"{"action":"snooze","id":"1","minutes":-5}"#,
+                #"{"action":"snooze","id":"1","due":"2026-12-02T09:00"}"#, #"{"action":"snooze","id":"2","minutes":30}"#] {
+        #expect(try await t.run(a(bad), ctx).status == .failed)
+    }
+    #expect(cal.moved.isEmpty)
+}
+
+@Test func deleteAsksByNameAndRemovesOnlyThatOne() async throws {
+    let cal = FakeCalendar(); cal.reminderList = [item("1", "Eggs", list: "Shopping"), item("2", "Rent")]
+    let t = reminders(cal)
+    #expect(t.classify(a(#"{"action":"delete","id":"1","title":"Eggs"}"#)) == .outward(.delete, summary: "Delete the reminder \"Eggs\"?"))
+    #expect(t.classify(a(#"{"action":"delete","id":"1"}"#)).isBlocked)
+    // The question named "Eggs"; an id belonging to something else is refused.
+    #expect(try await t.run(a(#"{"action":"delete","id":"2","title":"Eggs"}"#), ctx).status == .failed)
+    #expect(cal.deleted.isEmpty)
+    #expect(try await t.run(a(#"{"action":"delete","id":"1","title":"eggs"}"#), ctx).status == .ok)
+    #expect(cal.deleted == ["1"])
+}
+
