@@ -119,3 +119,24 @@ private func echo(ran: Box<[String]>? = nil, sleep: Duration = .zero) -> ToolSpe
     let link = base.appendingPathComponent("link"); try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
     #expect(PathRules.check(link.path, mode: .read, home: home).resolved == PathRules.resolved(real.path))
 }
+
+/// Answers yes, but only after a while.
+final class SlowYes: Confirmer, @unchecked Sendable {
+    func confirm(_ question: String) async -> Bool { try? await Task.sleep(for: .milliseconds(300)); return true }
+}
+
+@Test func cancelDuringConfirmationRunsNothing() async {
+    let ran = Box<[String]>([])
+    let m = ScriptedModel(steps: [[.success(.toolCall(ToolCall(id: "c1", name: "send", arguments: .object([:]))))]])
+    let send = ToolSpec(declaration: ToolDeclaration(name: "send", description: "s", parameters: .object([:])),
+                        classify: { _ in .outward(.sendMessage, summary: "Send?") }, run: { _, _ in ran.update { $0.append("send") }; return .ok("sent") })
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ModelRef("fake:m")!)), client: { _ in m }, registry: ToolRegistry([send]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: SlowYes())
+    let task = Task { await l.run(system: "", history: [], user: .user("go"), turn: 1) { _ in } }
+    try? await Task.sleep(for: .milliseconds(100))
+    task.cancel()
+    let out = await task.value
+    try? await Task.sleep(for: .milliseconds(300))
+    #expect(ran.get().isEmpty)
+    #expect(out.status == .stopped("Stopped."))
+}

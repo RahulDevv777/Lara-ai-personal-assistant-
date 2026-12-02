@@ -14,14 +14,26 @@ public final class AudioPlayer: NSObject, AudioOut, AVAudioPlayerDelegate, @unch
         await withTaskCancellationHandler {
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
                 lock.withLock { finishLocked(); player = p; waiting = c }
-                if !p.play() { lock.withLock { finishLocked() } }
+                if !p.play() { lock.withLock { finishLocked() }; return }
+                // If the clip never reports its end (an audio device change), give up after its length.
+                let limit = p.duration + 1, id = ObjectIdentifier(p)
+                DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        self.lock.withLock { if let cur = self.player, ObjectIdentifier(cur) == id { self.finishLocked() } }
+                    }
+                }
             }
         } onCancel: {
-            self.lock.withLock { self.finishLocked() }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.lock.withLock { self.finishLocked() } } }
         }
     }
 
     public func stop() async { lock.withLock { finishLocked() } }
+
+    public func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
+        lock.withLock { if p === player { finishLocked() } }
+    }
 
     public func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) {
         lock.withLock { if p === player { finishLocked() } }

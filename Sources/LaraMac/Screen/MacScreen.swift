@@ -1,4 +1,5 @@
 import AppKit
+import LaraCore
 import ScreenCaptureKit
 
 public struct ScreenError: LocalizedError {
@@ -80,6 +81,7 @@ public struct MacOpener: Opener {
         }
         let path = (t as NSString).expandingTildeInPath
         if t.hasPrefix("/") || t.hasPrefix("~"), FileManager.default.fileExists(atPath: path) {
+            if let why = Self.refusal(path: path, home: NSHomeDirectory()) { throw ScreenError(errorDescription: why) }
             try await openURL(URL(fileURLWithPath: path), with: appURL)
             return "Opened \((path as NSString).lastPathComponent)."
         }
@@ -107,6 +109,18 @@ public struct MacOpener: Opener {
         if lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("mailto:") { return URL(string: t) }
         if !t.contains(" "), !t.hasPrefix("/"), !t.hasPrefix("~"), t.range(of: #"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$"#, options: [.regularExpression, .caseInsensitive]) != nil {
             return URL(string: "https://\(t)")
+        }
+        return nil
+    }
+
+    private static let programs: Set<String> = ["command", "sh", "bash", "zsh", "tool", "pkg", "mpkg", "scpt", "applescript",
+                                                "workflow", "terminal", "py", "rb", "pl", "jar", "dmg", "action", "osax"]
+
+    /// Why a file path must not be opened: secrets (the same rules as reading) and programs or installers.
+    static func refusal(path: String, home: String) -> String? {
+        if case .block(let reason) = PathRules.check(path, mode: .read, home: home).verdict { return reason }
+        if programs.contains((path as NSString).pathExtension.lowercased()) {
+            return "I don't open scripts, programs or installers from files. Open that one yourself if you trust it."
         }
         return nil
     }

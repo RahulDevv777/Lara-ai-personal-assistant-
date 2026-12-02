@@ -11,18 +11,44 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
 
     nonisolated func confirm(_ question: String) async -> Bool {
         await MainActor.run { NSSound.beep() }
-        return await withCheckedContinuation { c in
-            Task { @MainActor in
-                self.waiting?.resume(returning: false)
-                self.waiting = c
-                self.question = question
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { c in
+                Task { @MainActor in
+                    self.waiting?.resume(returning: false)
+                    self.waiting = c
+                    self.question = question
+                }
             }
+        } onCancel: {
+            Task { @MainActor in self.answer(false) }
         }
     }
 
     func answer(_ yes: Bool) {
         waiting?.resume(returning: yes); waiting = nil
         question = nil
+    }
+}
+
+/// Keys read from the Keychain once, then kept in memory (fewer Keychain prompts on test builds).
+final class CachedKeys: KeyStore, @unchecked Sendable {
+    private let store: KeychainKeyStore
+    private let lock = NSLock()
+    private var cache: [String: String?] = [:]
+    init(_ store: KeychainKeyStore) { self.store = store }
+    func key(for providerID: String) -> String? {
+        if let hit = lock.withLock({ cache[providerID] }) { return hit }
+        let k = store.key(for: providerID)
+        lock.withLock { cache[providerID] = k }
+        return k
+    }
+    func save(_ key: String, for providerID: String) throws {
+        try store.save(key, for: providerID)
+        lock.withLock { cache[providerID] = key }
+    }
+    func delete(for providerID: String) throws {
+        try store.delete(for: providerID)
+        lock.withLock { cache[providerID] = .some(nil) }
     }
 }
 
@@ -33,7 +59,7 @@ final class AppModel: ObservableObject {
     @Published var status: String?
     @Published var probing: String?
 
-    let keys = KeychainKeyStore()
+    let keys = CachedKeys(KeychainKeyStore())
     let confirmer = OverlayConfirmer()
     let coordinator: TurnCoordinator
     let screen = MacScreen()
@@ -46,6 +72,7 @@ final class AppModel: ObservableObject {
     private let log: ActivityLog?
     private var hotkey: HotkeyMonitor?
     private var wake: AppleWakeWord?
+    private var askingSpeech = false
     private var watch: AnyCancellable?
     let configURL = LaraConfig.defaultURL
 
@@ -62,6 +89,7 @@ final class AppModel: ObservableObject {
                                            gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
                            system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen)
         coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain)
+        voiceInUse = (config.voice.voice, config.voice.speed)
         rebuildBrain()
         hotkey = HotkeyMonitor { [weak self] in self?.coordinator.toggle() }
         hotkey?.start()
@@ -72,11 +100,17 @@ final class AppModel: ObservableObject {
 
     // MARK: settings
 
+    private var voiceInUse: (String, Double)?
+
     func save() {
         try? config.save(to: configURL)
         Task { await router.update(config.routing) }
         rebuildBrain()
-        synth.set(KokoroSynthesizer(voice: config.voice.voice, speed: Float(config.voice.speed)))
+        let v = (config.voice.voice, config.voice.speed)
+        if let old = voiceInUse, old != v {
+            synth.set(KokoroSynthesizer(voice: v.0, speed: Float(v.1)))
+        }
+        voiceInUse = v
         stateChanged(coordinator.state)
     }
 
@@ -139,13 +173,20 @@ final class AppModel: ObservableObject {
     /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
     private func stateChanged(_ state: LaraState) {
         let want = state == .hidden && config.voice.wakeWord
-        if want, wake == nil {
-            let w = AppleWakeWord(name: config.persona.name)
-            do {
-                try w.start { [weak self] in self?.coordinator.summon() }
-                wake = w
-            } catch {
-                status = error.localizedDescription
+        if want, wake == nil, !askingSpeech {
+            askingSpeech = true
+            Task {
+                let allowed = await AppleWakeWord.requestPermission()
+                askingSpeech = false
+                guard coordinator.state == .hidden, config.voice.wakeWord, wake == nil else { return }
+                guard allowed else { status = "\"Hey \(config.persona.name)\" needs Speech Recognition permission (Settings, Permissions)."; return }
+                let w = AppleWakeWord(name: config.persona.name)
+                do {
+                    try w.start { [weak self] in self?.coordinator.summon() }
+                    wake = w
+                } catch {
+                    status = error.localizedDescription
+                }
             }
         } else if !want, let w = wake {
             w.stop(); wake = nil

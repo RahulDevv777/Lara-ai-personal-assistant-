@@ -12,7 +12,7 @@ public struct MicError: LocalizedError {
 
 /// The Mac's microphone, converted to 16 kHz mono for Whisper.
 public final class MicCapture: MicSource, @unchecked Sendable {
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let lock = NSLock()
     private var running = false
     private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
@@ -22,6 +22,7 @@ public final class MicCapture: MicSource, @unchecked Sendable {
     public func start(_ onChunk: @escaping @Sendable ([Float]) -> Void) throws {
         try lock.withLock {
             guard !running else { return }
+            engine = AVAudioEngine()
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, let converter = AVAudioConverter(from: format, to: target) else {

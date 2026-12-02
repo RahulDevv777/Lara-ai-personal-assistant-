@@ -37,3 +37,11 @@ private func tool(_ name: String) -> ToolSpec { ScreenTools.make(screen: FakeScr
 @Test func lookIsObserve() {
     #expect(tool("look").classify(.object([:])) == .observe)
 }
+
+@Test func openRefusesSecretsAndScripts() {
+    let home = NSHomeDirectory()
+    #expect(MacOpener.refusal(path: home + "/.ssh/id_rsa", home: home) != nil)
+    #expect(MacOpener.refusal(path: home + "/Desktop/run.command", home: home) != nil)
+    #expect(MacOpener.refusal(path: home + "/Downloads/setup.pkg", home: home) != nil)
+    #expect(MacOpener.refusal(path: home + "/Documents/report.pdf", home: home) == nil)
+}

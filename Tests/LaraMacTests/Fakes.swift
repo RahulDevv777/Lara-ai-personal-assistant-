@@ -79,6 +79,7 @@ final class FakeBrain: Brain, @unchecked Sendable {
     let events: [TurnEvent]
     let outcome: TurnOutcome
     let delay: Duration
+    var gap: Duration = .zero
     private var inputs: [String] = []
     private(set) var cancelled = false
 
@@ -99,7 +100,10 @@ final class FakeBrain: Brain, @unchecked Sendable {
                 return TurnOutcome(messages: [], finalText: "Stopped.", status: .stopped("Stopped."))
             }
         }
-        events.forEach(onEvent)
+        for e in events {
+            onEvent(e)
+            if gap > .zero { try? await Task.sleep(for: gap) }
+        }
         return outcome
     }
 }

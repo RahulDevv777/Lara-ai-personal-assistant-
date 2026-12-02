@@ -26,9 +26,14 @@ public protocol WakeListener: AnyObject {
 /// with Apple's voice. Nothing leaves the Mac.
 public final class AppleWakeWord: WakeListener, @unchecked Sendable {
     private let name: String
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private let lock = NSLock()
+    private var _request: SFSpeechAudioBufferRecognitionRequest?
+    private var request: SFSpeechAudioBufferRecognitionRequest? {
+        get { lock.withLock { _request } }
+        set { lock.withLock { _request = newValue } }
+    }
     private var task: SFSpeechRecognitionTask?
     private var restartTimer: Timer?
     private var onWake: (@MainActor () -> Void)?
@@ -49,8 +54,12 @@ public final class AppleWakeWord: WakeListener, @unchecked Sendable {
             throw MicError(errorDescription: "\"Hey \(name)\" needs on-device speech recognition, which isn't available for this language on this Mac.")
         }
         self.onWake = onWake
+        engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw MicError(errorDescription: "There's no microphone, so \"Hey \(name)\" can't listen.")
+        }
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
             self?.request?.append(buffer)
         }
@@ -83,6 +92,7 @@ public final class AppleWakeWord: WakeListener, @unchecked Sendable {
             guard let self, let text = result?.bestTranscription.formattedString, WakePhrase.matches(text, name: self.name) else { return }
             let wake = self.onWake
             DispatchQueue.main.async {
+                guard self.running else { return }
                 self.beginRequest()
                 if let wake { MainActor.assumeIsolated { wake() } }
             }

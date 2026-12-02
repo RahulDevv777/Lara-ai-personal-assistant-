@@ -33,7 +33,13 @@ public final class TurnCoordinator: ObservableObject {
     private var micTask: Task<Void, Never>?
     private var current: Task<Void, Never>?
 
-    private static let fillers: Set<String> = ["", "uh", "um", "hmm", "mm", "ah", "blank_audio", "silence", "you"]
+    /// Whole transcripts that are noise, not a request (fillers, and what Whisper "hears" in silence).
+    private static let fillers: Set<String> = ["", "uh", "um", "hmm", "mm", "ah", "blank_audio", "silence", "you", "bye",
+                                               "thank you", "thanks", "thanks for watching", "thank you for watching", "music"]
+    /// Bumped whenever Lara is stopped: anything from the stopped turn may no longer speak.
+    private var turnID = 0
+    /// Noise-only utterances in a row; two mean a noisy room, so Lara hides instead of looping.
+    private var ignoredInRow = 0
 
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
                 idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
@@ -45,13 +51,13 @@ public final class TurnCoordinator: ObservableObject {
 
     public func summon() {
         guard state == .hidden || isError else { return }
-        session += 1
+        session += 1; ignoredInRow = 0
         heard = ""; reply = ""; chips = []
         startListening()
     }
 
     public func dismiss() {
-        session += 1
+        session += 1; turnID += 1
         current?.cancel(); current = nil
         stopMic()
         let speech = self.speech
@@ -66,6 +72,7 @@ public final class TurnCoordinator: ObservableObject {
 
     /// Stops whatever Lara is saying or doing, keeps the bubble, and listens again.
     public func stopTalking() async {
+        turnID += 1
         current?.cancel(); current = nil
         await speech.stop()
         guard state != .hidden else { return }
@@ -144,15 +151,22 @@ public final class TurnCoordinator: ObservableObject {
 
     private func handle(text raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let bare = text.lowercased().filter { $0.isLetter || $0 == "_" }
-        if Self.fillers.contains(bare) { startListening(); return }
+        let bare = text.lowercased().filter { $0.isLetter || $0 == "_" || $0 == " " }
+            .split(separator: " ").joined(separator: " ")
+        if Self.fillers.contains(bare) {
+            ignoredInRow += 1
+            if ignoredInRow >= 2 { ignoredInRow = 0; dismiss() } else { startListening() }
+            return
+        }
+        ignoredInRow = 0
         if ControlWord.detect(text, awaitingAnswer: false) == .stop {
             Task { await self.stopTalking() }
             return
         }
         heard = text; reply = ""; chips = []
         state = .thinking
-        let s = session, brain = self.brain
+        turnID += 1
+        let s = session, brain = self.brain, t = turnID
         current = Task { [weak self] in
             let (events, cont) = AsyncStream.makeStream(of: TurnEvent.self)
             let work = Task { () -> TurnOutcome in
@@ -163,18 +177,18 @@ public final class TurnCoordinator: ObservableObject {
             let outcome = await withTaskCancellationHandler {
                 var chunker = SentenceChunker()
                 for await e in events {
-                    guard let self, s == self.session else { break }
-                    await self.apply(e, chunker: &chunker)
+                    guard let self, s == self.session, t == self.turnID, !Task.isCancelled else { break }
+                    await self.apply(e, chunker: &chunker, turn: t)
                 }
-                if let self, s == self.session, !Task.isCancelled, let rest = chunker.flush() { await self.speak(rest) }
+                if let self, s == self.session, !Task.isCancelled, let rest = chunker.flush() { await self.speak(rest, turn: t) }
                 return await work.value
             } onCancel: {
                 work.cancel()
             }
-            guard let self, s == self.session, !Task.isCancelled else { return }
+            guard let self, s == self.session, t == self.turnID, !Task.isCancelled else { return }
             if outcome.status != .completed {
                 self.reply = self.reply.isEmpty ? outcome.finalText : self.reply + " " + outcome.finalText
-                await self.speak(outcome.finalText)
+                await self.speak(outcome.finalText, turn: t)
             }
             await self.speech.finish()
             guard s == self.session, !Task.isCancelled else { return }
@@ -182,11 +196,11 @@ public final class TurnCoordinator: ObservableObject {
         }
     }
 
-    private func apply(_ e: TurnEvent, chunker: inout SentenceChunker) async {
+    private func apply(_ e: TurnEvent, chunker: inout SentenceChunker, turn: Int) async {
         switch e {
         case .text(let t):
             reply += t
-            for sentence in chunker.push(t) { await speak(sentence) }
+            for sentence in chunker.push(t) { await speak(sentence, turn: turn) }
         case .toolStarted(_, let name):
             chips.append("\(name)…")
         case .toolFinished(_, let name, let status):
@@ -197,7 +211,8 @@ public final class TurnCoordinator: ObservableObject {
         }
     }
 
-    private func speak(_ sentence: String) async {
+    private func speak(_ sentence: String, turn: Int? = nil) async {
+        if let turn, turn != turnID || Task.isCancelled { return }
         await speech.say(sentence)
         if state == .thinking { state = .speaking }
     }

@@ -30,3 +30,8 @@ private func run(_ d: inout SilenceDetector, _ chunks: [[Float]]) -> [SilenceDet
     let events = run(&d, Array(repeating: loud, count: 5) + Array(repeating: quiet, count: 5) + Array(repeating: loud, count: 5))
     #expect(events == [.speechStarted])
 }
+
+@Test func coughIsNotSpeech() {
+    var d = SilenceDetector()
+    #expect(run(&d, [loud] + Array(repeating: quiet, count: 20)) == [])
+}

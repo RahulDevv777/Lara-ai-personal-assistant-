@@ -25,11 +25,13 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     let brain = FakeBrain(events: [.text("It's ten. "), .text("Nice day.")])
     let (c, mic, _, out) = make(utterances: 1, transcripts: ["what's the time"], brain: brain)
     c.summon()
-    await waitUntil { out.played.count == 2 && c.state == .listening && mic.starts == 2 }
+    await waitUntil { out.played.count == 2 && mic.starts == 2 }
     #expect(out.played == ["It's ten.", "Nice day."])
     #expect(c.heard == "what's the time")
     #expect(c.reply == "It's ten. Nice day.")
-    #expect(c.state == .listening)
+    // She listened again for a follow-up (the fake mic's silence then hides her within milliseconds).
+    #expect(mic.starts == 2)
+    #expect(c.state == .listening || c.state == .hidden)
 }
 
 @MainActor @Test func silenceAfterwardsHides() async {
@@ -111,4 +113,26 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     c.summon()
     await waitUntil { out.played == ["A page."] }
     #expect(c.chips == ["look ✓"])
+}
+
+@MainActor @Test func stopAfterFirstSentenceSilencesTheRest() async {
+    let brain = FakeBrain(events: [.text("One. "), .text("Two. Three. Four. Five. ")])
+    brain.gap = .milliseconds(150)
+    let (c, mic, _, out) = make(utterances: 1, transcripts: ["count"], brain: brain, clip: .milliseconds(80))
+    c.summon()
+    await waitUntil { out.played.count >= 1 }
+    await c.stopTalking()
+    try? await Task.sleep(for: .milliseconds(600))
+    #expect(out.played == ["One."])
+    #expect(!mic.startedWhilePlaying)
+}
+
+@MainActor @Test func repeatedNoiseHides() async {
+    let brain = FakeBrain(events: [.text("never")])
+    let (c, mic, _, _) = make(utterances: 3, transcripts: ["Thank you.", "Thanks for watching!", "um"], brain: brain)
+    c.summon()
+    await waitUntil { c.state == .hidden }
+    #expect(c.state == .hidden)
+    #expect(mic.starts == 2)
+    #expect(brain.asked.isEmpty)
 }

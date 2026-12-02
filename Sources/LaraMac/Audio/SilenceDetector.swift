@@ -8,11 +8,13 @@ public struct SilenceDetector: Sendable {
     private let endSilenceSamples: Int
     private let noSpeechSamples: Int
     private let maxUtteranceSamples: Int
-    private var total = 0, utterance = 0, quiet = 0
+    private let minSpeechSamples: Int
+    private var total = 0, utterance = 0, quiet = 0, loudRun = 0
     private var started = false, done = false
 
     public init(sampleRate: Double = 16_000, threshold: Float = 0.012, endSilence: TimeInterval = 1.0,
-                maxNoSpeech: TimeInterval = 8, maxUtterance: TimeInterval = 30) {
+                maxNoSpeech: TimeInterval = 8, maxUtterance: TimeInterval = 30, minSpeech: TimeInterval = 0.25) {
+        minSpeechSamples = Int(minSpeech * sampleRate)
         self.threshold = threshold
         endSilenceSamples = Int(endSilence * sampleRate)
         noSpeechSamples = Int(maxNoSpeech * sampleRate)
@@ -25,7 +27,13 @@ public struct SilenceDetector: Sendable {
         total += n
         let loud = Self.rms(chunk) > threshold
         if !started {
-            if loud { started = true; utterance = n; quiet = 0; return .speechStarted }
+            if loud {
+                loudRun += n
+                // A cough or a click is too short to count as speech.
+                if loudRun >= minSpeechSamples { started = true; utterance = loudRun; quiet = 0; return .speechStarted }
+            } else {
+                loudRun = 0
+            }
             if total >= noSpeechSamples { done = true; return .gaveUp }
             return nil
         }

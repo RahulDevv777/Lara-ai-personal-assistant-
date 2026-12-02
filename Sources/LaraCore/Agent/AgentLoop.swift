@@ -189,7 +189,10 @@ public struct AgentLoop: Sendable {
                 case .block(let reason):
                     results[idx] = .failed("Blocked: \(reason)")
                 case .ask(let question):
-                    if await confirmer.confirm(question) {
+                    let yes = await confirmer.confirm(question)
+                    if Task.isCancelled {
+                        results[idx] = .failed("Not run: stopped.")
+                    } else if yes {
                         results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)
                     } else {
                         declined = true
@@ -222,6 +225,7 @@ public struct AgentLoop: Sendable {
     /// Runs `op`, giving up after `limit` even if the tool ignores cancellation. nil means it timed out.
     /// Cancelling the caller (the owner said stop) ends it at once with "Stopped.".
     static func withTimeout(_ limit: Duration, _ op: @escaping @Sendable () async throws -> ToolResult) async -> ToolResult? {
+        if Task.isCancelled { return .failed("Stopped.") }
         let race = Race()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { (cont: CheckedContinuation<ToolResult?, Never>) in
