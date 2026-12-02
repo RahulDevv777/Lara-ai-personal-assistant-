@@ -291,3 +291,8 @@ misheard place name, then the same request on the Mac.
 **Update:** one cause is proven by a test: a fact said in one request and "remember that" in the next was always
 refused. The check now also looks at the two requests before, leaving out private and message ones. Still only the
 owner's words. Whether this was the 02:18 refusal is not proven.
+
+## BUG-22 — She sometimes asks for tools that don't exist ("memory.list", "contacts.list") — OPEN, harmless so far (log, 2026-12-03 02:32)
+**Symptom:** none seen by the owner: the call was refused (now visible thanks to BUG-17) and the next, correct one worked.
+**Root cause:** the online model invents dotted tool names. **Fix:** none; fix only if it ever costs an answer.
+

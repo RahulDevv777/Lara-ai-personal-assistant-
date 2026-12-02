@@ -17,7 +17,9 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ### Next steps, in order
 1. Check learning from real use (a lofi "often" fact, no wrong or odd facts). Fix only what is wrong.
-2. The owner picks the next M4 part: task know-how, lists and reminders, briefing, notes folder, focus mode.
+2. Owner (2026-12-03): "let's do all step by step". Proposed order, one at a time, each installed and checked:
+   lists and reminders with snooze → morning briefing → notes folder → task shortcuts and skills → background and
+   scheduled jobs → focus mode and long-conversation tidy-up. Then M5, M6. Step 1's design waits for the owner's OK.
 
 ### Open source readiness (owner's goal, 2026-12-03; not started)
 Missing today: a README, a licence, a one-command install that works on someone else's Mac (the build needs the
