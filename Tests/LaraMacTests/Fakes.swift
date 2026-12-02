@@ -107,3 +107,25 @@ final class FakeBrain: Brain, @unchecked Sendable {
         return outcome
     }
 }
+
+/// A fake Accessibility node for hands tests.
+final class FakeNode: UINode, @unchecked Sendable {
+    let role: String
+    var subrole: String?
+    var title: String?
+    var label: String?
+    var value: String?
+    var placeholder: String?
+    var enabled = true
+    var frame: CGRect? = CGRect(x: 0, y: 0, width: 80, height: 20)
+    var children: [UINode] = []
+    var pressed = 0, focused = 0
+    var acceptsValue = true
+
+    init(_ role: String, title: String? = nil, value: String? = nil, children: [UINode] = []) {
+        self.role = role; self.title = title; self.value = value; self.children = children
+    }
+    func press() throws { pressed += 1 }
+    func setValue(_ s: String) throws { if acceptsValue { value = s } }
+    func focus() throws { focused += 1 }
+}
