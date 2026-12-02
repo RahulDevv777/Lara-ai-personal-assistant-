@@ -93,6 +93,7 @@ now always signs with it, never ad-hoc, and fails if the built app has no certif
 Checked: `build/Lara.app` → `identifier "ai.lara.app" and certificate leaf = H"0e67a5eb…"`; the installed app is still
 the ad-hoc `cdhash` one. The first install with it should need permissions granted once more; checklist R6 and
 M9 on the install after that prove they stay. Don't delete or recreate the certificate: a new one resets them again.
+**Installs 2026-12-03 00:41 and 01:00:** 0 permission mismatches after each; screen look and sending worked after 00:41.
 **Second install 2026-12-03 00:09** (same certificate): no mismatch logged after it, so far. FIXED only once the
 owner sees the switches still on and `look` works without re-granting (M9).
 **Installed 2026-12-02 23:35** (`6f8f762`). Not yet FIXED: the owner has to grant permissions once, and the next
@@ -219,7 +220,7 @@ One older expectation was changed because the owner changed the rule: submitting
 **Verify:** WhatsAppGuardTests (4 of 5 checks failed on the old code); M3 #10 on the Mac, then check no group got it.
 **Related:** BUG-09 (sending: wrong chat) — came back through this path.
 
-## BUG-16 — Lara crashes when pressing a keyboard shortcut — OPEN (found 2026-12-03 in the crash reports)
+## BUG-16 — Lara crashes when pressing a keyboard shortcut — installed 2026-12-03 01:00, watching for crashes (found 2026-12-03 in the crash reports)
 
 **Symptom:** at 00:30:01, while editing an email in Safari (`cmd+a`), Lara crashed (`Lara-2026-12-03-003006.ips`).
 The step never finished in the activity log; her next activity is a new session at 00:30:39. Not reported by the owner.
@@ -230,3 +231,7 @@ it did not crash every time.
 step pressing shortcuts repeatedly; no new Lara report in `~/Library/Logs/DiagnosticReports`.
 **Owner's OK (2026-12-03):** "fix the bug 16, but do not change anything in the architecture or anything that is working."
 **Plan:** only `MacDriver.usLayout()`: run it on the main thread. Key table, US-layout refusal and the rest unchanged.
+**Update 2026-12-03 01:00 (`e49a227`):** `usLayout()` is now `@MainActor`; the compiler refuses a call that skips the
+main thread. The old failure is shown by the crash report, not by a test (it was intermittent and would kill the test
+run). Test: keyboardLayoutCanBeAskedFromABackgroundTask. After install: no new crash report so far.
+**FIXED** only after days of normal use with no new Lara `.ips` (checklist R7).

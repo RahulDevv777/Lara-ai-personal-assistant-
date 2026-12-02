@@ -5,18 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 1:00 AM)
+## ▶ WHERE WE STOPPED (2026-12-03, about 1:05 AM)
 
-- **M3 (work): accepted by the owner** after the WhatsApp re-test. BUG-15 fixed.
-- Installed: BUG-15 fix (`eaf1999`). Mic locked as git tag `mic-locked-v1`.
-- Open: BUG-16 (crash on a keyboard shortcut). BUG-13: owner accepted, no fix. BUG-02: waiting for the owner to
-  confirm no permission had to be switched on again.
-- GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public** by the owner's choice: keep real names, numbers and
-  keys out of new files. Only Lara goes there. This records commit is local until the next push.
+- **M3 accepted. BUG-16 fix installed 01:00** (`e49a227`); watching for new crash reports.
+- Owner: "Let's clear the bug 16 and then let's go to M4." **M4 is in planning; no M4 code yet.**
+- Mic locked as git tag `mic-locked-v1`. BUG-13: owner accepted, no fix.
+- GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: keep real names, numbers and keys out of new files.
+  Commits since the last push are local only.
 
 ### Next steps, in order
-1. Fix BUG-16 (needs the owner's yes), install, check, push.
-2. **M4 (memory and doing things on her own)** — not built yet. Agree the plan with the owner before any code.
+1. Owner picks the first M4 slice; write its plan in `docs/superpowers/plans/` and get their yes.
+2. Build one slice, install, owner checks it, record in `docs/verification/m4.md`. Then the next slice.
+3. Anything where Lara speaks or listens without a Right Shift turn touches the locked mic: ask first.
 
 ### Files involved
 | Area | Files | May change? |
@@ -62,7 +62,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — ⬜ Not started
+## M4 — Memory and doing things on her own — 🔶 NOW: planning (no code yet)
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.

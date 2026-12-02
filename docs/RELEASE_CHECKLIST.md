@@ -22,6 +22,9 @@ M7 does not pass in the locked mic version (BUG-01, BUG-06).
       `/usr/bin/log show --last 5m --predicate 'subsystem == "com.apple.TCC"' | grep -c "Failed to match existing code requirement for subject ai.lara.app"` → 0.
       Judge by the line times: only lines stamped after the install count (`--start` has returned earlier lines).
 
+- [ ] **R7 No new crash (BUG-16).** `find ~/Library/Logs/DiagnosticReports -name 'Lara*' -newermt "<install time>"`
+      → nothing, right after the install and again before the next one.
+
 ## M — On the owner's Mac (can't be automated; do them or ask the owner, and record the result)
 
 Watch the orange mic dot at the top of the screen during each step.
