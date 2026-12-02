@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>ai.lara.app</string>
+	<key>CFBundleName</key>
+	<string>Lara</string>
+	<key>CFBundleDisplayName</key>
+	<string>Lara</string>
+	<key>CFBundleExecutable</key>
+	<string>Lara</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundleVersion</key>
+	<string>__VERSION__</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Lara listens when you call her.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Lara listens for "Hey Lara" on this Mac.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Lara opens and controls apps when you ask.</string>
+</dict>
+</plist>
