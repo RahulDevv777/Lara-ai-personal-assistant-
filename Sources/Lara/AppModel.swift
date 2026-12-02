@@ -139,6 +139,8 @@ final class AppModel: ObservableObject {
                                           platform: MacTools.platform,
                                           voice: true)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
+        brain.setLearner(memory.map { Learner(store: $0, router: router,
+                                              client: { Clients.make($0, config: cfg, keys: keys, transport: transport) }, log: log) })
     }
 
     func saveKey(_ key: String, for provider: String) {

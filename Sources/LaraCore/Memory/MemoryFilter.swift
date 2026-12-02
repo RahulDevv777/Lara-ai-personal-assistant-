@@ -38,12 +38,15 @@ public enum MemoryFilter {
         s.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
 
+    /// The words that carry the meaning.
+    static func telling(_ s: String) -> [String] { words(s).filter { $0.count >= 3 && !filler.contains($0) } }
+
     /// Whether the fact is made of what the owner said in this request, so a web page, file, chat or screen
     /// can't plant one. Most of its telling words, every long number and every email address must be theirs.
     public static func saidByOwner(_ fact: String, in said: String) -> Bool {
         let heard = words(said)
         func theirs(_ w: String) -> Bool { heard.contains { $0 == w || (w.count >= 4 && $0.count >= 4 && $0.hasPrefix(w.prefix(4))) } }
-        let telling = words(fact).filter { $0.count >= 3 && !filler.contains($0) }
+        let telling = telling(fact).filter { !["often", "asks"].contains($0) }
         guard !telling.isEmpty, Double(telling.filter(theirs).count) >= Double(telling.count) * 0.6 else { return false }
         let saidDigits = said.filter(\.isNumber)
         for run in fact.matches(of: /\+?\d[\d ()-]{3,}\d/) {

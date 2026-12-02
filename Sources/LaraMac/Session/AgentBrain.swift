@@ -10,6 +10,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     private var actionsEnabled: Bool
     private let screen: ScreenSource
     private let memory: MemoryStore?
+    private var learner: Learner?
     private var history: [ChatMessage] = []
     private var turn = 0
     private let maxHistory = 40
@@ -23,6 +24,9 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         lock.withLock { self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled }
     }
 
+    /// Learning on her own. It runs after the answer and never changes it.
+    public func setLearner(_ l: Learner?) { lock.withLock { learner = l } }
+
     public func forget() { lock.withLock { history.removeAll() } }
 
     public func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
@@ -34,6 +38,8 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         // The owner's own words, kept for this turn: the only thing a fact may be made from.
         await memory?.heard(text, turn: n)
         let remembered = await memory?.stateLines() ?? []
+        let learner = lock.withLock { self.learner }
+        await learner?.turnStarted()
         let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered)
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let out = await loop.run(system: system, history: past, user: user, turn: n, onEvent: onEvent)
@@ -41,6 +47,8 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             history += out.messages.map(Self.forHistory)
             history = Self.trimmed(history, max: maxHistory)
         }
+        // The owner's words and the tools' names only: never results or pictures.
+        await learner?.turnFinished(words: text, tools: out.messages.flatMap(\.toolCalls).map(\.name), completed: out.status == .completed)
         return out
     }
 

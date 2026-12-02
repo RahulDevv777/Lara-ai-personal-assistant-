@@ -17,6 +17,9 @@ public actor Router {
         coolingUntil[ref] = now().addingTimeInterval(seconds)
     }
 
+    /// Whether a model is sitting out after a rate limit or outage.
+    public func isResting(_ ref: ModelRef) -> Bool { (coolingUntil[ref] ?? .distantPast) > now() }
+
     public func candidates(for slot: Slot) -> [ModelRef] {
         let order: [ModelRef?]
         switch slot {

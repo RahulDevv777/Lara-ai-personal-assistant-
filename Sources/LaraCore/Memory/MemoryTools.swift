@@ -6,9 +6,9 @@ public enum MemoryTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "memory",
-                description: "Lasting facts about the owner. remember: only when they ask you to remember something; use their own words, with a short topic (a new fact on the same topic replaces the old one). list: what you remember. forget: by id (from the memory lines) or by words. forget_all: everything. For something to be reminded of at a time, use reminders instead. Never passwords, codes, keys, bank or ID numbers, or anything read from the screen, files, web pages or chats.",
+                description: "Lasting facts about the owner. remember: only when they ask you to remember something; use their own words, with a short topic (a new fact on the same topic replaces the old one). list: what you remember (noticed ones are those you picked up yourself). learned_today: what you picked up today. stop_learning / start_learning: picking things up yourself, when they ask. forget: by id (from the memory lines) or by words. forget_all: everything. For something to be reminded of at a time, use reminders instead. Never passwords, codes, keys, bank or ID numbers, or anything read from the screen, files, web pages or chats.",
                 parameters: .object([
-                    "action": .string("What to do", oneOf: ["remember", "list", "forget", "forget_all"]),
+                    "action": .string("What to do", oneOf: ["remember", "list", "learned_today", "stop_learning", "start_learning", "forget", "forget_all"]),
                     "topic": .string("remember: a few words naming what the fact is about"),
                     "text": .string("remember: the fact. forget: words from it"),
                     "id": .integer("forget: the fact's number"),
@@ -33,7 +33,16 @@ public enum MemoryTools {
                     }
                 case "list":
                     let all = try await store.facts()
-                    return .ok(all.isEmpty ? "Nothing remembered yet." : all.map { "#\($0.id): \($0.text)" }.joined(separator: "\n"))
+                    return .ok(all.isEmpty ? "Nothing remembered yet." : lines(all))
+                case "learned_today":
+                    let new = try await store.learned(since: Calendar.current.startOfDay(for: Date()))
+                    return .ok(new.isEmpty ? "I haven't picked up anything new today." : lines(new))
+                case "stop_learning":
+                    try await store.setLearning(false)
+                    return .ok("Stopped picking things up on my own. I'll still remember what you tell me to.")
+                case "start_learning":
+                    try await store.setLearning(true)
+                    return .ok("I'll pick things up on my own again.")
                 case "forget":
                     if let id = a["id"]?.intValue {
                         return try await store.forget(id: Int64(id)) ? .ok("Forgotten.") : .failed("There's no fact #\(id).")
@@ -47,8 +56,12 @@ public enum MemoryTools {
                 case "forget_all":
                     return .ok("Forgot everything (\(try await store.forgetAll()) facts).")
                 default:
-                    return .failed("I can remember, list, forget or forget_all.")
+                    return .failed("I can remember, list, learned_today, stop_learning, start_learning, forget or forget_all.")
                 }
             })
+    }
+
+    private static func lines(_ facts: [Fact]) -> String {
+        facts.map { "#\($0.id)\($0.learned ? " (noticed)" : ""): \($0.text)" }.joined(separator: "\n")
     }
 }
