@@ -256,6 +256,8 @@ test using those three variants). **Verify:** M4.2 sheet #3 and #4, checked in m
 **Update 2026-12-03 (owner: "develop it a little further"):** words are counted without a plural "s". Test
 plainAndPluralWordingCountAsTheSameRequest failed on the old code; different requests still count apart. Other
 mishearings can still split a count. FIXED only after the owner's check on the Mac.
+**Owner (2026-12-03):** skip further checks of this part. Installed, not confirmed on the Mac; differently worded
+requests (three different songs) still count apart, as built.
 
 ## BUG-19 — "Stop learning" and "Remember that…" left nothing saved in the M4.2 check — OPEN (found 2026-12-03 in the log)
 **Symptom:** no `stop_learning`, `start_learning` or second `remember` call is in the activity log, no such setting or
@@ -266,7 +268,15 @@ or the sentence was not said or heard as written.
 and the fact visible in memory.sqlite.
 **Owner (2026-12-03):** they did not ask her to remember the dosa line, so the "remember" part is withdrawn. "Stop
 learning" is still unexplained; the log can now show a refused call (BUG-17).
+**Owner (2026-12-03):** skip further tests. "Stop learning" stays unconfirmed.
 
 ## BUG-20 — A click step ran for 73 seconds until "Stopped." — OPEN, to confirm (seen 2026-12-03 01:47:56 in the log)
 **Symptom:** an `operate` call with two `click_text` steps in Safari did not finish; it ended when the next request
 began. The owner has not reported it. **Root cause:** not looked into. **Fix:** none.
+
+## BUG-21 — "Remember …" refused although the owner asked — OPEN (found 2026-12-03 02:18 in the log)
+**Symptom:** one request to remember the hometown ended in three refused `memory` calls ("I only remember what the
+owner says in their request"). Nothing was saved. Not reported by the owner.
+**Root cause:** not proven. Likely the word check: the place name as heard and as the model wrote it did not match.
+**Fix:** none; the owner asked for no further tests now. Look here first if "remember" fails. **Verify:** a test with a
+misheard place name, then the same request on the Mac.

@@ -5,20 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 2:00 AM)
+## ▶ WHERE WE STOPPED (2026-12-03, about 2:30 AM)
 
-- **M4.1 (told facts): accepted by the owner** ("All 10 passed").
-- **M4.2 (learning on her own): installed 01:40 (`d09134a`), not accepted yet.** The owner reported 8/8, but the stored
-  data shows repeat counting, "stop learning" and a "remember" did not take effect (BUG-18, BUG-19).
+- **M4.1 (told facts): accepted by the owner.**
+- **M4.2 (learning on her own): installed; closed by the owner's choice without full verification** ("skip this part").
+  They rely on asking her to remember. Open: BUG-19 (stop learning), BUG-20, BUG-21 (a refused "remember").
 - BUG-16 fix installed 01:00; no new crash report since. Mic locked as git tag `mic-locked-v1`.
 - GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
-  Commits since the last push are local only.
+  Pushed 2026-12-03 on the owner's request.
 
 ### Next steps, in order
-1. BUG-17 and BUG-18 fixed and installed 02:00 (`0f1c20e`). Owner runs the short sheet at the end of
-   `docs/verification/m4.md`; check it against the log and memory.sqlite. BUG-19 (stop learning) is judged there.
-2. **M4.3 task know-how** (how a repeated task was done, as hints only, never replayed).
-3. Other M4 parts: lists and reminders, briefing, notes folder, skills, background jobs, focus mode.
+1. Ask the owner what is next. M4.3 (task know-how) is not started and builds on the repeat counting they skipped.
+2. Other M4 parts: lists and reminders, briefing, notes folder, skills, background jobs, focus mode.
 
 ### Files involved
 | Area | Files | May change? |
