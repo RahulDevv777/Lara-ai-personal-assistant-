@@ -191,8 +191,9 @@ message.
 - **Summon:** Right Shift is watched alone (a tap: pressed and released within
   ~350 ms with no other key), through a global event tap; normal Shift typing never
   triggers it.
-- **Wake word "Hey Lara":** on-device keyword spotting with sherpa-onnx (open-vocabulary
-  keywords, a few-MB model, no training), running on the mic at low cost. Paused while
+- **Wake word "Hey Lara":** Apple's on-device speech recognition listening only for the
+  phrase (recognition, never Apple's voice). sherpa-onnx keyword spotting was the first
+  choice but its Swift package does not build with Xcode 27 (checked 2026-12-02). Paused while
   Lara speaks unless echo cancellation is on. Sensitivity is a setting; false triggers
   are logged so it can be tuned.
 - **Listen:** WhisperKit (Argmax open-source SDK, `argmax-oss-swift`), on device on the
@@ -201,8 +202,8 @@ message.
   while the Whisper model is still downloading, and the overlay says so. The exact
   package version and its live-transcription API are pinned when M1 adds it.
 - **Speak (no Apple voices):**
-  - Default: **Kokoro-82M running inside the app through sherpa-onnx** (no Python, no
-    server). Quantized model, a few hundred MB of RAM, faster than real time on an M3.
+  - Default: **Kokoro-82M running inside the app on the Neural Engine through FluidAudio**
+    (Apache-2.0, Swift package; no Python, no server). Faster than real time on an M3.
     The old setup's problems came from the separate Python server, not from Kokoro.
   - Optional cloud voices with the free Gemini key: Gemini text-to-speech, and a
     Gemini Live **call mode** (speech to speech, she can be interrupted, same tools,
@@ -320,8 +321,8 @@ details.
 - Swift only (§4). New folder `LARA`, sibling to the old project; nothing in LifeDesk
   is deleted or changed.
 - No intent rules engine; control words only.
-- Voice: Kokoro in-app via sherpa-onnx by default; Gemini voices and Piper optional.
-- Wake word through sherpa-onnx keyword spotting.
+- Voice: Kokoro in-app via FluidAudio by default; Gemini voices and Piper optional.
+- Wake word through Apple's on-device recognition of the phrase only.
 - MIT licence. macOS 14 minimum. Target machine for performance: M3, 8 GB RAM.
 - The first NVIDIA fallback model is picked by the setup probe.
 
