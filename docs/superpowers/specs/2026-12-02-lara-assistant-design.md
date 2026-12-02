@@ -195,8 +195,11 @@ message.
   keywords, a few-MB model, no training), running on the mic at low cost. Paused while
   Lara speaks unless echo cancellation is on. Sensitivity is a setting; false triggers
   are logged so it can be tuned.
-- **Listen:** Apple's on-device speech recognition (recognition only; no Apple voice
-  output). Pause detection ends a sentence. Language follows the Mac, overridable.
+- **Listen:** WhisperKit (Argmax open-source SDK, `argmax-oss-swift`), on device on the
+  Neural Engine, model `large-v3 turbo` compressed (~626 MB, downloaded once in setup).
+  Voice-activity detection ends a sentence. Apple's speech recognition is used only
+  while the Whisper model is still downloading, and the overlay says so. The exact
+  package version and its live-transcription API are pinned when M1 adds it.
 - **Speak (no Apple voices):**
   - Default: **Kokoro-82M running inside the app through sherpa-onnx** (no Python, no
     server). Quantized model, a few hundred MB of RAM, faster than real time on an M3.
