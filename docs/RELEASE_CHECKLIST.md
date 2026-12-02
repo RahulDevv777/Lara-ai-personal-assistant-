@@ -13,12 +13,14 @@ M7 does not pass in the locked mic version (BUG-01, BUG-06).
 - [ ] **R3 Stable signature (BUG-02).** After building:
       `codesign -dv build/Lara.app 2>&1 | grep -E "Authority|Signature"` → shows the stable identity, **not** `Signature=adhoc`.
 - [ ] **R4 Models offline (BUG-03).** After launching the new build, within 1 minute:
-      `/usr/bin/log show --last 2m --predicate 'process == "Lara" AND subsystem == "ai.lara.app"' | grep "Loaded models in"` → present.
+      `/usr/bin/log show --info --last 2m --predicate 'process == "Lara" AND subsystem == "ai.lara.app"' | grep "Loaded models in"` → present.
+      (It is an Info line: without `--info` it never shows, and it doesn't stay in the log long.)
       And no `huggingface.co` request: `/usr/bin/log show --last 2m --predicate 'process == "Lara"' | grep -c huggingface.co` → 0.
       Model folder exists: `ls ~/Library/Application\ Support/Lara/huggingface/models/argmaxinc/whisperkit-coreml/`.
 - [ ] **R5 Brain answers.** `.build/debug/lara-cli run "What's 2+2?" "List my Desktop"` → both answered, each under 10 s.
 - [ ] **R6 No permission prompts (BUG-02).** After install, the TCC log shows no "Failed to match existing code requirement":
       `/usr/bin/log show --last 5m --predicate 'subsystem == "com.apple.TCC"' | grep -c "Failed to match existing code requirement for subject ai.lara.app"` → 0.
+      Judge by the line times: only lines stamped after the install count (`--start` has returned earlier lines).
 
 ## M — On the owner's Mac (can't be automated; do them or ask the owner, and record the result)
 
