@@ -1,6 +1,6 @@
 #!/bin/zsh
 # The only way Lara gets installed: every test (each old bug has one) must pass three runs in a row,
-# then a release build replaces /Applications/Lara.app. See docs/BUGS.md.
+# then a release build replaces /Applications/Lara.app. See BUGS.md and docs/RELEASE_CHECKLIST.md.
 set -e
 cd "$(dirname "$0")/.."
 for i in 1 2 3; do
