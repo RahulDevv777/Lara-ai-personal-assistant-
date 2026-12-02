@@ -138,3 +138,20 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     #expect(c.state == .listening)
     #expect(brain.asked.isEmpty)
 }
+
+@MainActor @Test func spokenYesAllows() async {
+    let (c, _, _, out) = make(utterances: 1, transcripts: ["Yes please."], brain: FakeBrain(events: []))
+    let answer = await c.ask("Send it to Priya?")
+    #expect(answer == true)
+    #expect(out.played == ["Send it to Priya?"])
+}
+
+@MainActor @Test func spokenNoRefuses() async {
+    let (c, _, _, _) = make(utterances: 1, transcripts: ["no"], brain: FakeBrain(events: []))
+    #expect(await c.ask("Delete it?") == false)
+}
+
+@MainActor @Test func silenceLeavesItToTheCard() async {
+    let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    #expect(await c.ask("Delete it?") == nil)
+}

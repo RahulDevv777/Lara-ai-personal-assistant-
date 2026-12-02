@@ -95,6 +95,32 @@ public final class TurnCoordinator: ObservableObject {
 
     private var isError: Bool { if case .error = state { return true }; return false }
 
+    /// Asks a yes/no question out loud and listens once for the answer. nil when the answer wasn't a clear
+    /// yes or no (silence, or something else): the card on screen still decides.
+    public func ask(_ question: String) async -> Bool? {
+        stopMic()
+        await speech.say(question)
+        await speech.finish()
+        var detector = makeDetector()
+        var samples: [Float] = []
+        let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
+        do { try mic.start { cont.yield($0) } } catch { return nil }
+        var ended = false
+        for await chunk in stream {
+            samples += chunk
+            let e = detector.feed(chunk)
+            if e == .utteranceEnded { ended = true; break }
+            if e == .gaveUp { break }
+        }
+        mic.stop()
+        guard ended, let text = try? await transcriber.transcribe(samples) else { return nil }
+        switch ControlWord.detect(text, awaitingAnswer: true) {
+        case .yes?: return true
+        case .no?, .stop?: return false
+        case nil: return nil
+        }
+    }
+
     // MARK: listening
 
     private func startListening() {
