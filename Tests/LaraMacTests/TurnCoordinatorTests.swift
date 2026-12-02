@@ -11,7 +11,8 @@ private func make(utterances: Int, transcripts: [String], brain: FakeBrain, clip
     mic.playing = { out.isPlaying }
     let tr = FakeTranscriber(transcripts)
     let c = TurnCoordinator(mic: mic, transcriber: tr, speech: SpeechQueue(synth: FakeSynth(), out: out), brain: brain,
-                            detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) })
+                            detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) },
+                            micWatchdog: .milliseconds(300), answerDeadline: .milliseconds(800))
     mic.canSpeak = { [weak c] in c?.isHearing == true }
     return (c, mic, tr, out)
 }
@@ -157,14 +158,16 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
 }
 
 @MainActor @Test func spokenYesAllows() async {
-    let (c, _, _, out) = make(utterances: 1, transcripts: ["Yes please."], brain: FakeBrain(events: []))
+    let (c, mic, _, out) = make(utterances: 1, transcripts: ["Yes please."], brain: FakeBrain(events: []))
+    mic.leadingQuiet = 5  // the owner answers after the question, not inside its echo
     let answer = await c.ask("Send it to Priya?")
     #expect(answer == .yes)
     #expect(out.played == ["Send it to Priya?"])
 }
 
 @MainActor @Test func spokenNoRefuses() async {
-    let (c, _, _, _) = make(utterances: 1, transcripts: ["no"], brain: FakeBrain(events: []))
+    let (c, mic, _, _) = make(utterances: 1, transcripts: ["no"], brain: FakeBrain(events: []))
+    mic.leadingQuiet = 5  // the owner answers after the question, not inside its echo
     #expect(await c.ask("Delete it?") == .no)
 }
 
@@ -187,7 +190,8 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
 
 // Owner report: during a yes/no question a new command ("leave that, open Messages") was thrown away.
 @MainActor @Test func aNewCommandDuringAQuestionIsKept() async {
-    let (c, _, _, _) = make(utterances: 1, transcripts: ["Leave that and open Messages."], brain: FakeBrain(events: []))
+    let (c, mic, _, _) = make(utterances: 1, transcripts: ["Leave that and open Messages."], brain: FakeBrain(events: []))
+    mic.leadingQuiet = 5  // the owner answers after the question, not inside its echo
     #expect(await c.ask("Click a spot?") == .other("Leave that and open Messages."))
 }
 
@@ -221,4 +225,54 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     try? await Task.sleep(for: .milliseconds(400))
     #expect(mic.starts == 1)
     #expect(c.state == .listening)
+}
+
+// Review C1 (BUGS #25): a mic that goes dead (headset switch, sleep) must be noticed and restarted.
+@MainActor @Test func deadMicIsRestarted() async {
+    let brain = FakeBrain(events: [.text("Hi.")])
+    let (c, mic, _, _) = make(utterances: 1, transcripts: ["hello"], brain: brain)
+    mic.dieAfter = 0   // dead from the start: no audio at all until it's restarted
+    c.summon()
+    await waitUntil { brain.asked == ["hello"] }
+    #expect(mic.starts >= 2 && brain.asked == ["hello"])
+}
+
+@MainActor @Test func aQuestionCantHangOnADeadMic() async {
+    let (c, mic, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    mic.dieAfter = 0
+    let started = Date()
+    #expect(await c.ask("Send it?") == .nothing)
+    #expect(Date().timeIntervalSince(started) < 3)
+}
+
+// Review I1: the tail of her own voice must not be taken as the owner's words.
+@MainActor @Test func herOwnVoiceTailIsIgnored() async {
+    let brain = FakeBrain(events: [.text("Hi there.")])
+    let (c, mic, tr, _) = make(utterances: 2, transcripts: ["hello", "Yes or no?"], brain: brain)
+    c.summon()   // first utterance starts at once (owner), second too: it's her echo right as she stops
+    await waitUntil { brain.asked == ["hello"] && c.state == .listening }
+    try? await Task.sleep(for: .milliseconds(300))
+    #expect(await tr.calls == 1)
+    _ = mic
+}
+
+// Review I2/I3: Right Shift off means off.
+@MainActor @Test func offStaysOffAfterAFailedTranscription() async {
+    let mic = FakeMic(utterances: 1)
+    let out = FakeOut(clip: .milliseconds(100))
+    let c = TurnCoordinator(mic: mic, transcriber: FailingTranscriber(), speech: SpeechQueue(synth: FakeSynth(), out: out),
+                            brain: FakeBrain(events: []), detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) })
+    mic.canSpeak = { [weak c] in c?.isHearing == true }
+    c.summon()
+    await waitUntil { out.isPlaying }
+    c.dismiss()
+    try? await Task.sleep(for: .milliseconds(400))
+    #expect(c.state == .hidden && !c.isHearing)
+}
+
+@MainActor @Test func noQuestionsAfterOff() async {
+    let (c, _, _, out) = make(utterances: 1, transcripts: ["yes"], brain: FakeBrain(events: []))
+    c.summon(); c.dismiss()
+    #expect(await c.ask("Delete it?") == .nothing)
+    #expect(out.played.isEmpty && !c.isHearing)
 }

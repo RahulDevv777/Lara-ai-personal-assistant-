@@ -43,6 +43,8 @@ final class FakeMic: MicSource, @unchecked Sendable {
     /// Silent chunks (0.1 s of audio each) before each utterance.
     var leadingQuiet = 0
     var canSpeak: @MainActor () -> Bool = { true }
+    /// The first start goes dead (no more audio, like a headset switching) after this many chunks.
+    var dieAfter: Int?
 
     init(utterances: Int) { self.utterances = utterances }
 
@@ -52,8 +54,12 @@ final class FakeMic: MicSource, @unchecked Sendable {
         lock.withLock { starts += 1; if playing() { startedWhilePlaying = true } }
         let loud: [Float] = (0..<1600).map { Float(sin(Double($0) * 0.2) * 0.1) }
         let quiet = [Float](repeating: 0, count: 1600)
+        let firstStart = lock.withLock { starts == 1 }
         task = Task { [weak self] in
+            var sent = 0
             while !Task.isCancelled, let self {
+                if firstStart, let d = self.dieAfter, sent >= d { try? await Task.sleep(for: .milliseconds(20)); continue }
+                sent += 1
                 let ready = await self.canSpeak()
                 if ready, self.takeUtterance() {
                     for c in Array(repeating: quiet, count: self.leadingQuiet) + Array(repeating: loud, count: 3) + Array(repeating: quiet, count: 4) {
@@ -70,6 +76,11 @@ final class FakeMic: MicSource, @unchecked Sendable {
     }
 
     func stop() { lock.withLock { stops += 1 }; task?.cancel(); task = nil }
+}
+
+struct FailingTranscriber: Transcriber {
+    func prepare() async throws {}
+    func transcribe(_ samples: [Float]) async throws -> String { try await Task.sleep(for: .milliseconds(50)); throw MicError(errorDescription: "model not ready") }
 }
 
 actor FakeTranscriber: Transcriber {

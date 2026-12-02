@@ -41,6 +41,16 @@ public final class TurnCoordinator: ObservableObject {
     private var detector: SilenceDetector
     private var samples: [Float] = []
     private var answerWaiter: CheckedContinuation<[Float]?, Never>?
+    /// Off since the last Right Shift (or never turned on): nothing may speak or listen.
+    private var off = false
+    /// Lara spoke since she last listened: the first moments of sound are her own voice's tail.
+    private var spokeSinceHearing = false
+    private var skipSamples = 0
+    private static let echoSamples = 6_400  // 0.4 s at 16 kHz
+    private var lastChunkAt = Date()
+    private var watchdog: Task<Void, Never>?
+    private let micWatchdog: Duration
+    private let answerDeadline: Duration
     /// Whether Lara is taking in sound right now (tests use it to know when to "speak").
     var isHearing: Bool { micOn && ear != .deaf }
 
@@ -51,8 +61,10 @@ public final class TurnCoordinator: ObservableObject {
     private var turnID = 0
 
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
-                idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
+                idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil,
+                micWatchdog: Duration = .milliseconds(1500), answerDeadline: Duration = .seconds(12)) {
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
+        self.micWatchdog = micWatchdog; self.answerDeadline = answerDeadline
         let make = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
         self.makeDetector = make
         self.detector = make()
@@ -62,12 +74,14 @@ public final class TurnCoordinator: ObservableObject {
 
     public func summon() {
         guard state == .hidden || state == .idle || isError else { return }
+        off = false
         session += 1
         heard = ""; reply = ""; chips = []
         startListening()
     }
 
     public func dismiss() {
+        off = true
         session += 1; turnID += 1
         current?.cancel(); current = nil
         stopMic()
@@ -119,16 +133,26 @@ public final class TurnCoordinator: ObservableObject {
     /// Asks a yes/no question out loud and listens once for the answer: yes, no, something else (a new
     /// command, kept), or nothing (silence, or the mic was needed elsewhere).
     public func ask(_ question: String) async -> Heard {
+        // Right Shift off means off: no question is spoken and no mic opened (review I3).
+        guard !off, !Task.isCancelled else { return .nothing }
         setEar(.deaf)
         await speech.say(question)
+        spokeSinceHearing = true
         await speech.finish()
-        if Task.isCancelled { return .nothing }
+        if Task.isCancelled || off { return .nothing }
         let wasOn = micOn
         guard openMic() else { return .nothing }
         let heardSamples: [Float]? = await withTaskCancellationHandler {
             await withCheckedContinuation { c in
+                endAnswer(nil)  // never two waiters (review M1)
                 answerWaiter = c
                 setEar(.answer)
+                // A question can't hang: no answer in time counts as nothing heard (review C1).
+                let deadline = answerDeadline
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: deadline)
+                    self?.endAnswer(nil)
+                }
             }
         } onCancel: {
             Task { @MainActor in self.endAnswer(nil) }
@@ -167,13 +191,39 @@ public final class TurnCoordinator: ObservableObject {
             return false
         }
         micOn = true
+        lastChunkAt = Date()
         micTask = Task { [weak self] in
             for await chunk in stream {
                 guard let self, self.micOn else { return }
+                self.lastChunkAt = Date()
                 self.hear(chunk)
             }
         }
+        startWatchdog()
         return true
+    }
+
+    /// A running mic always delivers audio, silence included. If it stops (a headset switching, the Mac
+    /// waking), restart it rather than sit "listening" to nothing (review C1, BUGS #25).
+    private func startWatchdog() {
+        watchdog?.cancel()
+        let limit = micWatchdog
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: limit / 3)
+                guard let self, self.micOn, !Task.isCancelled else { return }
+                if Date().timeIntervalSince(self.lastChunkAt) > Double(limit.components.seconds) + Double(limit.components.attoseconds) / 1e18 {
+                    NSLog("[lara] mic went quiet; restarting it")
+                    self.mic.stop(); self.micOn = false
+                    self.micTask?.cancel(); self.micTask = nil
+                    guard self.openMic() else {
+                        if self.ear == .answer { self.endAnswer(nil) }
+                        return
+                    }
+                    return  // openMic started a fresh watchdog
+                }
+            }
+        }
     }
 
     private func setEar(_ e: Ear) {
@@ -181,7 +231,11 @@ public final class TurnCoordinator: ObservableObject {
         ear = e
         detector = makeDetector()
         samples = []
-        if e == .deaf { level = 0 }
+        if e == .deaf { level = 0 } else if spokeSinceHearing {
+            // The first moments after she speaks are her own voice's tail (review I1).
+            skipSamples = Self.echoSamples
+            spokeSinceHearing = false
+        }
     }
 
     private func endAnswer(_ got: [Float]?) {
@@ -193,6 +247,7 @@ public final class TurnCoordinator: ObservableObject {
 
     private func hear(_ chunk: [Float]) {
         guard ear != .deaf else { return }
+        if skipSamples > 0 { skipSamples -= chunk.count; return }
         level = SilenceDetector.rms(chunk)
         samples += chunk
         switch detector.feed(chunk) {
@@ -203,9 +258,10 @@ public final class TurnCoordinator: ObservableObject {
             transcribe(got, session: session)
         case .gaveUp?:
             if ear == .answer { endAnswer(nil); return }
-            // Nothing said for a while: keep the same mic running and start counting again (BUGS #21).
+            // Nothing said for a while: keep the same mic running and start counting again (BUGS #21),
+            // keeping the last half second so a word starting right now isn't clipped (review M2).
             detector = makeDetector()
-            samples = []
+            samples = Array(samples.suffix(8_000))
         default: break
         }
     }
@@ -214,6 +270,7 @@ public final class TurnCoordinator: ObservableObject {
         setEar(.deaf)
         if micOn { mic.stop(); micOn = false }
         micTask?.cancel(); micTask = nil
+        watchdog?.cancel(); watchdog = nil
         level = 0
     }
 
@@ -295,13 +352,17 @@ public final class TurnCoordinator: ObservableObject {
     private func speak(_ sentence: String, turn: Int? = nil) async {
         if let turn, turn != turnID || Task.isCancelled { return }
         await speech.say(sentence)
+        spokeSinceHearing = true
         if state == .thinking { state = .speaking }
     }
 
     private func say(failure: String) async {
+        let s = session
         reply = failure
         await speak(failure)
         await speech.finish()
+        // Right Shift may have turned her off meanwhile (review I2).
+        guard s == session, !off, !Task.isCancelled else { return }
         startListening()
     }
 }
