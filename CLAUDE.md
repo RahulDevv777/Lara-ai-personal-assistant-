@@ -67,6 +67,14 @@ on their Mac. Regressions are the worst possible outcome.
   user's own Mac or settings.
 - Before every push, check the outgoing text against the local records for names, numbers, emails and places.
 
+## Pushing a version to GitHub (owner's rule, 2026-12-03)
+- Development happens on the owner's Mac with their real use and data. Never delete or reset their memory, log, keys
+  or settings to clean up: only what goes to GitHub is cleaned.
+- When a version (M4, M5, …) has passed its tests, and the owner asks to push: swap anything personal for
+  placeholders, run `scripts/check-public.py` (must say ok, or each line explained to the owner), then push.
+- Lara is not being handed out yet. Before it is published to the world: one full audit of files **and history**
+  (old commits, author email), plus the open-source readiness list in `ROADMAP.md`. Remind the owner then.
+
 ## When stuck
 - After 2 failed fix attempts on one bug, STOP. Report evidence, what's ruled out, and the option to go back.
 

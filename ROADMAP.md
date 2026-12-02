@@ -22,7 +22,9 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ### Open source readiness (owner's goal, 2026-12-03; not started)
 Missing today: a README, a licence, a one-command install that works on someone else's Mac (the build needs the
 local "Lara Dev" certificate, and `install.sh` needs the mic lock tag), first-run setup for their own model keys,
-and a way to add their own plugins.
+and a way to add their own plugins; dashboards that show a new user how everything works (owner: later).
+Final audit before publishing to the world: files and history (old commits still hold earlier personal examples and
+the author email).
 
 ### Files involved
 | Area | Files | May change? |
