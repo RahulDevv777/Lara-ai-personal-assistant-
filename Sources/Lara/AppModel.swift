@@ -7,6 +7,7 @@ import LaraMac
 @MainActor
 final class OverlayConfirmer: ObservableObject, Confirmer {
     @Published var question: String?
+    weak var voice: TurnCoordinator?
     private var waiting: CheckedContinuation<Bool, Never>?
 
     nonisolated func confirm(_ question: String) async -> Bool {
@@ -17,6 +18,12 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
                     self.waiting?.resume(returning: false)
                     self.waiting = c
                     self.question = question
+                    // The owner can also just say yes or no.
+                    if let voice = self.voice {
+                        Task { @MainActor in
+                            if let yes = await voice.ask(question), self.question == question { self.answer(yes) }
+                        }
+                    }
                 }
             }
         } onCancel: {
@@ -89,6 +96,7 @@ final class AppModel: ObservableObject {
                                            gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
                            system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen)
         coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain)
+        confirmer.voice = coordinator
         voiceInUse = (config.voice.voice, config.voice.speed)
         rebuildBrain()
         hotkey = HotkeyMonitor { [weak self] in self?.coordinator.toggle() }
@@ -117,10 +125,11 @@ final class AppModel: ObservableObject {
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
         let tools = FileTools.make(home: NSHomeDirectory()) + ScreenTools.make(screen: screen, opener: MacOpener())
+            + HandsTools.make(driver: MacDriver(), listWindows: { MacDriver.listWindows() })
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                              registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
-                                          platform: "This is a Mac (macOS \(ProcessInfo.processInfo.operatingSystemVersionString)). In this version you can look at the screen, open apps, links, files and folders, and read and list files.",
+                                          platform: "This is a Mac (macOS \(ProcessInfo.processInfo.operatingSystemVersionString)). You can look at the screen, open apps, links, files and folders, read and list files, and work any app: read its window, click by visible words, fill fields, pick from menus, scroll, press keys and type.",
                                           voice: true)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
     }
@@ -175,7 +184,8 @@ final class AppModel: ObservableObject {
         let want = (state == .hidden || state == .idle) && config.voice.wakeWord
         if want, wake == nil, !askingSpeech {
             askingSpeech = true
-            Task {
+            Task { [weak self] in
+                guard let self else { return }
                 let allowed = await AppleWakeWord.requestPermission()
                 askingSpeech = false
                 guard coordinator.state == .hidden || coordinator.state == .idle, config.voice.wakeWord, wake == nil else { return }
