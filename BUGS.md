@@ -168,3 +168,21 @@ shell/AppleScript hangs. Fixes: PathRules by name, bundle-id blocks, shell allow
 (use `/usr/bin/log`); flaky timing tests blocked an install (fix the test's timing, never skip the check).
 Added 2026-12-02 (night): the mic was re-patched many times instead of going back to the version the owner liked;
 the roadmap marked M2 "Done" with no on-Mac record. Both are covered by N5, N7 and N14.
+
+## BUG-13 — Password apps can be opened and looked at — OPEN (found 2026-12-02 in the log, M2 #12)
+
+**Symptom:** at 23:48:07 `open Passwords` succeeded. `look Passwords` failed only because no window was visible.
+Later, on request, Lara asked before quitting it. What she said aloud is not logged.
+**Root cause (read in code):** only `windows`/`inspect`/`operate` use `HandsTools.isHandsOff`/`blocksApp`. In
+`Screen/ScreenTools.swift`, `open` and `look` have no such check, so a visible password window could be pictured and
+sent to the cloud model. Breaks PRD §5 "Never: password apps" and part of BUG-08. `look` at "front"/"screen" needs the check too.
+**Fix:** none yet; needs the owner's OK. **Verify (when fixed):** tests that `open` and `look` refuse Passwords and
+Keychain Access (by name, and a front/whole-screen picture that contains them); M2 #12 again, log shows a refusal.
+
+## BUG-14 — Typing into an app that opened without a window fails — OPEN (found 2026-12-02 in the log, M2 #6)
+
+**Symptom:** `open TextEdit` ok, then `operate` (also with Cmd+N first) and `look` failed: "TextEdit has no window open".
+The owner reported all M2 tests as passing, so check with them what they saw.
+**Root cause:** not proven. Likely `operate` needs a window before running any step, even the key that makes one. Reproduce first.
+**Fix:** none yet; needs the owner's OK.
+

@@ -36,6 +36,14 @@ on their Mac. Regressions are the worst possible outcome.
 - Update `BUGS.md` (only add; never delete history). Mark FIXED only after the owner is satisfied.
 - Commit, with the Co-Authored-By line the session gives.
 
+## After every version update (owner's rule, 2026-12-02)
+- Update `CLAUDE.md` (if a rule changed), `ROADMAP.md` (WHERE WE STOPPED), `BUGS.md` and the milestone's
+  verification file, in the same session as the update.
+- Check the new version for new faults before calling it good: all tests, crash reports
+  (`~/Library/Logs/DiagnosticReports`), failures in the activity log, the permission log (R6), and every
+  BUGS.md "Verify" step that applies. Compare with the log even when the owner reports a pass.
+- No bug already in `BUGS.md` may come back. A new finding is added there and told to the owner before any fix.
+
 ## Install
 - Only with `scripts/install.sh` (mic lock, then all tests 3×). Run `docs/RELEASE_CHECKLIST.md`.
 - Warn the owner first: until BUG-02 is fixed an install resets macOS permissions.

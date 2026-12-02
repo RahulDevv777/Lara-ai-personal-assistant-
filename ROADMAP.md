@@ -5,21 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-02, about 11:30 PM)
+## ▶ WHERE WE STOPPED (2026-12-02, after the owner's M2 check)
 
-- **Current milestone: M2 (hands) — being re-checked on the owner's Mac.**
-- Installed on the Mac: commit `6f8f762` (same app code as `b883ad0`, new signature). Mic locked as git tag `mic-locked-v1`.
-- Last evidence: Lara was used by voice at 11:19 PM and 11:23 PM. "Look at the screen" **failed** both times:
-  *Screen Recording permission is off* (the reinstall reset it, BUG-02).
-- Not yet done: the M2 voice tests (`docs/verification/m2.md`).
+- **M2 (hands): accepted by the owner** (all 12 tests, "super smooth"). Record: `docs/verification/m2.md`.
+- Installed on the Mac: commit `6f8f762` (version 0.1.0). Mic locked as git tag `mic-locked-v1`.
+- Open from the logs: BUG-13 (password apps can be opened/looked at), BUG-14 (TextEdit with no window).
+- BUG-02: installed with the stable signature; proven only when the next install keeps permissions (R6, M9).
+- Git: no remote was set up yet; pushing needs the owner's GitHub repository link.
 
 ### Next steps, in order
-1. Owner turns Screen Recording and Accessibility back on for Lara (steps in `docs/verification/m2.md`).
-2. Owner says the M2 test commands; results go in that file.
-3. BUG-02: certificate "Lara Dev" added with the owner's OK; builds sign with it. **Installed 2026-12-02 23:35** (`6f8f762`).
-   At the next install the owner grants permissions once more; check R6 and M9.
-4. Fix only what failed in M2, one bug at a time.
-5. M2 all pass and the owner says yes → start checking M3.
+1. Push to the owner's GitHub (`git push -u origin main --tags`).
+2. Owner decides on BUG-13 and BUG-14 (recommended: fix BUG-13 before M3, since M3 adds more apps).
+3. **Next milestone: M3 (work).** Start with the owner live checks in `docs/verification/m3.md`.
 
 ### Files involved
 | Area | Files | May change? |
@@ -54,13 +51,12 @@ Right Shift, listening, spoken answers, orb, `open`, `look`, permission screen.
 "Hey Lara" and typed questions were not separately re-checked. `look` needs Screen Recording turned on.
 Record: `docs/verification/m1.md`.
 
-## M2 — Hands — 🔶 NOW: being re-checked
+## M2 — Hands — ✅ Done (owner accepted, 2026-12-02; BUG-13, BUG-14 open)
 
 Read any app's window, click by visible words, fill fields, menus, scroll, keys, type; risky clicks ask.
-Built and tested in code. There is no record that it was ever checked on the owner's Mac.
-Done when: every line in `docs/verification/m2.md` passes and the owner says so.
+Built and tested in code. Checked on the owner's Mac 2026-12-02: `docs/verification/m2.md`.
 
-## M3 — Work — ⏸ Built, not checked on the Mac (waits for M2)
+## M3 — Work — 🔶 NEXT: built, not yet checked on the Mac
 
 Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsApp, Slack; only email asks.
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
