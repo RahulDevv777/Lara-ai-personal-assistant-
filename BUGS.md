@@ -87,6 +87,12 @@ requirement for subject ai.lara.app and service kTCCServiceMicrophone" at 22:11 
 **Verify:** checklist R3 (`codesign -dv` shows the identity, not `adhoc`) and R6 (no permission prompts after install).
 **Seen again 2026-12-02 23:19 and 23:23:** `look` failed with "Screen Recording permission is off for Lara".
 **Next:** fix before the next install (ask the owner; it adds a certificate to their keychain).
+**Update 2026-12-02 (owner said "Yes, add it") — FIXED-NOT-INSTALLED:** self-signed certificate "Lara Dev" created in
+the login keychain (valid 10 years; key usable by codesign; not added as a trusted root). `scripts/build-app.sh`
+now always signs with it, never ad-hoc, and fails if the built app has no certificate requirement.
+Checked: `build/Lara.app` → `identifier "ai.lara.app" and certificate leaf = H"0e67a5eb…"`; the installed app is still
+the ad-hoc `cdhash` one. The first install with it should need permissions granted once more; checklist R6 and
+M9 on the install after that prove they stay. Don't delete or recreate the certificate: a new one resets them again.
 
 ## BUG-03 — Speech model (WhisperKit) re-downloads / fails at launch — FIXED (installed 2026-12-02: loaded offline, 0 huggingface requests; first load 177 s)
 

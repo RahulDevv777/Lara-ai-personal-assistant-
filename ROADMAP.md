@@ -16,8 +16,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ### Next steps, in order
 1. Owner turns Screen Recording and Accessibility back on for Lara (steps in `docs/verification/m2.md`).
 2. Owner says the M2 test commands; results go in that file.
-3. Before the **next install**: fix BUG-02 (one stable signature), so permissions stop resetting.
-   It adds a certificate to the Mac's keychain, so ask the owner first.
+3. BUG-02: certificate "Lara Dev" added with the owner's OK; builds sign with it. **Not installed yet.**
+   At the next install the owner grants permissions once more; check R6 and M9.
 4. Fix only what failed in M2, one bug at a time.
 5. M2 all pass and the owner says yes → start checking M3.
 
