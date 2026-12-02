@@ -1,6 +1,18 @@
 # M4, first part — Memory (design)
 
-Status: **waiting for the owner's approval. No code yet.** Date: 2026-12-03.
+Status: **approved by the owner 2026-12-03, with the changes below.** M4.1 is being built.
+
+## 0. Owner's changes at approval (2026-12-03)
+
+- Shortcuts must not make her "clumsy" or let her stop "computing and telling the answer": know-how is only a hint.
+  At most a few hints per request, as text. Stored steps are never replayed by code. A hint whose step fails is
+  dropped. The safety gate and result checks are unchanged.
+- "Not only just the emails or address … anything, the frequently, the things I do, it learns upon it": M4.2/M4.3 also
+  count repeated requests (owner's words and tool names only). A pattern becomes a hint after it repeats (3 times, my
+  suggestion), appears in "What did you learn today?" and can be forgotten.
+- "I want you to take care of this" (facts sent online, filter misses, other voices, extra model calls): M4.1 makes no
+  extra model calls; only a capped list of facts is sent; a told fact must match the owner's own words of that
+  request; M4.2 caps and skips side calls.
 
 ## 1. Intent
 
@@ -23,7 +35,7 @@ private things: "a password or an ENV file", "a photo", or "a chat in the WhatsA
 ## 3. What is never saved (enforced in code, not only asked of the model)
 
 - Passwords, keys, tokens, backup or one-time codes, `.env` and other secret files, anything from password apps.
-- Card, bank and government ID numbers (my addition).
+- Card, bank and government ID numbers (my addition). Phone numbers and email addresses **are** allowed.
 - Photos, screenshots, and anything read from the screen, a file, a web page, an email or a chat.
 - The text of any message or email sent or received (WhatsApp, iMessage, SMS, Slack, Mail).
 
@@ -32,8 +44,8 @@ How:
    or file contents. This also stops a web page or message from planting a "memory".
 2. A request that sent or drafted a message or email teaches **no facts** (the message is inside the owner's words).
    Know-how keeps only the channel and recipient name.
-3. Every item passes a code filter before it is stored (secret patterns, secret file names, long digit runs, words
-   like password/code/PIN next to a value). A hit is dropped; if the owner asked, she says she doesn't keep that.
+3. Every item passes a code filter before it is stored (key-shaped tokens, secret file names, card numbers that pass
+   the Luhn check, words like password/PIN/OTP/CVV/account/IFSC/Aadhaar/PAN/passport next to a value). A hit is dropped; if the owner asked, she says she doesn't keep that.
 4. Know-how never keeps typed or filled text.
 
 **Limit, stated plainly:** a filter can miss a private thing said aloud in unusual words, and the mic can hear other
