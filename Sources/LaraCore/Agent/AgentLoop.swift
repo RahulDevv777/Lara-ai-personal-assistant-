@@ -251,8 +251,10 @@ public struct AgentLoop: Sendable {
             result.text = String(result.text.prefix(limits.maxResultChars)) + "\n[cut: \(extra) more characters]"
         }
         onEvent(.toolFinished(id: call.id, name: call.name, status: result.status))
-        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .toolEnd,
-                                             data: .object(["tool": .string(call.name), "status": .string(result.status.rawValue)])))
+        var end: [String: JSONValue] = ["tool": .string(call.name), "status": .string(result.status.rawValue)]
+        // Why it failed (our own message, short), so problems are diagnosed from the log, not guessed.
+        if result.status != .ok { end["why"] = .string(String(result.text.prefix(200))) }
+        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .toolEnd, data: .object(end)))
         return result
     }
 

@@ -12,6 +12,7 @@ private func make(utterances: Int, transcripts: [String], brain: FakeBrain, clip
     let tr = FakeTranscriber(transcripts)
     let c = TurnCoordinator(mic: mic, transcriber: tr, speech: SpeechQueue(synth: FakeSynth(), out: out), brain: brain,
                             detector: { SilenceDetector(endSilence: 0.2, maxNoSpeech: 0.5) })
+    mic.canSpeak = { [weak c] in c?.isHearing == true }
     return (c, mic, tr, out)
 }
 
@@ -25,13 +26,13 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     let brain = FakeBrain(events: [.text("It's ten. "), .text("Nice day.")])
     let (c, mic, _, out) = make(utterances: 1, transcripts: ["what's the time"], brain: brain)
     c.summon()
-    await waitUntil { out.played.count == 2 && mic.starts >= 2 }
+    await waitUntil { out.played.count == 2 && c.state == .listening }
     #expect(out.played == ["It's ten.", "Nice day."])
     #expect(c.heard == "what's the time")
     #expect(c.reply == "It's ten. Nice day.")
-    // She listened again for a follow-up.
-    #expect(mic.starts >= 2)
-    #expect(c.state == .listening)
+    // She listens again for a follow-up on the same mic: it never went off and on.
+    #expect(c.state == .listening && c.isHearing)
+    #expect(mic.starts == 1 && mic.stops == 0)
 }
 
 @MainActor @Test func silenceKeepsListeningUntilRightShift() async {
@@ -78,12 +79,19 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
 }
 
 @MainActor @Test func micPausedWhileSpeaking() async {
+    // She never takes in sound while she speaks (so she can't hear herself), and the mic stays on.
     let brain = FakeBrain(events: [.text("One. "), .text("Two. "), .text("Three.")])
     let (c, mic, _, out) = make(utterances: 1, transcripts: ["count"], brain: brain, clip: .milliseconds(60))
     c.summon()
-    await waitUntil { out.played.count == 3 && mic.starts >= 2 }
-    #expect(mic.starts >= 2)
-    #expect(!mic.startedWhilePlaying)
+    var heardWhilePlaying = false
+    let end = Date().addingTimeInterval(3)
+    while !(out.played.joined(separator: " ").contains("Three") && c.state == .listening), Date() < end {
+        if out.isPlaying && c.isHearing { heardWhilePlaying = true }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(out.played.joined(separator: " ") == "One. Two. Three." || out.played.joined(separator: " ").contains("Three."))
+    #expect(!heardWhilePlaying)
+    #expect(mic.starts == 1 && !mic.startedWhilePlaying)
 }
 
 @MainActor @Test func failedTurnIsSpoken() async {
@@ -136,11 +144,16 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
 
 @MainActor @Test func noiseIsIgnoredAndSheKeepsListening() async {
     let brain = FakeBrain(events: [.text("never")])
-    let (c, mic, _, _) = make(utterances: 3, transcripts: ["Thank you.", "Thanks for watching!", "um"], brain: brain)
+    let (c, mic, tr, _) = make(utterances: 3, transcripts: ["Thank you.", "Thanks for watching!", "um"], brain: brain)
     c.summon()
-    await waitUntil { mic.starts >= 4 }
+    let end = Date().addingTimeInterval(3)
+    while await tr.calls < 3, Date() < end { try? await Task.sleep(for: .milliseconds(10)) }
+    await waitUntil { c.state == .listening }
+    #expect(await tr.calls == 3)
     #expect(c.state == .listening)
     #expect(brain.asked.isEmpty)
+    // Noise never switches the mic off and on (BUGS #22).
+    #expect(mic.starts == 1 && mic.stops == 0)
 }
 
 @MainActor @Test func spokenYesAllows() async {
@@ -169,7 +182,7 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     let answer = await asking.value
     #expect(answer == .nothing)
     #expect(Date().timeIntervalSince(start) < 0.3)
-    #expect(c.state == .listening && mic.starts >= 2)
+    #expect(c.state == .listening && mic.starts == 1 && c.isHearing)
 }
 
 // Owner report: during a yes/no question a new command ("leave that, open Messages") was thrown away.

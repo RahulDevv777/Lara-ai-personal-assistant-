@@ -13,7 +13,8 @@ public protocol Brain: Sendable {
 }
 
 /// Ties ears, brain and voice together: listen, think, speak, listen again, and stop the moment the
-/// owner says so. The mic is never on while Lara is speaking, so she never hears herself.
+/// owner says so. One mic runs from Right Shift to Right Shift (BUGS #21–22): while Lara thinks or
+/// speaks she ignores what it hears, so she never hears herself and the mic never blinks off and on.
 @MainActor
 public final class TurnCoordinator: ObservableObject {
     @Published public private(set) var state: LaraState = .hidden
@@ -34,6 +35,15 @@ public final class TurnCoordinator: ObservableObject {
     private var micTask: Task<Void, Never>?
     private var current: Task<Void, Never>?
 
+    /// What the running mic is used for right now.
+    private enum Ear { case deaf, command, answer }
+    private var ear: Ear = .deaf
+    private var detector: SilenceDetector
+    private var samples: [Float] = []
+    private var answerWaiter: CheckedContinuation<[Float]?, Never>?
+    /// Whether Lara is taking in sound right now (tests use it to know when to "speak").
+    var isHearing: Bool { micOn && ear != .deaf }
+
     /// Whole transcripts that are noise, not a request (fillers, and what Whisper "hears" in silence).
     private static let fillers: Set<String> = ["", "uh", "um", "hmm", "mm", "ah", "blank_audio", "silence", "you", "bye",
                                                "thank you", "thanks", "thanks for watching", "thank you for watching", "music"]
@@ -43,7 +53,9 @@ public final class TurnCoordinator: ObservableObject {
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
                 idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
-        self.makeDetector = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
+        let make = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
+        self.makeDetector = make
+        self.detector = make()
     }
 
     // MARK: controls
@@ -87,7 +99,6 @@ public final class TurnCoordinator: ObservableObject {
     /// A message typed in the overlay, handled like a spoken one.
     public func submitTyped(_ text: String) async {
         if state == .hidden { session += 1 }
-        stopMic()
         current?.cancel(); current = nil
         await speech.stop()
         handle(text: text)
@@ -98,7 +109,6 @@ public final class TurnCoordinator: ObservableObject {
         guard state != .hidden else { return }
         turnID += 1
         current?.cancel(); current = nil
-        stopMic()
         let speech = self.speech
         Task { await speech.stop() }
         handle(text: text)
@@ -109,29 +119,24 @@ public final class TurnCoordinator: ObservableObject {
     /// Asks a yes/no question out loud and listens once for the answer: yes, no, something else (a new
     /// command, kept), or nothing (silence, or the mic was needed elsewhere).
     public func ask(_ question: String) async -> Heard {
-        stopMic()
+        setEar(.deaf)
         await speech.say(question)
         await speech.finish()
         if Task.isCancelled { return .nothing }
-        var detector = makeDetector()
-        var samples: [Float] = []
-        let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
-        do { try mic.start { cont.yield($0) } } catch { return .nothing }
-        // The mic is shared: anything else that needs it (listening again, a click on the card) ends this.
-        micOn = true
-        askStream = cont
-        var ended = false
-        await withTaskCancellationHandler {
-            for await chunk in stream {
-                samples += chunk
-                let e = detector.feed(chunk)
-                if e == .utteranceEnded { ended = true; break }
-                if e == .gaveUp { break }
+        let wasOn = micOn
+        guard openMic() else { return .nothing }
+        let heardSamples: [Float]? = await withTaskCancellationHandler {
+            await withCheckedContinuation { c in
+                answerWaiter = c
+                setEar(.answer)
             }
-        } onCancel: { cont.finish() }
-        if askStream != nil { askStream = nil; stopMic() }
+        } onCancel: {
+            Task { @MainActor in self.endAnswer(nil) }
+        }
+        // Back to how it was: a mic opened only for this question is closed again.
+        if !wasOn, state == .hidden || state == .idle { stopMic() } else if ear == .answer { setEar(.deaf) }
         if Task.isCancelled { return .nothing }
-        guard ended, let text = try? await transcriber.transcribe(samples) else { return .nothing }
+        guard let heardSamples, let text = try? await transcriber.transcribe(heardSamples) else { return .nothing }
         switch ControlWord.detect(text, awaitingAnswer: true) {
         case .yes?: return .yes
         case .no?, .stop?: return .no
@@ -144,46 +149,69 @@ public final class TurnCoordinator: ObservableObject {
 
     // MARK: listening
 
+    /// Listens for the owner's next request on the running mic (opening it once if needed).
     private func startListening() {
-        stopMic()
+        guard openMic() else { return }
         state = .listening
-        let s = session
-        var detector = makeDetector()
-        var samples: [Float] = []
+        setEar(.command)
+    }
+
+    /// Starts the mic if it isn't running. One stream feeds `hear` until `stopMic`.
+    @discardableResult
+    private func openMic() -> Bool {
+        if micOn { return true }
         let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
-        do {
-            try mic.start { cont.yield($0) }
-            micOn = true
-        } catch {
+        do { try mic.start { cont.yield($0) } } catch {
             cont.finish()
             state = .error(error.localizedDescription)
-            return
+            return false
         }
+        micOn = true
         micTask = Task { [weak self] in
             for await chunk in stream {
-                guard let self, s == self.session, self.micOn else { return }
-                self.level = SilenceDetector.rms(chunk)
-                samples += chunk
-                switch detector.feed(chunk) {
-                case .utteranceEnded?:
-                    self.stopMic()
-                    self.transcribe(samples, session: s)
-                    return
-                case .gaveUp?:
-                    // Nothing said for a while: keep the same mic running and start counting again.
-                    // Restarting it here made it blink off and on every 8 s and lose words (BUGS #21).
-                    detector = self.makeDetector()
-                    samples = []
-                default: break
-                }
+                guard let self, self.micOn else { return }
+                self.hear(chunk)
             }
+        }
+        return true
+    }
+
+    private func setEar(_ e: Ear) {
+        if ear == .answer, e != .answer { endAnswer(nil) }
+        ear = e
+        detector = makeDetector()
+        samples = []
+        if e == .deaf { level = 0 }
+    }
+
+    private func endAnswer(_ got: [Float]?) {
+        guard let w = answerWaiter else { return }
+        answerWaiter = nil
+        if ear == .answer { ear = .deaf }
+        w.resume(returning: got)
+    }
+
+    private func hear(_ chunk: [Float]) {
+        guard ear != .deaf else { return }
+        level = SilenceDetector.rms(chunk)
+        samples += chunk
+        switch detector.feed(chunk) {
+        case .utteranceEnded?:
+            let got = samples
+            if ear == .answer { endAnswer(got); return }
+            setEar(.deaf)
+            transcribe(got, session: session)
+        case .gaveUp?:
+            if ear == .answer { endAnswer(nil); return }
+            // Nothing said for a while: keep the same mic running and start counting again (BUGS #21).
+            detector = makeDetector()
+            samples = []
+        default: break
         }
     }
 
-    private var askStream: AsyncStream<[Float]>.Continuation?
-
     private func stopMic() {
-        if let a = askStream { askStream = nil; a.finish() }
+        setEar(.deaf)
         if micOn { mic.stop(); micOn = false }
         micTask?.cancel(); micTask = nil
         level = 0
@@ -216,6 +244,7 @@ public final class TurnCoordinator: ObservableObject {
             return
         }
         heard = text; reply = ""; chips = []
+        setEar(.deaf)
         state = .thinking
         turnID += 1
         let s = session, brain = self.brain, t = turnID

@@ -239,3 +239,17 @@ final class SilentModel: ModelClient, @unchecked Sendable {
     if case .stopped = out.status {} else { Issue.record("expected stopped, got \(out.status)") }
     #expect(out.messages.last?.role == .tool)  // every call still answered
 }
+
+// So failures can be diagnosed from the log instead of guessed (BUGS #22).
+@Test func failedToolsLogWhy() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("act-\(UUID()).sqlite")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let log = try ActivityLog(url: url)
+    let m = ScriptedModel(steps: [[call("c1", "open")], [.success(.text("Sorry."))]])
+    let open = tool("open", risk: .act) { _ in .failed("I can't find ~/Desktop/SHOPORA AI.") }
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ref)), client: { _ in m }, registry: ToolRegistry([open]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), log: log)
+    _ = await run(l)
+    let end = try #require(try await log.recent(limit: 10).first { $0.kind == .toolEnd })
+    #expect(end.data["why"] == .string("I can't find ~/Desktop/SHOPORA AI."))
+}
