@@ -1,0 +1,121 @@
+import Foundation
+
+public enum Verdict: Sendable, Equatable {
+    case allow
+    case ask(String)
+    case block(String)
+
+    public var isBlock: Bool { if case .block = self { return true }; return false }
+}
+
+public enum AccessMode: Sendable, Equatable {
+    case read
+    case readRecursive
+    case write(exists: Bool)
+}
+
+/// Which files Lara may read or change. Every rule is checked on the path as given and on where it
+/// really leads once symlinks are followed, so a link in a harmless folder can't reach a secret.
+public enum PathRules {
+    // Keys, tokens, passwords, cookies, keychains, shell history: never read, never written.
+    private static let secret = patterns([
+        #"(^|/)\.ssh(/|$)"#, #"(^|/)\.gnupg(/|$)"#, #"(^|/)\.aws(/|$)"#, #"(^|/)\.kube/config$"#,
+        #"(^|/)\.docker/config\.json$"#, #"(^|/)\.netrc$"#, #"(^|/)\.npmrc$"#, #"(^|/)\.pypirc$"#,
+        #"(^|/)\.git-credentials$"#, #"(^|/)\.config/(gh|gcloud)(/|$)"#, #"(^|/)Library/(Keychains|Cookies)(/|$)"#,
+        #"(^|/)(Cookies|Login Data|Web Data)(-journal)?$"#, #"(^|/)\.env(\.[^/]*)?$"#,
+        #"\.(pem|p12|pfx|key|keystore)$"#, #"(^|/)id_(rsa|ed25519|ecdsa)(\.pub)?$"#,
+        #"(^|/)\.(zsh|bash)_history$"#, #"(^|/)Library/Application Support/Lara/secrets"#,
+    ])
+    // Other apps' private data: never read.
+    private static let privateData = patterns([
+        #"(^|/)Library/(Containers|Group Containers|Mail|Messages|Safari|Calendars)(/|$)"#,
+        #"(^|/)Pictures/Photos Library\.photoslibrary(/|$)"#,
+    ])
+    // Startup files, settings, apps and Lara's own data: never written by a tool.
+    private static let noWrite = patterns([
+        #"(^|/)\.(zshrc|zprofile|zshenv|bashrc|bash_profile|profile)$"#,
+        #"(^|/)Library/(LaunchAgents|LaunchDaemons|Preferences)(/|$)"#, #"(^|/)\.gitconfig$"#,
+        #"\.app(/|$)"#, #"(^|/)Library/Application Support/Lara(/|$)"#,
+    ])
+
+    private static func patterns(_ list: [String]) -> [NSRegularExpression] {
+        list.map { try! NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+    }
+
+    public static func check(_ path: String, mode: AccessMode, home: String, readOnly: [String] = []) -> (verdict: Verdict, resolved: String) {
+        let abs = normalize(path, home: home)
+        let both = Array(Set([abs, resolved(abs)]))
+        let realHome = resolved(normalize(home, home: home))
+        func rel(_ p: String) -> String {
+            for h in [normalize(home, home: home), realHome] where p.hasPrefix(h + "/") { return String(p.dropFirst(h.count + 1)) }
+            return p
+        }
+        func hit(_ list: [NSRegularExpression]) -> Bool {
+            both.contains { p in list.contains { re in matches(re, rel(p)) || matches(re, p) } }
+        }
+        func done(_ v: Verdict) -> (verdict: Verdict, resolved: String) { (v, both.last ?? abs) }
+
+        if hit(secret) { return done(.block("\(path) holds passwords or keys, so I never touch it.")) }
+
+        switch mode {
+        case .read, .readRecursive:
+            if hit(privateData) { return done(.block("\(path) is another app's private data.")) }
+            if mode == .readRecursive {
+                let broad = ["/", "/Users", normalize(home, home: home), realHome, normalize(home, home: home) + "/Library"]
+                if both.contains(where: broad.contains) {
+                    return done(.block("Searching all of \(path) is too broad. Pick a specific folder."))
+                }
+            }
+            return done(.allow)
+        case .write(let exists):
+            let ro = readOnly.flatMap { d -> [String] in let n = normalize(d, home: home); return [n, resolved(n)] }
+            if both.contains(where: { p in ro.contains { p == $0 || p.hasPrefix($0 + "/") } }) {
+                return done(.block("That folder is read-only."))
+            }
+            if hit(noWrite) { return done(.block("\(path) is protected (startup files, settings or apps), so I won't change it.")) }
+            let roots = [normalize(home, home: home), realHome, "/tmp", "/private/tmp",
+                         resolved(normalize(NSTemporaryDirectory(), home: home))]
+            guard both.allSatisfy({ p in roots.contains { p.hasPrefix($0 + "/") } }) else {
+                return done(.block("I only write inside your home folder, not \(path)."))
+            }
+            return done(exists ? .ask("Overwrite \(rel(abs))?") : .allow)
+        }
+    }
+
+    /// `~` and relative paths made absolute against `home`, with `.` and `..` removed.
+    public static func normalize(_ path: String, home: String) -> String {
+        let p = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        let full: String
+        if p == "~" { full = home }
+        else if p.hasPrefix("~/") { full = home + "/" + p.dropFirst(2) }
+        else if p.hasPrefix("/") { full = p }
+        else { full = home + "/" + p }
+        var parts: [Substring] = []
+        for c in full.split(separator: "/") {
+            if c == "." || c.isEmpty { continue }
+            if c == ".." { _ = parts.popLast() } else { parts.append(c) }
+        }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    /// Where an absolute path really leads, following symlinks. For a path that doesn't exist yet,
+    /// its nearest existing folder is resolved and the rest appended.
+    public static func resolved(_ abs: String) -> String {
+        var head = abs, tail: [String] = []
+        while true {
+            if let r = realpath(head, nil) {
+                defer { free(r) }
+                let base = String(cString: r)
+                return tail.isEmpty ? base : (base == "/" ? "" : base) + "/" + tail.joined(separator: "/")
+            }
+            let up = (head as NSString).deletingLastPathComponent
+            if up == head || up.isEmpty { return abs }
+            tail.insert((head as NSString).lastPathComponent, at: 0)
+            head = up
+        }
+    }
+
+    private static func matches(_ re: NSRegularExpression, _ s: String) -> Bool {
+        re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
+    }
+}

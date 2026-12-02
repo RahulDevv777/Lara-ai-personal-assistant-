@@ -1,0 +1,54 @@
+import Foundation
+import Testing
+@testable import LaraCore
+
+private let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+@Test func secretsAreBlocked() {
+    #expect(PathRules.check("~/.ssh/id_ed25519", mode: .read, home: home).verdict.isBlock)
+    #expect(PathRules.check("~/project/.env.local", mode: .read, home: home).verdict.isBlock)
+}
+
+@Test func ordinaryReadIsAllowed() {
+    #expect(PathRules.check("~/Documents/notes.txt", mode: .read, home: home).verdict == .allow)
+}
+
+@Test func writesFollowRules() {
+    #expect(PathRules.check("~/.zshrc", mode: .write(exists: true), home: home).verdict.isBlock)
+    #expect(PathRules.check("/etc/hosts", mode: .write(exists: true), home: home).verdict.isBlock)
+    #expect(PathRules.check("~/Documents/a.txt", mode: .write(exists: true), home: home).verdict == .ask("Overwrite Documents/a.txt?"))
+    #expect(PathRules.check("~/Documents/new.txt", mode: .write(exists: false), home: home).verdict == .allow)
+    #expect(PathRules.check("~/Notes/_raw/x.md", mode: .write(exists: false), home: home, readOnly: ["~/Notes/_raw"]).verdict.isBlock)
+}
+
+@Test func recursiveHomeIsBlocked() {
+    #expect(PathRules.check("~", mode: .readRecursive, home: home).verdict.isBlock)
+}
+
+@Test func symlinkIntoSecretsIsBlocked() throws {
+    let base = URL(fileURLWithPath: home).appendingPathComponent("LaraTest-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: base) }
+    let secret = base.appendingPathComponent("vault/.ssh")
+    try FileManager.default.createDirectory(at: secret, withIntermediateDirectories: true)
+    try "k".write(to: secret.appendingPathComponent("key"), atomically: true, encoding: .utf8)
+    let link = base.appendingPathComponent("innocent")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: secret)
+    #expect(PathRules.check(link.appendingPathComponent("key").path, mode: .read, home: home).verdict.isBlock)
+}
+
+@Test func riskyLabels() {
+    #expect(RiskyLabels.kind(of: "Delete post") == "delete")
+    #expect(RiskyLabels.kind(of: "Enviar") == "enviar")
+    #expect(RiskyLabels.kind(of: "Sender details") == nil)
+    #expect(RiskyLabels.kind(of: "Save draft") == nil)
+}
+
+@Test func gateHonoursSettings() {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    var s = SafetySettings(); s.actionsEnabled = false
+    #expect(SafetyGate(settings: s, now: now).verdict(for: .act).isBlock)
+    #expect(SafetyGate(settings: .init(), now: now).verdict(for: .outward(.sendMessage, summary: "Send?")) == .ask("Send?"))
+    s = .init(); s.askOff[.sendMessage] = now.addingTimeInterval(60)
+    #expect(SafetyGate(settings: s, now: now).verdict(for: .outward(.sendMessage, summary: "Send?")) == .allow)
+    #expect(SafetyGate(settings: s, now: now).verdict(for: .outward(.pay, summary: "Pay?")) == .ask("Pay?"))
+}
