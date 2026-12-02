@@ -15,7 +15,7 @@ Status: approved by the owner 2026-12-03 ("Yes, build it"). Task know-how, earli
 ## Rules
 - Everything lives in the user's own Apple Reminders; no list or name is built in.
 - Only delete asks. Tick off and snooze run when asked.
-- A delete names the reminder in the question, and removes only the reminder with that id **and** that title.
+- A delete names the reminder in the question, and removes only a single reminder with exactly that title (and that id, if one is given).
 - Words that match several open reminders change nothing; she asks which.
 - A repeating reminder is not snoozed (that would move the whole series); she says so.
 - Dates are parsed in code. No new window. The mic is not touched. Calendar events are still never edited or deleted.

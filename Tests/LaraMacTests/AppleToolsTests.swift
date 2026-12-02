@@ -192,11 +192,23 @@ func addGoesToTheNamedListHoweverItIsSaid(_ said: String) async throws {
     let cal = FakeCalendar(); cal.reminderList = [item("1", "Eggs", list: "Shopping"), item("2", "Rent")]
     let t = reminders(cal)
     #expect(t.classify(a(#"{"action":"delete","id":"1","title":"Eggs"}"#)) == .outward(.delete, summary: "Delete the reminder \"Eggs\"?"))
-    #expect(t.classify(a(#"{"action":"delete","id":"1"}"#)).isBlocked)
+    #expect(t.classify(a(#"{"action":"delete","id":"1"}"#)).isBlocked)   // the question must be able to name it
     // The question named "Eggs"; an id belonging to something else is refused.
     #expect(try await t.run(a(#"{"action":"delete","id":"2","title":"Eggs"}"#), ctx).status == .failed)
     #expect(cal.deleted.isEmpty)
     #expect(try await t.run(a(#"{"action":"delete","id":"1","title":"eggs"}"#), ctx).status == .ok)
     #expect(cal.deleted == ["1"])
+}
+
+@Test func deleteByTheOwnersWordsNeedsExactlyOneSuchReminder() async throws {
+    let cal = FakeCalendar(); cal.reminderList = [item("1", "Eggs", list: "Shopping"), item("2", "Buy egg cups")]
+    let t = reminders(cal)
+    let call = a(#"{"action":"delete","title":"eggs"}"#)
+    #expect(t.classify(call) == .outward(.delete, summary: "Delete the reminder \"eggs\"?"))
+    #expect(try await t.run(call, ctx).status == .ok && cal.deleted == ["1"])
+    cal.deleted = []; cal.reminderList = [item("1", "Eggs", list: "Shopping"), item("3", "Eggs")]
+    #expect(try await t.run(call, ctx).status == .failed && cal.deleted.isEmpty)
+    // Words that only partly match are not what the owner was asked about.
+    #expect(try await t.run(a(#"{"action":"delete","title":"cups"}"#), ctx).status == .failed && cal.deleted.isEmpty)
 }
 

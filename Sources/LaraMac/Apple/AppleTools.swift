@@ -56,7 +56,7 @@ public enum AppleTools {
         let rem = ToolSpec(
             declaration: ToolDeclaration(
                 name: "reminders",
-                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give id and its exact title from list). complete and snooze take an id, or title words when only one matches.",
+                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give its exact title, and the id if several share it). complete and snooze take an id, or title words when only one matches.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["list", "add", "complete", "snooze", "delete"]),
                     "title": .string("add: what to remember. complete, snooze, delete: which one"),
@@ -68,9 +68,7 @@ public enum AppleTools {
                 switch a["action"]?.stringValue {
                 case "list": return .observe
                 case "delete":
-                    guard let t = a["title"]?.stringValue, !t.isEmpty, a["id"]?.stringValue?.isEmpty == false else {
-                        return .blocked("To delete, list the reminders first, then give the id and its exact title.")
-                    }
+                    guard let t = a["title"]?.stringValue, !t.isEmpty else { return .blocked("Say which reminder by its title.") }
                     return .outward(.delete, summary: "Delete the reminder \"\(t)\"?")
                 default: return .act
                 }
@@ -120,7 +118,7 @@ public enum AppleTools {
                     default:
                         // The owner said yes to a question naming this title: nothing else may go.
                         guard r.title.caseInsensitiveCompare(title) == .orderedSame else {
-                            return .failed("That id is \"\(r.title)\", not \"\(title)\". Nothing deleted.")
+                            return .failed("Nothing deleted: the reminder found is \"\(r.title)\", not \"\(title)\". Use its exact title.")
                         }
                         try await calendar.deleteReminder(id: r.id)
                         return .ok("Deleted \"\(r.title)\".")
