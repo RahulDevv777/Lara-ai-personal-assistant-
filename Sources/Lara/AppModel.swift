@@ -23,19 +23,10 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
                     self.asked += 1
                     let id = self.asked
                     // The owner can also just say yes or no.
-                    // No clear spoken answer counts as no, so a turn never waits forever on a card nobody saw.
-                    self.listening = Task { @MainActor in
-                        let yes: Bool
-                        if let voice = self.voice {
-                            yes = await YesNo.byVoice(question, ask: { await voice.ask($0) }, onOther: { text in
-                                // Their new command wins: answer this question no, then start it.
-                                self.answer(false)
-                                voice.takeOver(text)
-                            })
-                        } else {
-                            try? await Task.sleep(for: .seconds(60)); yes = false
+                    if let voice = self.voice {
+                        self.listening = Task { @MainActor in
+                            if let yes = await voice.ask(question), self.asked == id, self.question != nil { self.answer(yes) }
                         }
-                        if !Task.isCancelled, self.asked == id, self.question != nil { self.answer(yes) }
                     }
                 }
             }

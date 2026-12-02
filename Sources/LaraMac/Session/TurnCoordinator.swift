@@ -39,14 +39,10 @@ public final class TurnCoordinator: ObservableObject {
                                                "thank you", "thanks", "thanks for watching", "thank you for watching", "music"]
     /// Bumped whenever Lara is stopped: anything from the stopped turn may no longer speak.
     private var turnID = 0
-    private let answerDeadline: Duration
-    /// Right Shift turned her off: nothing may listen or speak until she is summoned again (BUG-07).
-    private var off = false
 
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
-                idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil, answerDeadline: Duration = .seconds(15)) {
+                idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
-        self.answerDeadline = answerDeadline
         self.makeDetector = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
     }
 
@@ -54,14 +50,12 @@ public final class TurnCoordinator: ObservableObject {
 
     public func summon() {
         guard state == .hidden || state == .idle || isError else { return }
-        off = false
         session += 1
         heard = ""; reply = ""; chips = []
         startListening()
     }
 
     public func dismiss() {
-        off = true
         session += 1; turnID += 1
         current?.cancel(); current = nil
         stopMic()
@@ -99,37 +93,22 @@ public final class TurnCoordinator: ObservableObject {
         handle(text: text)
     }
 
-    /// The owner said something new while Lara was busy: drop the old job and do this instead.
-    public func takeOver(_ text: String) {
-        guard state != .hidden else { return }
-        turnID += 1
-        current?.cancel(); current = nil
-        stopMic()
-        let speech = self.speech
-        Task { await speech.stop() }
-        handle(text: text)
-    }
-
     private var isError: Bool { if case .error = state { return true }; return false }
 
-    /// Asks a yes/no question out loud and listens once for the answer: yes, no, something else (a new
-    /// command, kept), or nothing (silence, or the mic was needed elsewhere).
-    public func ask(_ question: String) async -> Heard {
-        guard !off, !Task.isCancelled else { return .nothing }   // off means off (BUG-07)
+    /// Asks a yes/no question out loud and listens once for the answer. nil when the answer wasn't a clear
+    /// yes or no (silence, or something else): the card on screen still decides.
+    public func ask(_ question: String) async -> Bool? {
         stopMic()
         await speech.say(question)
         await speech.finish()
-        if Task.isCancelled || off { return .nothing }
+        if Task.isCancelled { return nil }
         var detector = makeDetector()
         var samples: [Float] = []
         let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
-        do { try mic.start { cont.yield($0) } } catch { return .nothing }
+        do { try mic.start { cont.yield($0) } } catch { return nil }
         // The mic is shared: anything else that needs it (listening again, a click on the card) ends this.
         micOn = true
         askStream = cont
-        // A question can't wait forever, even on a mic that sends nothing (BUG-05).
-        let deadline = answerDeadline
-        Task { try? await Task.sleep(for: deadline); cont.finish() }
         var ended = false
         await withTaskCancellationHandler {
             for await chunk in stream {
@@ -140,15 +119,12 @@ public final class TurnCoordinator: ObservableObject {
             }
         } onCancel: { cont.finish() }
         if askStream != nil { askStream = nil; stopMic() }
-        if Task.isCancelled { return .nothing }
-        guard ended, let text = try? await transcriber.transcribe(samples) else { return .nothing }
+        if Task.isCancelled { return nil }
+        guard ended, let text = try? await transcriber.transcribe(samples) else { return nil }
         switch ControlWord.detect(text, awaitingAnswer: true) {
-        case .yes?: return .yes
-        case .no?, .stop?: return .no
-        case nil:
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let bare = trimmed.lowercased().filter { $0.isLetter || $0 == " " }.split(separator: " ").joined(separator: " ")
-            return bare.isEmpty || Self.fillers.contains(bare) ? .nothing : .other(trimmed)
+        case .yes?: return true
+        case .no?, .stop?: return false
+        case nil: return nil
         }
     }
 
@@ -180,10 +156,9 @@ public final class TurnCoordinator: ObservableObject {
                     self.transcribe(samples, session: s)
                     return
                 case .gaveUp?:
-                    // Nothing said for a while: keep the same mic running and start counting again.
-                    // Restarting it here made it blink off and on every 8 s and lose words (BUGS #21).
-                    detector = self.makeDetector()
-                    samples = []
+                    // Nothing said for a while: keep listening until Right Shift turns her off.
+                    self.startListening()
+                    return
                 default: break
                 }
             }
@@ -280,11 +255,9 @@ public final class TurnCoordinator: ObservableObject {
     }
 
     private func say(failure: String) async {
-        let s = session
         reply = failure
         await speak(failure)
         await speech.finish()
-        guard s == session, !off else { return }   // Right Shift may have turned her off meanwhile (BUG-07)
         startListening()
     }
 }
