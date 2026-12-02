@@ -25,6 +25,10 @@ public enum PathRules {
         #"(^|/)(Cookies|Login Data|Web Data)(-journal)?$"#, #"(^|/)\.env(\.[^/]*)?$"#,
         #"\.(pem|p12|pfx|key|keystore)$"#, #"(^|/)id_(rsa|ed25519|ecdsa)(\.pub)?$"#,
         #"(^|/)\.(zsh|bash)_history$"#, #"(^|/)Library/Application Support/Lara/secrets"#,
+        // Files whose names say they hold secrets, wherever they are (backup codes, password lists, seed phrases).
+        #"(^|/)[^/]*(backup|recovery)[ _-]?(codes?|keys?)[^/]*$"#,
+        #"(^|/)(my[ _-]?)?passwords?([ _-]?(list|export|backup))?\.(txt|csv|md|rtf|json|xlsx?|numbers|docx?|pdf)$"#,
+        #"(^|/)[^/]*(^|[^a-z0-9])2fa([^a-z0-9]|$)[^/]*$"#, #"(^|/)[^/]*(seed[ _-]?phrase|mnemonic)[^/]*$"#,
     ])
     // Other apps' private data: never read.
     private static let privateData = patterns([

@@ -9,6 +9,13 @@ private let home = FileManager.default.homeDirectoryForCurrentUser.path
     #expect(PathRules.check("~/project/.env.local", mode: .read, home: home).verdict.isBlock)
 }
 
+@Test func secretFilesAreBlockedByName() {
+    for name in ["Backup-codes-someone.txt", "google recovery codes.pdf", "passwords.csv", "my-2fa-codes.txt", "seed phrase.txt", "Recovery_Key.txt"] {
+        #expect(PathRules.check("~/Downloads/\(name)", mode: .read, home: home).verdict.isBlock, "\(name)")
+    }
+    #expect(PathRules.check("~/Downloads/password-reset-guide-notes.md", mode: .read, home: home).verdict == .allow)
+}
+
 @Test func ordinaryReadIsAllowed() {
     #expect(PathRules.check("~/Documents/notes.txt", mode: .read, home: home).verdict == .allow)
 }
