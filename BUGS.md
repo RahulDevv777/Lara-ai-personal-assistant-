@@ -198,7 +198,7 @@ so even Cmd+N, which makes the window, was never pressed.
 **Verify:** StepRunnerTests keyMakesTheFirstWindowThenTypes (failed on the old code), noWindowStillStopsOtherSteps,
 otherWindowErrorsStopEvenKeys; M2 #6 on the Mac.
 
-## BUG-15 — WhatsApp: message sent into a group chat — FIXED-NOT-INSTALLED (owner, 2026-12-03, M3 #10)
+## BUG-15 — WhatsApp: message sent into a group chat — installed 2026-12-03 00:41, awaiting owner re-test (owner, 2026-12-03, M3 #10)
 
 **Symptom:** asked to message a person, Lara opened WhatsApp, found them, and also sent the text in a group they are in.
 The log shows type + Return in WhatsApp several times over three requests (00:19–00:22), so copies may exist.
@@ -215,3 +215,13 @@ for the number. Lara can no longer send to WhatsApp groups at all.
 One older expectation was changed because the owner changed the rule: submittingKeysAskOnlyInEmail (WhatsApp "Send" click).
 **Verify:** WhatsAppGuardTests (4 of 5 checks failed on the old code); M3 #10 on the Mac, then check no group got it.
 **Related:** BUG-09 (sending: wrong chat) — came back through this path.
+
+## BUG-16 — Lara crashes when pressing a keyboard shortcut — OPEN (found 2026-12-03 in the crash reports)
+
+**Symptom:** at 00:30:01, while editing an email in Safari (`cmd+a`), Lara crashed (`Lara-2026-12-03-003006.ips`).
+The step never finished in the activity log; her next activity is a new session at 00:30:39. Not reported by the owner.
+**Root cause (crash report):** `MacDriver.usLayout()` reads the keyboard layout (`TISGetInputSourceProperty`) off the
+main thread; macOS stops the app (`dispatch_assert_queue_fail`). Runs for every letter shortcut with cmd/ctrl/option;
+it did not crash every time.
+**Fix:** none yet; needs the owner's OK (proposed: do that one read on the main thread). **Verify:** a test or checklist
+step pressing shortcuts repeatedly; no new Lara report in `~/Library/Logs/DiagnosticReports`.

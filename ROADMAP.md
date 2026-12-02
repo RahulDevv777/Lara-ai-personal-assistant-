@@ -8,11 +8,12 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ## ▶ WHERE WE STOPPED (2026-12-03, about 12:45 AM)
 
 - **Current milestone: M3 (work).** Owner reports everything works except WhatsApp (#10, BUG-15).
-- BUG-15 fixed in code; install and re-test #10. M3 is done only after that and the owner's OK.
+- BUG-15 fixed and installed 00:41 (`eaf1999`); owner re-tests #10. M3 is done only after that and the owner's OK.
 - BUG-14 fixed. BUG-13: owner accepted, no fix. Mic locked as git tag `mic-locked-v1`.
 - GitHub: `RahulDevv777/Lara-ai-personal-assistant-`. It was **public** when checked; push waits for the owner's choice.
 
 ### Next steps, in order
+0. Owner decides on BUG-16 (crash on a keyboard shortcut; recommended before M4).
 1. Owner re-tests M3 #10 with a person saved in Contacts, and checks no group got it.
 2. Owner makes the GitHub repository private (or says push public); push `main` and tag `mic-locked-v1` only.
 3. M3 OK from the owner → M4.
