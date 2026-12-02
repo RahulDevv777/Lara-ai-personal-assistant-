@@ -1,0 +1,163 @@
+import CoreGraphics
+import Foundation
+import LaraCore
+
+/// How Lara reaches into apps. `MacDriver` is the real one.
+public protocol AppDriver: Sendable {
+    func window(_ target: String) async throws -> (app: String, root: UINode)
+    func bringToFront(_ app: String) async -> Bool
+    func key(_ combo: String) async throws
+    func type(_ text: String) async throws
+    func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws
+    func click(at point: CGPoint) async throws
+    /// Where some words appear in the app's window, by reading the screenshot (Vision), in screen points.
+    func findTextOnScreen(_ words: String, app: String) async throws -> CGPoint?
+}
+
+/// One thing to do in an app.
+public struct Step: Sendable, Equatable {
+    public enum Kind: String, Sendable, CaseIterable { case clickText = "click_text", fill, choose, scroll, key, type, clickAt = "click_at", wait }
+    public var kind: Kind
+    public var text: String?, field: String?, option: String?, near: String?, key: String?, direction: String?
+    public var amount: Int?
+    public var x: Double?, y: Double?, seconds: Double?
+
+    public static func parse(_ v: JSONValue) -> Step? {
+        guard let d = v["do"]?.stringValue, let kind = Kind(rawValue: d) else { return nil }
+        return Step(kind: kind, text: v["text"]?.stringValue, field: v["field"]?.stringValue, option: v["option"]?.stringValue,
+                    near: v["near"]?.stringValue, key: v["key"]?.stringValue, direction: v["direction"]?.stringValue,
+                    amount: v["amount"]?.intValue, x: v["x"]?.doubleValue, y: v["y"]?.doubleValue, seconds: v["seconds"]?.doubleValue)
+    }
+}
+
+/// A key press like "cmd+shift+a" or "return".
+public struct KeyCombo: Sendable, Equatable {
+    public let key: String
+    public var cmd = false, shift = false, option = false, ctrl = false
+
+    public static let keys: Set<String> = Set("abcdefghijklmnopqrstuvwxyz0123456789".map(String.init))
+        .union(["return", "enter", "tab", "escape", "esc", "space", "delete", "backspace", "up", "down", "left", "right",
+                "pageup", "pagedown", "home", "end"] + (1...12).map { "f\($0)" })
+
+    public static func parse(_ s: String) -> KeyCombo? {
+        let parts = s.lowercased().replacingOccurrences(of: " ", with: "").split(separator: "+").map(String.init)
+        guard let last = parts.last, keys.contains(last) else { return nil }
+        var k = KeyCombo(key: last)
+        for m in parts.dropLast() {
+            switch m {
+            case "cmd", "command": k.cmd = true
+            case "shift": k.shift = true
+            case "option", "opt", "alt": k.option = true
+            case "ctrl", "control": k.ctrl = true
+            default: return nil
+            }
+        }
+        return k
+    }
+}
+
+/// Runs a batch of steps in one app, reading the window fresh before each step, checking what it can,
+/// and stopping at the first step that fails.
+public struct StepRunner: Sendable {
+    private let driver: AppDriver
+    public init(driver: AppDriver) { self.driver = driver }
+
+    static let fieldRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"]
+    static let pickerRoles: Set<String> = ["AXPopUpButton", "AXComboBox", "AXMenuButton"]
+
+    public func run(_ steps: [Step], target: String) async -> ToolResult {
+        var done: [String] = []
+        var unverified = false
+        var app = target
+        func finish(_ status: ToolStatus, _ problem: String?) async -> ToolResult {
+            var lines = ["In \(app): " + (done.isEmpty ? "nothing done yet." : done.joined(separator: ", ") + ".")]
+            if let problem { lines.append("Stopped: \(problem)") }
+            if let w = try? await driver.window(target) {
+                let r = UITree.controls(from: w.root)
+                lines.append("Now showing:\n" + UITree.describe(r.controls, text: r.text, truncated: r.truncated, maxTextChars: 3000))
+            }
+            return ToolResult(status: status, text: lines.joined(separator: "\n"))
+        }
+
+        for step in steps {
+            if Task.isCancelled { return await finish(.failed, "stopped by the owner.") }
+            let window: (app: String, root: UINode)
+            do { window = try await driver.window(target) } catch { return await finish(.failed, error.localizedDescription) }
+            app = window.app
+            let found = UITree.collect(from: window.root)
+            let nearFrames = step.near.flatMap { n in found.controls.filter { TextMatch.normal($0.0.text).contains(TextMatch.normal(n)) }.compactMap(\.0.frame) } ?? []
+            func node(for c: UIControl) -> UINode? { found.controls.first { $0.0.id == c.id }?.1 }
+            func needFront() async -> String? { await driver.bringToFront(app) ? nil : "\(app) isn't in front, so I didn't type or click there." }
+
+            do {
+                switch step.kind {
+                case .clickText:
+                    guard let words = step.text, !words.isEmpty else { return await finish(.failed, "click_text needs text.") }
+                    if let m = TextMatch.best(words, in: found.controls.map(\.0), nearFrames: nearFrames), let n = node(for: m.control) {
+                        try n.press()
+                        done.append("clicked \"\(m.control.text)\"" + (m.note.map { " (\($0))" } ?? ""))
+                    } else if let p = try await driver.findTextOnScreen(words, app: app) {
+                        if let why = await needFront() { return await finish(.failed, why) }
+                        try await driver.click(at: p)
+                        done.append("clicked the words \"\(words)\" on screen")
+                    } else {
+                        return await finish(.failed, "I can't find \"\(words)\" in \(app).")
+                    }
+                case .fill:
+                    guard let fieldWords = step.field, let text = step.text else { return await finish(.failed, "fill needs field and text.") }
+                    let fields = found.controls.filter { Self.fieldRoles.contains($0.0.role) }
+                    guard let m = TextMatch.best(fieldWords, in: fields.map(\.0)), let n = node(for: m.control) else {
+                        return await finish(.failed, "I can't find a field called \"\(fieldWords)\" in \(app).")
+                    }
+                    if m.control.secure { return await finish(.failed, "That's a password field; type it yourself.") }
+                    try? n.focus()
+                    try n.setValue(text)
+                    if (n.value ?? "") == text {
+                        done.append("filled \"\(m.control.text)\"")
+                    } else {
+                        unverified = true
+                        done.append("tried to fill \"\(m.control.text)\" but couldn't read it back")
+                    }
+                case .choose:
+                    guard let fieldWords = step.field, let option = step.option else { return await finish(.failed, "choose needs field and option.") }
+                    let pickers = found.controls.filter { Self.pickerRoles.contains($0.0.role) }
+                    guard let m = TextMatch.best(fieldWords, in: pickers.map(\.0)), let n = node(for: m.control) else {
+                        return await finish(.failed, "I can't find a menu called \"\(fieldWords)\" in \(app).")
+                    }
+                    try n.press()
+                    let menu = UITree.collect(from: n).controls + ((try? await driver.window(target)).map { UITree.collect(from: $0.root).controls } ?? [])
+                    let items = menu.filter { $0.0.role == "AXMenuItem" || $0.0.role == "AXCell" }
+                    guard let item = TextMatch.best(option, in: items.map(\.0)), let itemNode = items.first(where: { $0.0.id == item.control.id && $0.0.text == item.control.text })?.1 else {
+                        return await finish(.failed, "\"\(option)\" isn't in the \(m.control.text) menu.")
+                    }
+                    try itemNode.press()
+                    done.append("chose \"\(item.control.text)\" in \"\(m.control.text)\"")
+                case .scroll:
+                    try await driver.scroll(step.direction ?? "down", amount: max(1, min(step.amount ?? 5, 50)), in: window.root.frame)
+                    done.append("scrolled \(step.direction ?? "down")")
+                case .key:
+                    guard let combo = step.key, KeyCombo.parse(combo) != nil else { return await finish(.failed, "I don't know the key \"\(step.key ?? "")\".") }
+                    if let why = await needFront() { return await finish(.failed, why) }
+                    try await driver.key(combo)
+                    done.append("pressed \(combo)")
+                case .type:
+                    guard let text = step.text else { return await finish(.failed, "type needs text.") }
+                    if let why = await needFront() { return await finish(.failed, why) }
+                    try await driver.type(text)
+                    done.append("typed \(text.count) characters")
+                case .clickAt:
+                    guard let x = step.x, let y = step.y else { return await finish(.failed, "click_at needs x and y.") }
+                    if let why = await needFront() { return await finish(.failed, why) }
+                    try await driver.click(at: CGPoint(x: x, y: y))
+                    done.append("clicked at \(Int(x)), \(Int(y))")
+                case .wait:
+                    try await Task.sleep(for: .seconds(min(max(step.seconds ?? 1, 0), 5)))
+                    done.append("waited")
+                }
+            } catch {
+                return await finish(.failed, error.localizedDescription)
+            }
+        }
+        return await finish(unverified ? .unverified : .ok, nil)
+    }
+}

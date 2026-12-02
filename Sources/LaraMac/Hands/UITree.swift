@@ -16,7 +16,13 @@ public enum UITree {
     }
 
     public static func controls(from root: UINode, maxControls: Int = 400, maxDepth: Int = 30) -> (controls: [UIControl], text: [String], truncated: Bool) {
-        var controls: [UIControl] = [], text: [String] = [], truncated = false
+        let r = collect(from: root, maxControls: maxControls, maxDepth: maxDepth)
+        return (r.controls.map(\.0), r.text, r.truncated)
+    }
+
+    /// The controls with the nodes they came from (for acting on them).
+    static func collect(from root: UINode, maxControls: Int = 400, maxDepth: Int = 30) -> (controls: [(UIControl, UINode)], text: [String], truncated: Bool) {
+        var controls: [(UIControl, UINode)] = [], text: [String] = [], truncated = false
         func visit(_ n: UINode, _ depth: Int) {
             guard depth <= maxDepth, !truncated else { return }
             if let f = n.frame, f.width <= 0 || f.height <= 0 { return }
@@ -26,8 +32,8 @@ public enum UITree {
             } else if interactive.contains(n.role) {
                 if controls.count >= maxControls { truncated = true; return }
                 let secure = n.subrole == "AXSecureTextField"
-                controls.append(UIControl(id: controls.count + 1, role: n.role, text: words(n),
-                                          value: secure ? nil : n.value, enabled: n.enabled, frame: n.frame, secure: secure))
+                controls.append((UIControl(id: controls.count + 1, role: n.role, text: words(n),
+                                           value: secure ? nil : n.value, enabled: n.enabled, frame: n.frame, secure: secure), n))
             }
             for c in n.children { visit(c, depth + 1) }
         }

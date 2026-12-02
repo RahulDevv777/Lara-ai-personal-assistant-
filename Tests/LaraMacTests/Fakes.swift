@@ -129,3 +129,23 @@ final class FakeNode: UINode, @unchecked Sendable {
     func setValue(_ s: String) throws { if acceptsValue { value = s } }
     func focus() throws { focused += 1 }
 }
+
+/// A fake app: serves window trees in order (the last one repeats) and records input.
+final class FakeDriver: AppDriver, @unchecked Sendable {
+    var trees: [FakeNode]
+    var front = true
+    var visionPoint: CGPoint?
+    private(set) var keys: [String] = [], typed: [String] = [], clicks: [CGPoint] = []
+    private var served = 0
+    init(_ trees: [FakeNode]) { self.trees = trees }
+    func window(_ target: String) async throws -> (app: String, root: UINode) {
+        let t = trees[min(served, trees.count - 1)]; served += 1
+        return ("Mail", t)
+    }
+    func bringToFront(_ app: String) async -> Bool { front }
+    func key(_ combo: String) async throws { keys.append(combo) }
+    func type(_ text: String) async throws { typed.append(text) }
+    func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws {}
+    func click(at point: CGPoint) async throws { clicks.append(point) }
+    func findTextOnScreen(_ words: String, app: String) async throws -> CGPoint? { visionPoint }
+}
