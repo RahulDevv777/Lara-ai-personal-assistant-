@@ -235,3 +235,9 @@ step pressing shortcuts repeatedly; no new Lara report in `~/Library/Logs/Diagno
 main thread. The old failure is shown by the crash report, not by a test (it was intermittent and would kill the test
 run). Test: keyboardLayoutCanBeAskedFromABackgroundTask. After install: no new crash report so far.
 **FIXED** only after days of normal use with no new Lara `.ips` (checklist R7).
+
+## BUG-17 — A refused or malformed tool call leaves no trace in the activity log — OPEN (seen while reading the code, 2026-12-03)
+**Symptom:** none seen by the owner. If a call fails the argument check, the log shows nothing, which makes "she said it
+was done" hard to check.
+**Root cause:** `AgentLoop.runCalls`, the `.done` path sends screen events but never calls `log.record`.
+**Fix:** none yet; needs the owner's OK.

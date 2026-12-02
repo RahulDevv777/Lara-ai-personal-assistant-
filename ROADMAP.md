@@ -5,18 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 1:30 AM)
+## ▶ WHERE WE STOPPED (2026-12-03, about 1:45 AM)
 
-- **Current: M4.1 (told facts), installed 01:26 (`6b72a5c`), waiting for the owner's check** (`docs/verification/m4.md`).
-- Design approved with changes: `docs/superpowers/specs/2026-12-03-memory-design.md` §0.
-- BUG-16 fix installed 01:00; watching for crash reports. Mic locked as git tag `mic-locked-v1`.
+- **M4.1 (told facts): accepted by the owner** ("All 10 passed").
+- **M4.2 (learning on her own): installed 01:40 (`d09134a`), waiting for the owner's check** (`docs/verification/m4.md`).
+- BUG-16 fix installed 01:00; no new crash report since. Mic locked as git tag `mic-locked-v1`.
 - GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
   Commits since the last push are local only.
 
 ### Next steps, in order
-1. Owner runs the M4.1 sheet. Fix only what fails.
-2. **M4.2 learning on her own** (owner's words and tool names only; repeated requests; stop/start; capped side calls).
-3. **M4.3 task know-how** (hints only, never replayed). Then the other M4 parts.
+1. Owner runs the M4.2 sheet. Fix only what fails.
+2. **M4.3 task know-how** (how a repeated task was done, as hints only, never replayed).
+3. Other M4 parts: lists and reminders, briefing, notes folder, skills, background jobs, focus mode.
 
 ### Files involved
 | Area | Files | May change? |
@@ -62,7 +62,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: M4.1 installed, waiting for the owner's check
+## M4 — Memory and doing things on her own — 🔶 NOW: M4.1 accepted; M4.2 installed, waiting for the owner's check
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
