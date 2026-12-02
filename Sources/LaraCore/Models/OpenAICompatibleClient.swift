@@ -20,7 +20,23 @@ public struct OpenAICompatibleClient: ModelClient {
 
         var messages: [JSONValue] = []
         if !r.system.isEmpty { messages.append(.object(["role": .string("system"), "content": .string(r.system)])) }
-        for m in r.messages { messages += Self.encode(m) }
+        // Images from tool results go in one user message after the whole run of tool messages:
+        // a user message between two tool messages is rejected.
+        var pendingImages: [JSONValue] = []
+        func flushImages() {
+            guard !pendingImages.isEmpty else { return }
+            messages.append(.object(["role": .string("user"), "content": .array(pendingImages)]))
+            pendingImages = []
+        }
+        for m in r.messages {
+            if m.role != .tool { flushImages() }
+            messages += Self.encode(m)
+            if m.role == .tool, !m.images.isEmpty {
+                pendingImages.append(.object(["type": .string("text"), "text": .string("Image from \(m.toolName ?? "a tool").")]))
+                pendingImages += m.images.map(Self.dataURL)
+            }
+        }
+        flushImages()
 
         var body: [String: JSONValue] = [
             "model": .string(r.model), "stream": .bool(true),
@@ -53,19 +69,15 @@ public struct OpenAICompatibleClient: ModelClient {
             var o: [String: JSONValue] = ["role": .string("assistant"), "content": m.text.isEmpty ? .null : .string(m.text)]
             if !m.toolCalls.isEmpty {
                 o["tool_calls"] = .array(m.toolCalls.map { c in
-                    let args = c.arguments.stringValue ?? c.arguments.encoded()
+                    // Unreadable arguments are not sent back: servers parse history arguments and would reject them.
+                    let args = c.meta["invalidArguments"] == .bool(true) ? "{}" : (c.arguments.stringValue ?? c.arguments.encoded())
                     return .object(["id": .string(c.id), "type": .string("function"),
                                     "function": .object(["name": .string(c.name), "arguments": .string(args)])])
                 })
             }
             return [.object(o)]
         case .tool:
-            var out: [JSONValue] = [.object(["role": .string("tool"), "tool_call_id": .string(m.toolCallID ?? ""), "content": .string(m.text)])]
-            if !m.images.isEmpty {
-                let parts: [JSONValue] = [.object(["type": .string("text"), "text": .string("Image from \(m.toolName ?? "a tool").")])] + m.images.map(dataURL)
-                out.append(.object(["role": .string("user"), "content": .array(parts)]))
-            }
-            return out
+            return [.object(["role": .string("tool"), "tool_call_id": .string(m.toolCallID ?? ""), "content": .string(m.text)])]
         }
     }
 

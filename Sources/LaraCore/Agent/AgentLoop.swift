@@ -98,15 +98,22 @@ public struct AgentLoop: Sendable {
             }
 
             new.append(.assistant(text, calls: calls))
+            // Every call the model made gets an answer, even when the turn stops here; a call left
+            // unanswered makes providers reject every later request in the conversation.
+            func stopBeforeRunning(_ why: String) -> TurnOutcome {
+                for c in calls { new.append(.toolResult(callID: c.id, name: c.name, result: .failed("Not run: stopped."))) }
+                return stopped(why)
+            }
+            if Task.isCancelled { return stopBeforeRunning("Stopped.") }
             if calls.isEmpty { return end(.completed, text) }
 
             for c in calls {
                 let key = c.name + "|" + c.arguments.encoded()
                 seen[key, default: 0] += 1
-                if seen[key]! > limits.maxRepeats { return stopped("I was going round in circles, so I stopped.") }
+                if seen[key]! > limits.maxRepeats { return stopBeforeRunning("I was going round in circles, so I stopped.") }
             }
             totalCalls += calls.count
-            if totalCalls > limits.maxToolCalls { return stopped("That took too many steps, so I stopped. Here's where I got to.") }
+            if totalCalls > limits.maxToolCalls { return stopBeforeRunning("That took too many steps, so I stopped. Here's where I got to.") }
 
             let results = await runCalls(calls, turn: turn, onEvent: onEvent)
             for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
@@ -156,6 +163,11 @@ public struct AgentLoop: Sendable {
                 continue
             }
             let call = calls[idx]
+            if Task.isCancelled {
+                results[idx] = .failed("Not run: stopped.")
+                idx += 1
+                continue
+            }
             switch prepared[idx] {
             case .done(let r):
                 onEvent(.toolStarted(id: call.id, name: call.name))
@@ -203,18 +215,24 @@ public struct AgentLoop: Sendable {
     }
 
     /// Runs `op`, giving up after `limit` even if the tool ignores cancellation. nil means it timed out.
+    /// Cancelling the caller (the owner said stop) ends it at once with "Stopped.".
     static func withTimeout(_ limit: Duration, _ op: @escaping @Sendable () async throws -> ToolResult) async -> ToolResult? {
-        let once = ResumeOnce()
-        return await withCheckedContinuation { (cont: CheckedContinuation<ToolResult?, Never>) in
-            let work = Task {
-                let r: ToolResult
-                do { r = try await op() } catch { r = .failed(Self.describe(error)) }
-                if once.claim() { cont.resume(returning: r) }
+        let race = Race()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (cont: CheckedContinuation<ToolResult?, Never>) in
+                race.attach(cont)
+                race.add(Task {
+                    let r: ToolResult
+                    do { r = try await op() } catch { r = .failed(Self.describe(error)) }
+                    race.finish(r)
+                })
+                race.add(Task {
+                    try? await Task.sleep(for: limit)
+                    if !Task.isCancelled { race.finish(nil) }
+                })
             }
-            Task {
-                try? await Task.sleep(for: limit)
-                if once.claim() { work.cancel(); cont.resume(returning: nil) }
-            }
+        } onCancel: {
+            race.finish(.failed("Stopped."))
         }
     }
 
@@ -232,8 +250,33 @@ public struct AgentLoop: Sendable {
     }
 }
 
-private final class ResumeOnce: @unchecked Sendable {
+/// The first of the tool, the timer and a cancel to finish wins; the others are cancelled.
+/// Safe whichever order attach, add and finish happen in.
+private final class Race: @unchecked Sendable {
     private let lock = NSLock()
-    private var done = false
-    func claim() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
+    private var continuation: CheckedContinuation<ToolResult?, Never>?
+    private var tasks: [Task<Void, Never>] = []
+    private var finished = false
+    private var result: ToolResult?
+
+    func attach(_ c: CheckedContinuation<ToolResult?, Never>) {
+        let early: Bool = lock.withLock { if finished { return true }; continuation = c; return false }
+        if early { c.resume(returning: lock.withLock { result }) }
+    }
+
+    func add(_ t: Task<Void, Never>) {
+        let cancel: Bool = lock.withLock { if finished { return true }; tasks.append(t); return false }
+        if cancel { t.cancel() }
+    }
+
+    func finish(_ r: ToolResult?) {
+        let (c, ts): (CheckedContinuation<ToolResult?, Never>?, [Task<Void, Never>]) = lock.withLock {
+            if finished { return (nil, []) }
+            finished = true; result = r
+            let c = continuation; continuation = nil
+            return (c, tasks)
+        }
+        ts.forEach { $0.cancel() }
+        c?.resume(returning: r)
+    }
 }
