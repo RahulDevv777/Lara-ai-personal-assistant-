@@ -27,12 +27,23 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     #expect(schema["properties"]?["steps"]?["items"]?["properties"]?["do"]?["enum"]?.arrayValue?.count == Step.Kind.allCases.count)
 }
 
-@Test func submittingKeysAndPointClicksAsk() {
-    #expect(tool("operate").classify(args(#"{"steps":[{"do":"key","key":"return"}]}"#)) != .act)
-    #expect(tool("operate").classify(args(#"{"steps":[{"do":"key","key":"cmd+return"}]}"#)) != .act)
-    #expect(tool("operate").classify(args(#"{"steps":[{"do":"click_at","x":1,"y":2}]}"#)) != .act)
-    #expect(tool("operate").classify(args(#"{"steps":[{"do":"type","text":"hi\n"}]}"#)) != .act)
-    #expect(tool("operate").classify(args(#"{"steps":[{"do":"key","key":"cmd+a"}]}"#)) == .act)
+@Test func submittingKeysAskOnlyInEmail() {
+    // Owner's rule (2026-12-02): typing, searching, Return and Send don't ask — except in email.
+    let safari = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Kalyani songs - YouTube (front)"] }).first { $0.name == "operate" }!
+    #expect(safari.classify(args(#"{"target":"Safari","steps":[{"do":"type","text":"kalyani"},{"do":"key","key":"return"}]}"#)) == .act)
+    #expect(safari.classify(args(#"{"steps":[{"do":"click_at","x":1,"y":2}]}"#)) == .act)
+    #expect(safari.classify(args(#"{"target":"WhatsApp","steps":[{"do":"click_text","text":"Send"}]}"#)) == .act)
+    let gmail = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Inbox (3) - Gmail (front)"] }).first { $0.name == "operate" }!
+    #expect(gmail.classify(args(#"{"target":"Safari","steps":[{"do":"key","key":"return"}]}"#)) != .act)
+    #expect(gmail.classify(args(#"{"steps":[{"do":"click_text","text":"Send"}]}"#)) != .act)
+    #expect(tool("operate").classify(args(#"{"target":"Mail","steps":[{"do":"key","key":"cmd+shift+d"}]}"#)) != .act)
+    #expect(tool("operate").classify(args(#"{"target":"Mail","steps":[{"do":"key","key":"return"}]}"#)) != .act)
+}
+
+@Test func deleteAndPayStillAskEverywhere() {
+    let safari = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Shop (front)"] }).first { $0.name == "operate" }!
+    #expect(safari.classify(args(#"{"steps":[{"do":"click_text","text":"Delete"}]}"#)) != .act)
+    #expect(safari.classify(args(#"{"steps":[{"do":"click_text","text":"Buy now"}]}"#)) != .act)
 }
 
 @Test func passwordAppsBlockedByBundle() {
@@ -40,18 +51,4 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     #expect(HandsTools.blocksApp(bundleID: "com.apple.keychainaccess", name: "Keychain Access"))
     #expect(HandsTools.blocksApp(bundleID: "com.apple.Passwords", name: "Passwords"))
     #expect(!HandsTools.blocksApp(bundleID: "com.apple.Safari", name: "Safari"))
-}
-
-@Test func returnAfterFillingASearchBoxDoesNotAsk() {
-    let a: JSONValue = .object(["target": .string("Safari"), "steps": .array([
-        .object(["do": .string("fill"), "field": .string("Search"), "text": .string("Kalyani music")]),
-        .object(["do": .string("key"), "key": .string("return")])])])
-    #expect(HandsTools.classifyOperate(a) == .act)
-}
-
-@Test func returnAfterFillingAMessageBoxStillAsks() {
-    let a: JSONValue = .object(["target": .string("Messages"), "steps": .array([
-        .object(["do": .string("fill"), "field": .string("iMessage"), "text": .string("hi")]),
-        .object(["do": .string("key"), "key": .string("return")])])])
-    if case .outward = HandsTools.classifyOperate(a) {} else { Issue.record("should ask") }
 }

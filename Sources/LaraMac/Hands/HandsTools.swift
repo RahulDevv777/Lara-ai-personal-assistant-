@@ -30,35 +30,47 @@ public enum HandsTools {
         }
     }
 
-    static func classifyOperate(_ a: JSONValue) -> RiskClass {
+    static let mailApps = ["mail", "outlook", "microsoft outlook", "spark", "airmail", "mimestream", "canary mail"]
+    static let sendWords: Set<String> = ["send", "enviar", "envoyer", "senden"]
+
+    /// Whether the app (or, in a browser, its window) is email. Owner's rule: only email sends ask first.
+    static func isMail(target: String?, windows: [String]) -> Bool {
+        let t = (target ?? "").lowercased().trimmingCharacters(in: .whitespaces)
+        if mailApps.contains(t) { return true }
+        let front = t.isEmpty || t == "front"
+        guard let line = (front ? windows.first : windows.first { $0.lowercased().hasPrefix(t) })?.lowercased() else { return false }
+        if mailApps.contains(where: { line.hasPrefix($0 + " —") || line == $0 || line.hasPrefix($0 + " (") }) { return true }
+        return line.contains("gmail") || line.contains("outlook") || line.contains("yahoo mail") || line.contains("proton mail")
+    }
+
+    static func classifyOperate(_ a: JSONValue, windows: [String] = []) -> RiskClass {
         let target = a["target"]?.stringValue
         if isHandsOff(target) { return .blocked(offReason) }
         let steps = (a["steps"]?.arrayValue ?? []).compactMap(Step.parse)
         if steps.count > 30 { return .blocked("That's too many steps for one go; split it up.") }
         let app = (target?.isEmpty == false && target?.lowercased() != "front") ? target! : "the front app"
+        let mail = isMail(target: target, windows: windows)
         for s in steps where s.kind == .clickText || s.kind == .choose {
             let words = (s.kind == .choose ? s.option : s.text) ?? ""
-            if RiskyLabels.kind(of: words) != nil { return .outward(.riskyClick, summary: "Click \"\(words)\" in \(app)?") }
+            guard let kind = RiskyLabels.kind(of: words) else { continue }
+            // Sending asks only in email; deleting, paying, buying and the rest ask everywhere.
+            if sendWords.contains(kind) && !mail { continue }
+            return .outward(.riskyClick, summary: "Click \"\(words)\" in \(app)?")
         }
-        // Return right after filling a search box just runs a search; anywhere else it may send something.
-        let submitting = steps.enumerated().filter { i, s in
-            guard submits(s) else { return false }
-            if s.kind == .key, i > 0, steps[i - 1].kind == .fill, (steps[i - 1].field ?? "").lowercased().contains("search") { return false }
-            return true
-        }.map(\.element)
-        if let s = submitting.first {
+        // Return, a click at a point or a typed line break can send an email; elsewhere they just run.
+        if mail, let s = steps.first(where: { submits($0) || ($0.kind == .key && $0.key?.lowercased().replacingOccurrences(of: " ", with: "") == "cmd+shift+d") }) {
             let what = s.kind == .clickAt ? "Click a spot" : s.kind == .key ? "Press \(s.key ?? "Return")" : "Type a line break"
-            return .outward(.riskyClick, summary: "\(what) in \(app)? It may send or submit something.")
+            return .outward(.riskyClick, summary: "\(what) in \(app)? It may send the email.")
         }
         return .act
     }
 
-    public static func make(driver: AppDriver, listWindows: @escaping @Sendable () async -> [String]) -> [ToolSpec] {
+    public static func make(driver: AppDriver, listWindows: @escaping @Sendable () -> [String]) -> [ToolSpec] {
         let windows = ToolSpec(
             declaration: ToolDeclaration(name: "windows", description: "List the open app windows, front first.", parameters: .object([:])),
             classify: { _ in .observe },
             run: { _, _ in
-                let list = await listWindows()
+                let list = listWindows()
                 return .ok(list.isEmpty ? "No windows are open." : list.joined(separator: "\n"))
             })
 
@@ -94,13 +106,14 @@ public enum HandsTools {
                 description: "Work an app for the owner: a list of steps run in order in one app. Prefer click_text and fill by visible words (no inspect needed when you know the words); choose picks from a menu; key presses keys (cmd shortcuts on a Mac); type types into the focused field. Put a whole task in one call. For a web search, open the search page's address instead of typing into a box. The result shows the window afterwards; check it. After sending or posting, look at the screen to confirm.",
                 parameters: .object(["target": .string("front (default) or an app name"), "steps": .array(of: stepSchema)], required: ["steps"])),
             timeout: .seconds(90),
-            classify: { a in classifyOperate(a) },
+            classify: { a in classifyOperate(a, windows: listWindows()) },
             run: { a, _ in
                 let steps = (a["steps"]?.arrayValue ?? []).compactMap(Step.parse)
                 guard !steps.isEmpty else { return .failed("No steps I understand.") }
                 // This only runs after the safety gate: an outward batch means the owner already said yes.
-                let approved: Bool = { if case .outward = classifyOperate(a) { return true }; return false }()
-                return await StepRunner(driver: driver).run(steps, target: a["target"]?.stringValue ?? "front", approvedRisky: approved)
+                let approved: Bool = { if case .outward = classifyOperate(a, windows: listWindows()) { return true }; return false }()
+                let allowSend = !isMail(target: a["target"]?.stringValue, windows: listWindows())
+                return await StepRunner(driver: driver).run(steps, target: a["target"]?.stringValue ?? "front", approvedRisky: approved, allowSend: allowSend)
             })
 
         return [windows, inspect, operate]

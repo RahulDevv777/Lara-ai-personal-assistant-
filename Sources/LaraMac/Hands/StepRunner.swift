@@ -67,7 +67,7 @@ public struct StepRunner: Sendable {
 
     /// `approvedRisky`: the owner already said yes to risky clicks for this batch. Without it, a step whose
     /// actual target turns out to be risky (words "Now" landing on "Buy Now") is refused.
-    public func run(_ steps: [Step], target: String, approvedRisky: Bool = false) async -> ToolResult {
+    public func run(_ steps: [Step], target: String, approvedRisky: Bool = false, allowSend: Bool = false) async -> ToolResult {
         var done: [String] = []
         var unverified = false
         var app = target
@@ -91,7 +91,8 @@ public struct StepRunner: Sendable {
             func node(for c: UIControl) -> UINode? { found.controls.first { $0.0.id == c.id }?.1 }
             func needFront() async -> String? { await driver.bringToFront(app) ? nil : "\(app) isn't in front, so I didn't type or click there." }
             func riskyRefusal(_ actual: String) -> String? {
-                guard !approvedRisky, RiskyLabels.kind(of: actual) != nil else { return nil }
+                guard !approvedRisky, let kind = RiskyLabels.kind(of: actual) else { return nil }
+                if allowSend && HandsTools.sendWords.contains(kind) { return nil }
                 return "That would click \"\(actual)\", which needs your OK first. Ask again naming \"\(actual)\"."
             }
 
