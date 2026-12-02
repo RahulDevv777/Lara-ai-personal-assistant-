@@ -1,9 +1,12 @@
 # Release checklist — run in full before every install
 
 A version is installed only when every line passes. If one fails: don't install, add the finding to `BUGS.md`.
+Known exceptions until fixed (tell the owner before installing): R3 and R6 (BUG-02); M5 may blink once and
+M7 does not pass in the locked mic version (BUG-01, BUG-06).
 
 ## R — Release checks (automated or one command)
 
+- [ ] **R0 Mic lock (BUG-01).** `scripts/check-mic-lock.sh` passes (`install.sh` runs it first).
 - [ ] **R1 Clean tree.** `git status` shows nothing uncommitted (or only what this release includes).
 - [ ] **R2 All tests, 3 runs.** `scripts/install.sh` runs `swift test` three times and refuses on any `✘`.
       Every BUGS.md entry lists its tests; all of them are in this run. Fix flaky tests' timing, never skip them.

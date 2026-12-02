@@ -1,51 +1,56 @@
 # Lara — rules for every session
 
 Lara is a macOS voice assistant (Swift 6, SPM). The owner is non-technical and judges only what Lara does
-on his Mac. Regressions are the worst possible outcome.
+on their Mac. Regressions are the worst possible outcome.
 
 ## Start of every session
-1. Read `docs/PRD.md` (what Lara must do and feel like) and `BUGS.md` (every bug, cause, fix, check).
-2. Do NOT read the whole repo. Use `git log --oneline`, `grep`, and targeted reads. Use a subagent for broad exploration.
-3. Check `git status` for uncommitted work before changing anything.
+1. Read, in this order: `ROADMAP.md` (WHERE WE STOPPED), `BUGS.md` (NEVER AGAIN rules first), `docs/PRD.md`,
+   `docs/RELEASE_CHECKLIST.md`, and the current milestone's file in `docs/verification/`.
+2. Run `git status`, `git log --oneline -5` and `scripts/check-mic-lock.sh`.
+3. Tell the owner in a few lines: current milestone, where we stopped, next step. Then wait or do the task.
+4. Do NOT read the whole repo or old chats. Use `grep` and targeted reads.
+
+## THE MIC IS LOCKED
+- Locked: `Sources/LaraMac/Session/TurnCoordinator.swift`, `Sources/LaraMac/Audio/`, `Sources/LaraMac/Hotkey/`
+  (git tag `mic-locked-v1`, accepted by the owner 2026-12-02).
+- Don't edit, refactor or "improve" them. Its known quirks (BUGS.md BUG-01) stay unless the owner asks.
+- A change needs the owner's clear OK on the new behaviour, in words, first. Only then:
+  `MIC_CHANGE_APPROVED=1 scripts/install.sh`, and move the tag only after they say the new one is good.
+- Never set `MIC_CHANGE_APPROVED` or move the tag without that OK.
+
+## Roadmap
+- Work only on the current milestone in `ROADMAP.md`. Don't start the next until the owner says this one is OK.
+- Update "WHERE WE STOPPED" before ending a session.
 
 ## Before any fix
 - Reproduce it first. Collect evidence, don't guess:
   - Activity log: `sqlite3 ~/Library/Application\ Support/Lara/activity.sqlite "select … from events order by id desc limit 50"` (failures carry `why`).
-  - macOS log: `/usr/bin/log show --last 10m --predicate 'process == "Lara"'` — use `/usr/bin/log`; plain `log` is a zsh builtin and prints nothing.
-  - Mic on/off: grep the macOS log for `setPlayState (Started|Stopped) +Input`. Permissions: `subsystem == "com.apple.TCC"`.
-  - Speech model load: grep for `Loaded models in` (subsystem `ai.lara.app`).
-- If the evidence is missing, add logging, reproduce, then read it.
-- State the root cause with the evidence (log lines, timestamps) before writing code.
-- Change only what the root cause needs. No new behaviour the owner didn't ask for (BUGS.md BUG-04).
-- Never change how the mic turns on/off without the owner agreeing to the behaviour first (PRD §2).
+  - macOS log: `/usr/bin/log show --last 10m --predicate 'process == "Lara"'` (plain `log` is a zsh builtin).
+  - Mic on/off: `setPlayState (Started|Stopped) +Input`. Permissions: `subsystem == "com.apple.TCC"`.
+  - Ears loaded: `Loaded models in` (subsystem `ai.lara.app`).
+- State the cause with the evidence before writing code. Change only what it needs.
 
 ## After any fix
-- Add a regression test that fails on the old code and passes on the new (show both runs).
-  If it can't be automated, add a manual step to `docs/RELEASE_CHECKLIST.md`.
-- Don't rewrite an existing test to make it pass unless the owner changed that behaviour; say so if you do.
-- Update `BUGS.md` (symptom, root cause, fix, how to verify) in the same commit.
-- Commit. End commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Add a regression test that fails on the old code and passes on the new, or a step in the checklist.
+- Don't rewrite a test to make it pass unless the owner changed that behaviour; say so if you do.
+- Update `BUGS.md` (only add; never delete history). Mark FIXED only after the owner is satisfied.
+- Commit, with the Co-Authored-By line the session gives.
 
-## Before every release (install)
-- Run `docs/RELEASE_CHECKLIST.md` in full and verify every BUGS.md item.
-- Install only with `scripts/install.sh` (runs all tests 3× and refuses on any failure).
-- Never tell the owner it works until the checklist's on-Mac checks passed or he confirmed them.
+## Install
+- Only with `scripts/install.sh` (mic lock, then all tests 3×). Run `docs/RELEASE_CHECKLIST.md`.
+- Warn the owner first: until BUG-02 is fixed an install resets macOS permissions.
+- Never say it works until the owner's Mac checks passed or they confirmed it.
 
-## Signing, bundle, files
-- One stable signing identity and one bundle ID (`ai.lara.app`). Never ship ad-hoc signed builds:
-  ad-hoc signing makes macOS reset every permission on each install (BUG-02).
-- Model files live in `~/Library/Application Support/Lara/` (Whisper under `huggingface/`).
-  Never in Documents/Desktop, never deleted on rebuild, never re-downloaded at launch (BUG-03).
-- Keys stay in the Keychain (`ai.lara.keys`). Never print, paste or type them.
+## Safety, signing, files
+- Only email sends, delete, pay/buy, overwrite and risky commands ask. Password apps and secret files are never touched.
+- One bundle ID (`ai.lara.app`). Aim: one stable signing identity (BUG-02); ask before touching the keychain.
+- Models live in `~/Library/Application Support/Lara/`. Keys stay in the Keychain; never print, paste or type them.
 
 ## When stuck
-- After 2 failed fix attempts on the same bug, STOP. Report what you learned (evidence, ruled-out causes,
-  next experiment) to the owner instead of trying a third fix.
+- After 2 failed fix attempts on one bug, STOP. Report evidence, what's ruled out, and the option to go back.
 
 ## Talking to the owner
-- Short replies in three parts: what I changed / what I updated / what to do now (click-by-click).
-- No jargon, no milestone names. Be honest about what is not verified on his Mac.
+- Short replies: what I changed / what I updated / what to do now (click by click). No jargon.
 
-## Useful commands
-- Tests: `swift test` · Install: `scripts/install.sh` · Brain without voice: `.build/debug/lara-cli run "<ask>"`
-- Time the ears: `.build/debug/lara-cli ears`
+## Commands
+- Tests: `swift test` · Brain without voice: `.build/debug/lara-cli run "<ask>"` · Ears timing: `.build/debug/lara-cli ears`

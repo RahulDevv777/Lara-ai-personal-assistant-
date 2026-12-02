@@ -3,6 +3,7 @@
 # then a release build replaces /Applications/Lara.app. See BUGS.md and docs/RELEASE_CHECKLIST.md.
 set -e
 cd "$(dirname "$0")/.."
+scripts/check-mic-lock.sh || { echo "NOT INSTALLED: mic files are locked (BUG-01)."; exit 1; }
 for i in 1 2 3; do
   if ! swift test > /tmp/lara-check.txt 2>&1 || grep -q "✘" /tmp/lara-check.txt; then
     echo "NOT INSTALLED: tests failed on run $i:"; grep -E "✘|error:" /tmp/lara-check.txt | head -20; exit 1

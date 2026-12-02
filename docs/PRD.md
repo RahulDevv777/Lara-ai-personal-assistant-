@@ -1,67 +1,71 @@
 # Lara — Product Requirements (PRD)
 
-Owner: the person who uses Lara every day. Non-technical. Judges Lara only by how she behaves on his Mac.
-This file is the source of truth for **what Lara must do and how it must feel**. Code, plans and tests serve it.
+Owner: the person who uses Lara every day. Non-technical. Judges Lara only by how she behaves on their Mac.
+This file says **what Lara must do and how it must feel**.
+Where we are and what comes next: `ROADMAP.md`. What broke before and must not break again: `BUGS.md`.
 
 ## 1. What Lara is
 
-A voice assistant that lives on the Mac. Tap **Right Shift** once and she is alive and listening.
-Talk to her as many times as you like, for as long as you like. She does what you ask on the Mac (open apps,
-click, type, search, files, calendar, reminders, notes, messages) and answers out loud. Tap **Right Shift**
-again and she is completely off.
+A voice assistant that lives on the Mac. Tap **Right Shift** once and she is awake and listening. Talk to her
+as many times as you like. She does what you ask on the Mac and answers out loud. Tap **Right Shift** again
+and she turns off.
 
-## 2. The flow (one request)
+## 2. The mic — LOCKED (owner accepted, 2026-12-02)
 
-1. **Right Shift** → overlay + orb appear, **mic turns on** (macOS orange mic dot visible).
-2. Owner speaks, as long as he wants. Pauses inside a sentence don't cut him off.
-3. He stops talking → **mic turns off** (orange dot disappears). This is how the owner knows she heard him.
-4. **WhisperKit** (on the Mac, offline) turns his speech into text.
-5. The brain (see §3) decides what to do and runs the tools (apps, files, web, messages…).
-6. Lara **speaks the answer** in the Kokoro voice (on the Mac).
-7. **Mic turns back on** → she listens for the next request. Back to step 2. Any number of times.
-8. **Right Shift** at any moment → everything stops at once: mic, speech, the running job. Nothing restarts.
+The owner chose the 5:24 PM listening version and called it exactly the version they need.
+It is saved as git tag **`mic-locked-v1`**. Nobody changes it without the owner's clear OK.
 
-What runs where:
-- Ears (WhisperKit) and voice (Kokoro) run **on the Mac**, offline.
-- Brain: free cloud models (NVIDIA; Google later) by the owner's decision of 2026-12-02; a local model when the owner asks.
-- Model files live in `~/Library/Application Support/Lara/` and are downloaded **once**, ever.
+1. Right Shift → orb appears, mic on (orange dot at the top of the screen).
+2. Owner speaks. Short pauses don't cut them off.
+3. They stop → mic off (dot goes away). That is how they know she heard them.
+4. The ears (WhisperKit, on the Mac) turn speech into text.
+5. The brain decides what to do and runs the tools.
+6. She speaks the answer (Kokoro voice, on the Mac).
+7. Mic back on. Back to step 2, any number of times.
+8. Right Shift → off.
 
-## 3. How it must feel to the owner
+Known quirks of this version (listed in BUGS.md BUG-01; leave them unless the owner asks for a fix):
+- After about 8 seconds of silence the dot may blink once while the mic restarts.
+- At a yes/no question, if she doesn't catch a clear yes or no, she waits for a click on the card.
+- In a rare failure, her error message can turn the mic back on after Right Shift.
 
-- **Instant**: Right Shift → listening in under 1 second. Answer starts within a few seconds for simple asks.
-- **Readable**: the orange mic dot is ON only while she is waiting for him, OFF while she works and talks.
-  If it blinks while he is silent, or stays on while she works, something is wrong.
-- **Reliable**: works on the 1st, 5th and 50th request in a row. Never "stuck thinking". Never silent.
-  Every request ends with a spoken answer, even if the answer is "I couldn't do that, here's why".
-- **Never asks again**: macOS permissions (Microphone, Accessibility, Screen Recording, Speech, Calendars…)
-  are granted **once** and survive every update. Requires one stable signing identity.
-- **Never re-downloads**: speech models are on disk once; launches never go to the internet for them.
-- **No regressions**: what worked in the last version works in the next. A new version is only installed when
-  every item in `BUGS.md` still passes (`docs/RELEASE_CHECKLIST.md`).
-- **Does what he says**: typing, searching, pressing buttons and sending messages (iMessage, SMS, WhatsApp,
-  Slack) happen without asking. Only **email sends**, deleting, paying/buying, overwriting files and risky shell
-  commands ask first. Password apps, `.env` files, keys and passwords are never touched.
-- **Newest command wins**: if he says something new while she asks yes/no, she drops the old job and does the new one.
+## 3. Brain and models
 
-## 4. Success criteria (all must hold on the owner's Mac)
+- Brain: free cloud models (NVIDIA; Google later). A local model only when the owner asks.
+- Ears and voice run on the Mac. Their files live in `~/Library/Application Support/Lara/`, downloaded once.
+- The first start after an install can take about 3 minutes while the ears get ready (seen: 177 s).
 
-1. Right Shift → mic dot on within 1 s, every time, including right after launch (shows "getting ready" if not).
-2. 10 requests in a row by voice, each answered out loud, mic dot off-while-working / on-while-listening each time.
-3. Silence for 60 s while listening: mic dot stays on, steady, no blinking; then a request is heard in full.
-4. Right Shift during listening, thinking or speaking → all stops within 1 s, mic dot off, nothing restarts.
-5. Install a new version → **no** permission prompts, **no** model download, first request works.
-6. No request runs longer than 90 s without a spoken answer.
-7. `docs/RELEASE_CHECKLIST.md` passes in full.
+## 4. What she can do
 
-## 5. Must never break (each has an entry in BUGS.md)
+| Area | Examples | Milestone |
+|---|---|---|
+| Talk | Right Shift, speak, spoken answer | M1 |
+| See and open | look at the screen, open apps, files, folders, links | M1 |
+| Work apps | list windows, read a window, click by words, fill fields, menus, scroll, keys, type | M2 |
+| Work | files, shell, web, calendar, reminders, contacts, notes, mail, messages, WhatsApp, Slack | M3 |
+| Memory, helpers, drawing, release | see ROADMAP.md | M4–M6 |
 
-- Right Shift on / off (hotkey) — BUG-01.
-- Mic on while waiting, off while working, back on after the answer; never restarted while he is silent — BUG-01.
-- Ears load from the Application Support folder, offline — BUG-03.
-- Permissions survive updates (stable signing) — BUG-02.
-- No endless "thinking" loops; every request ends with an answer — BUG-05.
-- Safety rules above (email asks; secrets never read) — BUG-08, BUG-09.
+## 5. Owner rules (safety)
 
-## 6. Out of scope for now
+- Typing, searching, pressing Return or buttons, and sending by iMessage, SMS, WhatsApp or Slack: **just do it**.
+- **Ask first:** sending email, deleting, paying or buying, overwriting a file, risky shell commands.
+- **Never:** password apps, `.env` files, passwords, keys, backup codes. Keys are never printed or pasted.
+- She may open any other folder.
 
-Windows/Linux, barge-in (talking over her while she speaks), Gemini voices, MCP connections (later milestones).
+## 6. How it must feel
+
+- Right Shift → listening in under a second (after the ears are ready).
+- Works on the 1st, 5th and 50th request in a row.
+- Every request ends with a spoken answer, even if it is "I couldn't do that, because…".
+- No endless "thinking". No request over 90 seconds without an answer.
+- Permissions granted once and kept after updates (**not true yet** — BUG-02).
+- What worked yesterday works today.
+
+## 7. Done means
+
+A feature is done only when the owner has tried it on their Mac and said it works, and the result is written
+in `docs/verification/`. Passing tests alone is not done.
+
+## 8. Not in scope for now
+
+Windows/Linux, talking over her while she speaks, Gemini voices, MCP connections.

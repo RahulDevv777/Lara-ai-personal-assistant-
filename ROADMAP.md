@@ -1,82 +1,84 @@
 # Lara — roadmap (M0 to M6)
 
-What gets built, in order. Taken from the design (`docs/superpowers/specs/2026-12-02-lara-assistant-design.md` §6).
-Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what is broken).
-
-Status words: **Done** (built and checked), **Built, not working on the Mac**, **Built, not checked on the Mac**, **Not started**.
-
-**Rule: nothing new gets built while M1 (the mic) is broken.** Fix the mic first, then go on.
+Design source: `docs/superpowers/specs/2026-12-02-lara-assistant-design.md` §6.
+Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and the never-again rules).
 
 ---
 
-## M0 — Core and contract — Done (2026-12-02)
+## ▶ WHERE WE STOPPED (2026-12-02, about 11:30 PM)
 
-The brain with no voice or screen:
-- How tools are described and run, the list of tools, the safety gate (what asks first, what is blocked).
-- Free NVIDIA models first, backups when one is busy or rate-limited, local model only when asked.
-- The step-by-step agent that calls tools, with time limits.
-- Lara's personality.
-- `lara-cli` to chat with the brain from Terminal.
+- **Current milestone: M2 (hands) — being re-checked on the owner's Mac.**
+- Installed on the Mac: commit `b883ad0`. Mic locked as git tag `mic-locked-v1`.
+- Last evidence: Lara was used by voice at 11:19 PM and 11:23 PM. "Look at the screen" **failed** both times:
+  *Screen Recording permission is off* (the reinstall reset it, BUG-02).
+- Not yet done: the M2 voice tests (`docs/verification/m2.md`).
 
-Finished when: all scenario tests pass with no internet. Record: `docs/verification/m0.md`.
+### Next steps, in order
+1. Owner turns Screen Recording and Accessibility back on for Lara (steps in `docs/verification/m2.md`).
+2. Owner says the M2 test commands; results go in that file.
+3. Before the **next install**: fix BUG-02 (one stable signature), so permissions stop resetting.
+   It adds a certificate to the Mac's keychain, so ask the owner first.
+4. Fix only what failed in M2, one bug at a time.
+5. M2 all pass and the owner says yes → start checking M3.
 
-## M1 — Body: voice and screen — Built, NOT working on the Mac (BUG-01)
+### Files involved
+| Area | Files | May change? |
+|---|---|---|
+| Mic and listening | `Sources/LaraMac/Session/TurnCoordinator.swift`, `Sources/LaraMac/Audio/`, `Sources/LaraMac/Hotkey/` | **No — locked** |
+| M2 hands | `Sources/LaraMac/Hands/` (`HandsTools`, `StepRunner`, `MacDriver`, `UITree`, `TextMatch`) | Yes, for a proven M2 bug |
+| Look and open | `Sources/LaraMac/Screen/ScreenTools.swift` | Yes, for a proven bug |
+| What asks first | `Sources/LaraCore/Safety/` | Only if the owner changes a rule |
+| App and cards | `Sources/Lara/` | Yes, for a proven bug |
 
-- Tap Right Shift → Lara appears and the mic dot comes on.
-- She listens (WhisperKit, on the Mac), the dot goes off while she works, she answers out loud (Kokoro, on the Mac),
-  then the dot comes back on. She keeps going until Right Shift is tapped again.
-- "Hey Lara" wake phrase, typing a question, the orb on screen.
-- `open` (apps, files, folders, links) and `look` (see the screen).
-- Permission setup screen.
+### Why the mic bug took so long (2026-12-02, from the git history)
+- The mic code was changed again and again between 8:35 PM and 11:09 PM
+  (`5cc29b4`, `73069d2`, `034b357`, `13a417e`, `1b522b4`, `f4eddde`, `ffdbad8`, `8d7bc80`),
+  instead of going back early to the last version the owner was happy with.
+- Fixes were made without first reproducing the fault on the owner's Mac.
+- A feature nobody asked for ("listen while working") made the mic flicker and cut jobs off.
+- A second fault (the ears loading from Documents and going online) was mixed into the same symptom,
+  and its fix sat uninstalled because one test failed.
+- Every reinstall reset macOS permissions, so each version behaved differently.
+- Which change finally broke it was **never proven**. Going back to the 5:24 PM version is what settled it.
 
-Finished when: tap Right Shift, ask about the screen, hear the answer in Kokoro — ten times in a row
-(`docs/RELEASE_CHECKLIST.md` M1–M5). Record: `docs/verification/m1.md`.
+---
 
-**Now:** the owner reports the mic is still broken (2026-12-02, night). The mic code was put back to the
-5:24 PM version (the last saved version before 6:30 PM, when it worked for him). Next session: reproduce with
-the Mac's logs before changing anything (CLAUDE.md "Before any fix").
+## M0 — Core and contract — ✅ Done
 
-## M2 — Hands — Done (2026-12-02)
+Tools, the safety gate, free NVIDIA models with backups, the step-by-step agent, personality, `lara-cli`.
+Record: `docs/verification/m0.md`.
 
-- Read any app's window, click by visible words, fill fields, pick from menus, scroll, press keys, type.
-- Check the right app is in front before acting; risky clicks ask; confirmation cards.
+## M1 — Body: voice and screen — ✅ Done (owner accepted the locked mic, 2026-12-02)
 
-Finished when: fill a form and click a button in a real app, checked.
+Right Shift, listening, spoken answers, orb, `open`, `look`, permission screen.
+"Hey Lara" and typed questions were not separately re-checked. `look` needs Screen Recording turned on.
+Record: `docs/verification/m1.md`.
 
-## M3 — Work — Built, not checked on the Mac
+## M2 — Hands — 🔶 NOW: being re-checked
 
-- Files: write new files, search, move to Trash (overwrite and delete ask).
-- Shell commands with an allow-list (risky ones ask, secrets blocked).
-- Web search and reading pages.
-- Calendar, Reminders, Contacts, Notes, Mail, Messages.
-- Sending: iMessage/SMS, WhatsApp, Slack send without asking; only email asks first (owner rule).
+Read any app's window, click by visible words, fill fields, menus, scroll, keys, type; risky clicks ask.
+Built and tested in code. There is no record that it was ever checked on the owner's Mac.
+Done when: every line in `docs/verification/m2.md` passes and the owner says so.
 
-Finished when: the "reply to Priya" scenario works, and WhatsApp/Slack sends are checked on the Mac
-(`RELEASE_CHECKLIST.md` M8). Record: `docs/verification/m3.md`.
+## M3 — Work — ⏸ Built, not checked on the Mac (waits for M2)
 
-## M4 — Memory and doing things on her own — Not started
+Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsApp, Slack; only email asks.
+Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
+Record: `docs/verification/m3.md`.
 
-- Remembers facts about the owner; forgets when asked. Shortens long conversations.
-- Lists (today / later), reminders with snooze, morning briefing.
-- Second-brain notes folder.
-- Scheduled jobs and background helpers (maker, researcher, organizer, operator) with a progress corner.
-- Skills: use, save, install, and learn from a long request.
-- Focus mode with a distraction list.
+## M4 — Memory and doing things on her own — ⬜ Not started
 
-## M5 — Show and talk — Not started
+Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
+scheduled jobs and background helpers; skills; focus mode.
 
-- Point at and circle things on screen; step-by-step trails for "how do I…".
-- Drawn cards beside the window: flow, table, bars, timeline, map, maths.
-- Live call mode; other voice options.
-- Different looks for the orb, each with its own voice.
-- Connections to outside apps and services (MCP).
+## M5 — Show and talk — ⬜ Not started
 
-## M6 — Release — Not started
+Point and circle on screen; drawn cards; live call mode; other voices; orb looks; MCP connections.
 
-- README, docs, MIT licence, automatic builds, signing notes (one stable signature — BUG-02),
-  full scenario test suite, guide for contributors.
+## M6 — Release — ⬜ Not started
 
-## Later (not in v1)
+README, docs, MIT licence, automatic builds, stable signing notes, full scenario tests, contributor guide.
 
-- Memory shared between the owner's Macs through a folder he picks.
-- Windows and Linux.
+## Later
+
+Memory shared between the owner's Macs; Windows and Linux.

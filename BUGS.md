@@ -4,11 +4,44 @@ Every bug the owner hit or a review found: **symptom → root cause → fix → 
 Never delete an entry. A bug is "verified" only by its test (automated) or its on-Mac step in
 `docs/RELEASE_CHECKLIST.md`. The full dated log of every fix (#1–#30) is in `docs/bug-history.md`.
 
-Status: **OPEN** (not fixed), **FIXED-NOT-INSTALLED** (in git, not on the owner's Mac), **FIXED** (installed and checked).
+Status: **OPEN** (not fixed), **FIXED-NOT-INSTALLED** (in git, not on the owner's Mac), **FIXED** (installed and checked),
+**REOPENED** (was fixed, came back).
 
 ---
 
-## BUG-01 — Right Shift / mic / listening breaks (returned 7 times) — OPEN
+## NEVER AGAIN — what made the owner angry (binds every session and every version)
+
+| # | Never | Instead |
+|---|---|---|
+| N1 | Break Right Shift or the mic | Mic files are locked (`mic-locked-v1`); `scripts/check-mic-lock.sh` blocks the install |
+| N2 | Change something that works | Change only what a proven cause needs |
+| N3 | Add a feature or behaviour nobody asked for | Ask first |
+| N4 | Guess a fix | Reproduce, read the Mac's logs, state the cause, then fix |
+| N5 | Keep patching a broken version | After 2 failed tries stop; offer to go back to the last version the owner liked |
+| N6 | Let an old bug return | Every fix gets a test or a checklist step; run them before every install |
+| N7 | Say "it works" or "fixed" unproven | Say what was and wasn't checked on the owner's Mac; the owner decides |
+| N8 | Leave her stuck "thinking", looping on an old command, or silent | Every request ends with a spoken answer; the newest command matters |
+| N9 | Ask permission to type, search, press Return or send a chat message | Only email, delete, pay/buy, overwrite and risky commands ask |
+| N10 | Reset permissions with an update without warning | Warn first; fix BUG-02 |
+| N11 | Burn time and credits re-reading everything or looping on tests | Read the five project files, then only what the task needs |
+| N12 | Answer with long or technical text | Short: what I changed / what I updated / what to do now, click by click |
+| N13 | Delete or rewrite bug history | Only add; change a status with a date and the evidence |
+| N14 | Build the next milestone on an unchecked one | Owner says the current one is OK first |
+
+---
+
+## BUG-01 — Right Shift / mic / listening breaks (returned 7 times) — FIXED and LOCKED (owner accepted 2026-12-02)
+
+**Resolution (2026-12-02, night):** `8d7bc80` (restore of the 9:20 PM design) was reported still broken.
+`b883ad0` put the listening code back to `8ade9e3` (5:24 PM). The owner: this is exactly the version they need.
+Saved as git tag `mic-locked-v1`. **Do not edit** `Session/TurnCoordinator.swift`, `LaraMac/Audio/`, `LaraMac/Hotkey/`
+without the owner's clear OK. Restore with:
+`git checkout mic-locked-v1 -- Sources/LaraMac/Session/TurnCoordinator.swift Sources/LaraMac/Audio Sources/LaraMac/Hotkey`
+
+**Known quirks in the locked version** (read from its code; not to be fixed unless the owner asks):
+after ~8 s of silence the mic restarts, so the dot can blink (#21); plus BUG-05, BUG-06, BUG-07 below.
+
+The text below is the history, kept as it was.
 
 **Symptom now (owner, 2026-12-02 22:40):** tap Right Shift → mic dot and orb flicker once; talking does
 nothing; the mic dot never goes away; no answer. Before, the dot appeared, **disappeared when he finished
@@ -36,9 +69,10 @@ talking**, she answered, and the dot came back. That disappearing dot is how he 
 **Fix:** none yet. Next: reproduce with the owner's Mac logs (mic `setPlayState` lines, `Loaded models in`,
 activity log), state the cause, then one targeted change. Two failed attempts → stop and report (CLAUDE.md).
 
-**Verify:** RELEASE_CHECKLIST M1–M5 (on the Mac). Tests: RightShiftTapTests (all), TurnCoordinatorTests:
-fullTurnSpeaksAndListensAgain, silenceKeepsListeningUntilRightShift, silenceDoesNotRestartTheMic,
-aBusyAppDoesNotRestartAWorkingMic, deadMicIsRestarted, noiseIsIgnoredAndSheKeepsListening, toggleHidesWhenVisible.
+**Verify:** `scripts/check-mic-lock.sh`; RELEASE_CHECKLIST M1–M3 (on the Mac). Tests: RightShiftTapTests (all),
+TurnCoordinatorTests: fullTurnSpeaksAndListensAgain, silenceKeepsListeningUntilRightShift, micPausedWhileSpeaking,
+noiseIsIgnoredAndSheKeepsListening, toggleHidesWhenVisible. (Tests named in older commits for the removed designs
+left with that code.)
 
 ---
 
@@ -51,8 +85,10 @@ build has a new signature; macOS ties permissions to it. Evidence: TCC log "Fail
 requirement for subject ai.lara.app and service kTCCServiceMicrophone" at 22:11 and 22:22.
 **Fix:** create one stable self-signed code-signing identity once ("Lara Dev"), always build with it, never ad-hoc.
 **Verify:** checklist R3 (`codesign -dv` shows the identity, not `adhoc`) and R6 (no permission prompts after install).
+**Seen again 2026-12-02 23:19 and 23:23:** `look` failed with "Screen Recording permission is off for Lara".
+**Next:** fix before the next install (ask the owner; it adds a certificate to their keychain).
 
-## BUG-03 — Speech model (WhisperKit) re-downloads / fails at launch — FIXED-NOT-INSTALLED
+## BUG-03 — Speech model (WhisperKit) re-downloads / fails at launch — FIXED (installed 2026-12-02: loaded offline, 0 huggingface requests; first load 177 s)
 
 **Symptom:** no ears for a whole session after some launches.
 **Root cause:** WhisperKit loaded from `~/Documents/huggingface` (Documents permission resets with BUG-02) and
@@ -71,24 +107,31 @@ installing without a full check; ad-hoc signing (BUG-02) making each install beh
 **Fix:** CLAUDE.md rules; `docs/RELEASE_CHECKLIST.md`; `scripts/install.sh` refuses unless all tests pass 3×.
 **Verify:** every release runs the checklist; this file updated in the same commit as each fix.
 
-## BUG-05 — Stuck "thinking" / loops that never answer — FIXED
+## BUG-05 — Stuck "thinking" / loops that never answer — PARTLY REOPENED (2026-12-02, mic revert)
+
+**Reopened part:** in the locked mic version a yes/no question with no clear spoken answer waits for a click
+on the card. The brain time limits (20 s, 90 s, 3 failures) are still in place.
 
 #11, #12, #18, #23. Causes: no deadline on the model; yes/no waiting forever; retrying after "no"; no turn budget.
 Fixes: model handover after 20 s of real silence; questions end after 12 s; one "no" ends the job; stop after 3
 failed steps or 90 s with a spoken reason. **Verify:** AgentLoopTests silentModelTimesOutInsteadOfHangingForever,
 silentModelHandsOverToTheBackup, aBusyModelIsNotCutOff, afterNoNothingElseIsTriedOrAsked, repeatedFailuresStopAndExplain,
-aTurnHasATimeLimit; YesNoTests unclearAnswersCountAsNoInsteadOfWaitingForever; TurnCoordinatorTests aQuestionCantHangOnADeadMic. Checklist M6.
+aTurnHasATimeLimit; YesNoTests unclearAnswersCountAsNoInsteadOfWaitingForever; TurnCoordinatorTests silenceLeavesItToTheCard (current behaviour). Checklist M6.
 
-## BUG-06 — New command lost during a yes/no question — FIXED
+## BUG-06 — New command lost during a yes/no question — REOPENED (2026-12-02, mic revert)
+
+**Reopened:** the fix lived in the removed listening code. Say "no" or click No first, then the new request.
 
 #17. Anything not yes/no was thrown away. Now: it's a "no" and becomes the next command.
-**Verify:** aNewCommandDuringAQuestionIsKept, takeOverStopsTheOldJobAndStartsTheNewOne, somethingElseIsANoAndANewCommand. Checklist M7.
+**Verify (when fixed again):** YesNoTests somethingElseIsANoAndANewCommand still covers the helper; a coordinator test is needed. Checklist M7.
 
-## BUG-07 — Talking after stop / turning herself back on — FIXED
+## BUG-07 — Talking after stop / turning herself back on — PARTLY REOPENED (2026-12-02, mic revert)
+
+**Reopened part:** if hearing fails and Right Shift is tapped while she says so, the mic can come back on;
+a question can also be asked just after turning off. Tap Right Shift again.
 
 #4, #28. Old speech after Stop; a failure message reopening the mic after Right Shift off; questions while off; echo.
-**Verify:** stopWhileSpeakingCancels, stopAfterFirstSentenceSilencesTheRest, offStaysOffAfterAFailedTranscription,
-noQuestionsAfterOff, herOwnVoiceTailIsIgnored, micPausedWhileSpeaking. Checklist M4.
+**Verify:** stopWhileSpeakingCancels, stopAfterFirstSentenceSilencesTheRest, micPausedWhileSpeaking. Checklist M4.
 
 ## BUG-08 — Secrets and dangerous commands — FIXED
 
@@ -115,3 +158,5 @@ shell/AppleScript hangs. Fixes: PathRules by name, bundle-id blocks, shell allow
 
 #10 a script emptied a source file (read before write); `log` in zsh is a builtin, so logs looked empty
 (use `/usr/bin/log`); flaky timing tests blocked an install (fix the test's timing, never skip the check).
+Added 2026-12-02 (night): the mic was re-patched many times instead of going back to the version the owner liked;
+the roadmap marked M2 "Done" with no on-Mac record. Both are covered by N5, N7 and N14.
