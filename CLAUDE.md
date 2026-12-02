@@ -56,6 +56,17 @@ on their Mac. Regressions are the worst possible outcome.
 - Memory is `memory.sqlite` there. Private things are refused in code (`LaraCore/Memory/MemoryFilter.swift`), and a fact
   must come from the owner's own words. Never weaken either. The GitHub repo is public: placeholder data only.
 
+## Open source: no one's personal data, ever (owner's rule, 2026-12-03)
+- Lara is an open-source tool: anyone should be able to download it, install it with one command, and use it with
+  their own keys, memory, settings and plugins. Build every change for that person, not only for the owner.
+- Nothing the owner (or any user) has fed Lara goes into the repository or GitHub: memory, activity log, chats,
+  contacts, names, numbers, emails, places, habits, song or search requests, keys. Not in code, tests, docs, bug
+  notes, commit messages or tool descriptions. Use made-up placeholders (Alex, Springfield, +91 98765 01234).
+- When recording evidence from their logs or memory, describe it; don't copy the values.
+- Nothing about one person is built into the app: name, region, folders, accounts and certificates come from the
+  user's own Mac or settings.
+- Before every push, check the outgoing text against the local records for names, numbers, emails and places.
+
 ## When stuck
 - After 2 failed fix attempts on one bug, STOP. Report evidence, what's ruled out, and the option to go back.
 

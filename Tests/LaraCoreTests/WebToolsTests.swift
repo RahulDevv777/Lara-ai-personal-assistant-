@@ -5,13 +5,13 @@ import Testing
 private let liteFixture = """
 <table>
 <tr><td>1.&nbsp;</td><td>
-  <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DxvT1jH8B9AM&amp;rut=abc" class='result-link'>KALYANI (with Shreya Ghoshal) OFFICIAL MUSIC VIDEO &amp; more</a>
+  <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123DEF45&amp;rut=abc" class='result-link'>SUNRISE (with A Singer) OFFICIAL MUSIC VIDEO &amp; more</a>
 </td></tr>
 <tr><td>&nbsp;</td><td class='result-snippet'>
-  STARRING SANIYA IYAPPAN ft <b>Shreya</b> Ghoshal
+  STARRING A PERFORMER ft <b>Some</b> Singer
 </td></tr>
 <tr><td>2.&nbsp;</td><td>
-  <a rel="nofollow" href="https://example.org/kalyani" class='result-link'>Kalyani lyrics</a>
+  <a rel="nofollow" href="https://example.org/sunrise" class='result-link'>Sunrise lyrics</a>
 </td></tr>
 <tr><td>&nbsp;</td><td class='result-snippet'>Lyrics and meaning.</td></tr>
 </table>
@@ -25,13 +25,13 @@ private let ctx = ToolContext(turn: 1, callID: "c")
 @Test func parsesSearchResults() {
     let r = WebTools.parseLite(liteFixture)
     #expect(r.count == 2)
-    #expect(r[0].title == "KALYANI (with Shreya Ghoshal) OFFICIAL MUSIC VIDEO & more")
-    #expect(r[0].snippet == "STARRING SANIYA IYAPPAN ft Shreya Ghoshal")
-    #expect(r[1].url == "https://example.org/kalyani")
+    #expect(r[0].title == "SUNRISE (with A Singer) OFFICIAL MUSIC VIDEO & more")
+    #expect(r[0].snippet == "STARRING A PERFORMER ft Some Singer")
+    #expect(r[1].url == "https://example.org/sunrise")
 }
 
 @Test func unwrapsRedirectLinks() {
-    #expect(WebTools.parseLite(liteFixture)[0].url == "https://www.youtube.com/watch?v=xvT1jH8B9AM")
+    #expect(WebTools.parseLite(liteFixture)[0].url == "https://www.youtube.com/watch?v=abc123DEF45")
 }
 
 @Test func readableDropsScriptsAndNav() {
@@ -59,8 +59,8 @@ private let ctx = ToolContext(turn: 1, callID: "c")
 
 @Test func searchToolFormatsResults() async throws {
     let search = try #require(WebTools.make(fetch: fetcher(liteFixture)).first { $0.name == "web_search" })
-    let r = try await search.run(.object(["query": .string("kalyani songs")]), ctx)
-    #expect(r.status == .ok && r.text.contains("1. KALYANI") && r.text.contains("https://www.youtube.com/watch?v=xvT1jH8B9AM"))
+    let r = try await search.run(.object(["query": .string("sunrise songs")]), ctx)
+    #expect(r.status == .ok && r.text.contains("1. SUNRISE") && r.text.contains("https://www.youtube.com/watch?v=abc123DEF45"))
 }
 
 @Test func blockedSearchSaysSo() async throws {

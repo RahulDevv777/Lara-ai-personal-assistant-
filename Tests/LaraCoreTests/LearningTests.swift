@@ -21,10 +21,10 @@ private func turn(_ l: Learner, _ words: String, tools: [String] = [], completed
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     do {
         let db = try SQLiteDB(path: url.path)
-        try db.exec("CREATE TABLE facts(id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, at REAL NOT NULL); INSERT INTO facts(topic,text,at) VALUES('wake up time','I wake up at six',1);")
+        try db.exec("CREATE TABLE facts(id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, at REAL NOT NULL); INSERT INTO facts(topic,text,at) VALUES('wake up time','I wake up at seven',1);")
     }
     let m = try MemoryStore(url: url)
-    #expect(try await m.facts().map(\.text) == ["I wake up at six"])
+    #expect(try await m.facts().map(\.text) == ["I wake up at seven"])
     #expect(try await m.facts().first?.learned == false)
 }
 
@@ -91,14 +91,14 @@ func nothingIsLearnedFromThese(_ words: String, _ tools: [String]) async throws 
 @Test func somethingAskedThreeTimesIsLearnedWithoutAModel() async throws {
     let store = try MemoryStore(url: newURL())
     let l = Learner(store: store, router: Router(config: RoutingConfig()), client: { _ in nil })
-    await turn(l, "play Kalyani songs on YouTube", tools: ["web_search", "open"])
-    await turn(l, "Play kalyani songs on youtube.", tools: ["open"])
+    await turn(l, "play Sunrise songs on YouTube", tools: ["web_search", "open"])
+    await turn(l, "Play sunrise songs on youtube.", tools: ["open"])
     #expect(try await store.facts().isEmpty)
-    await turn(l, "play Kalyani songs on youtube", tools: ["open"])
+    await turn(l, "play Sunrise songs on youtube", tools: ["open"])
     let f = try #require(try await store.facts().first)
-    #expect(f.learned && f.text.lowercased().contains("often asks") && f.text.lowercased().contains("kalyani"))
+    #expect(f.learned && f.text.lowercased().contains("often asks") && f.text.lowercased().contains("sunrise"))
     #expect(try await store.forget(id: f.id))
-    for _ in 0..<4 { await turn(l, "play Kalyani songs on youtube", tools: ["open"]) }
+    for _ in 0..<4 { await turn(l, "play Sunrise songs on youtube", tools: ["open"]) }
     #expect(try await store.facts().isEmpty)   // forgotten stays forgotten
 }
 

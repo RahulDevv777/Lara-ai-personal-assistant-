@@ -4,11 +4,11 @@ import Testing
 
 @Test func promptCarriesSettings() {
     var s = PersonaSettings(); s.addressAs = "boss"
-    let p = Persona.systemPrompt(s, ownerName: "Rahul", platform: "This is a Mac.", voice: true)
+    let p = Persona.systemPrompt(s, ownerName: "Alex", platform: "This is a Mac.", voice: true)
     #expect(p.contains("Lara") && p.contains("boss") && p.contains("This is a Mac."))
     #expect(p.lowercased().contains("markdown"))
-    #expect(!Persona.systemPrompt(s, ownerName: "Rahul", platform: "", voice: false).lowercased().contains("markdown"))
-    #expect(Persona.systemPrompt(PersonaSettings(), ownerName: "Rahul", platform: "", voice: false).contains("Rahul"))
+    #expect(!Persona.systemPrompt(s, ownerName: "Alex", platform: "", voice: false).lowercased().contains("markdown"))
+    #expect(Persona.systemPrompt(PersonaSettings(), ownerName: "Alex", platform: "", voice: false).contains("Alex"))
 }
 
 @Test func stateBlockFormat() {

@@ -29,8 +29,8 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
 
 @Test func submittingKeysAskOnlyInEmail() {
     // Owner's rule (2026-12-02): typing, searching, Return and Send don't ask — except in email.
-    let safari = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Kalyani songs - YouTube (front)"] }).first { $0.name == "operate" }!
-    #expect(safari.classify(args(#"{"target":"Safari","steps":[{"do":"type","text":"kalyani"},{"do":"key","key":"return"}]}"#)) == .act)
+    let safari = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Sunrise songs - YouTube (front)"] }).first { $0.name == "operate" }!
+    #expect(safari.classify(args(#"{"target":"Safari","steps":[{"do":"type","text":"sunrise"},{"do":"key","key":"return"}]}"#)) == .act)
     #expect(safari.classify(args(#"{"steps":[{"do":"click_at","x":1,"y":2}]}"#)) == .act)
     // Changed by the owner (2026-12-03, BUG-15): WhatsApp is only sent through send_message, never by hand.
     #expect(safari.classify(args(#"{"target":"WhatsApp","steps":[{"do":"click_text","text":"Send"}]}"#)) == .blocked(HandsTools.whatsAppReason))

@@ -32,7 +32,7 @@ public enum ScreenTools {
         let open = ToolSpec(
             declaration: ToolDeclaration(
                 name: "open",
-                description: "Open an app by name ('Safari', 'Notes'), a web address ('youtube.com', 'https://…'), an email link (mailto:), or a file or folder ('~/Downloads'). Set app to open a link or file in a particular app. To search a site or play something, open its search address straight away (YouTube: https://www.youtube.com/results?search_query=kalyani+songs), then click the first result's title with operate.",
+                description: "Open an app by name ('Safari', 'Notes'), a web address ('youtube.com', 'https://…'), an email link (mailto:), or a file or folder ('~/Downloads'). Set app to open a link or file in a particular app. To search a site or play something, open its search address straight away (YouTube: https://www.youtube.com/results?search_query=sunrise+songs), then click the first result's title with operate.",
                 parameters: .object(["target": .string("What to open"), "app": .string("Optional: the app to open it in")], required: ["target"])),
             timeout: .seconds(20),
             classify: { _ in .act },

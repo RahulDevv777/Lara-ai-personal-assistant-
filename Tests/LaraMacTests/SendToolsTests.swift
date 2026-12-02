@@ -97,11 +97,11 @@ private func sendWith(_ people: [ContactInfo], driver: FakeDriver, opened: Box<[
 }
 
 @Test func localNumbersGetTheCountryCode() {
-    #expect(SendTools.e164("8904736734", region: "IN") == "+918904736734")
+    #expect(SendTools.e164("9876501234", region: "IN") == "+919876501234")
     #expect(SendTools.e164("+44 20 7946 0958", region: "IN") == "+442079460958")
-    #expect(SendTools.e164("08904736734", region: "IN") == "+918904736734")
+    #expect(SendTools.e164("09876501234", region: "IN") == "+919876501234")
     #expect(SendTools.e164("(415) 555-0100", region: "US") == "+14155550100")
-    #expect(SendTools.e164("918904736734", region: "IN") == "+918904736734")
+    #expect(SendTools.e164("919876501234", region: "IN") == "+919876501234")
 }
 
 // Review I5 (BUGS #27): never guess a country.
@@ -125,8 +125,8 @@ private func sendWith(_ people: [ContactInfo], driver: FakeDriver, opened: Box<[
 @Test func imessageToALocalNumberUsesTheFullNumber() async throws {
     let spy = ScriptSpy(reply: "sent")
     let t = SendTools.make(contacts: FakeContacts([]), run: spy.runner, driver: FakeDriver([FakeNode("AXWindow")]), openURL: { _ in false }, region: "IN").first { $0.name == "send_message" }!
-    _ = try await t.run(.object(["to": .string("8904736734"), "text": .string("hi")]), ToolContext(turn: 1, callID: "c"))
-    #expect(spy.seen.first?.args.first == "+918904736734")
+    _ = try await t.run(.object(["to": .string("9876501234"), "text": .string("hi")]), ToolContext(turn: 1, callID: "c"))
+    #expect(spy.seen.first?.args.first == "+919876501234")
 }
 
 private func win(_ title: String, _ fields: [(String, String)]) -> FakeNode {

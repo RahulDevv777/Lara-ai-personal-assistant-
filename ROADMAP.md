@@ -19,6 +19,11 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 1. Check learning from real use (a lofi "often" fact, no wrong or odd facts). Fix only what is wrong.
 2. The owner picks the next M4 part: task know-how, lists and reminders, briefing, notes folder, focus mode.
 
+### Open source readiness (owner's goal, 2026-12-03; not started)
+Missing today: a README, a licence, a one-command install that works on someone else's Mac (the build needs the
+local "Lara Dev" certificate, and `install.sh` needs the mic lock tag), first-run setup for their own model keys,
+and a way to add their own plugins.
+
 ### Files involved
 | Area | Files | May change? |
 |---|---|---|
