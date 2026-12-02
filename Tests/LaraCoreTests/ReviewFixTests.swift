@@ -92,3 +92,30 @@ private func echo(ran: Box<[String]>? = nil, sleep: Duration = .zero) -> ToolSpe
     let body = try JSONValue(parsing: String(decoding: c.makeRequest(r).httpBody!, as: UTF8.self))
     #expect(body["messages"]?[0]?["tool_calls"]?[0]?["function"]?["arguments"] == .string("{}"))
 }
+
+@Test func rateLimitAfterTextCoolsDown() async {
+    let a = ModelRef("a:m")!, b = ModelRef("b:m")!
+    let ma = ScriptedModel(id: "a", steps: [[.success(.text("Sure, ")), .failure(.rateLimited(retryAfter: 20))]])
+    let router = Router(config: RoutingConfig(main: a, fallbacks: [b]))
+    let l = AgentLoop(router: router, client: { $0 == a ? ma : ScriptedModel(steps: []) }, registry: ToolRegistry([]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true))
+    _ = await l.run(system: "", history: [], user: .user("go"), turn: 1) { _ in }
+    #expect(await router.candidates(for: .main).first == b)
+}
+
+@Test func geminiEmptySafetyAnswerFails() async {
+    let t = FakeTransport(lines: [#"data: {"candidates":[{"finishReason":"SAFETY"}]}"#])
+    var thrown: Error?
+    do { for try await _ in GeminiClient(apiKey: "k", transport: t).stream(ModelRequest(model: "g", system: "", messages: [.user("x")], tools: [])) {} }
+    catch { thrown = error }
+    #expect(thrown as? ProviderError == .badRequest("Gemini declined to answer (SAFETY)."))
+}
+
+@Test func resolvedPathIsTheRealOne() throws {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    let base = URL(fileURLWithPath: home).appendingPathComponent("LaraTest-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: base) }
+    let real = base.appendingPathComponent("real"); try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+    let link = base.appendingPathComponent("link"); try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+    #expect(PathRules.check(link.path, mode: .read, home: home).resolved == PathRules.resolved(real.path))
+}

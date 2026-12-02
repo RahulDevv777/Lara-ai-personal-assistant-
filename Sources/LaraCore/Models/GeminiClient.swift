@@ -87,6 +87,7 @@ public struct GeminiClient: ModelClient {
                     let lines = try await transport.lines(try makeRequest(request))
                     var usage: (Int, Int)?
                     var n = 0
+                    var answered = false
                     for try await line in lines {
                         guard let payload = SSE.data(line) else { continue }
                         guard let json = try? JSONValue(parsing: payload) else { throw ProviderError.malformed(String(payload.prefix(200))) }
@@ -100,16 +101,20 @@ public struct GeminiClient: ModelClient {
                         for part in candidate?["content"]?["parts"]?.arrayValue ?? [] {
                             if part["thought"]?.boolValue == true { continue }
                             if let fc = part["functionCall"] {
-                                n += 1
+                                n += 1; answered = true
                                 var meta: [String: JSONValue] = [:]
                                 if let sig = part["thoughtSignature"] { meta["thoughtSignature"] = sig }
                                 let args = fc["args"].flatMap { $0.objectValue != nil ? $0 : nil } ?? .object([:])
                                 cont.yield(.toolCall(ToolCall(id: fc["id"]?.stringValue ?? "local-\(n)", name: fc["name"]?.stringValue ?? "", arguments: args, meta: meta)))
                             } else if let text = part["text"]?.stringValue, !text.isEmpty {
+                                answered = true
                                 cont.yield(.text(text))
                             }
                         }
-                        if let reason = candidate?["finishReason"]?.stringValue { cont.yield(.finished(reason)) }
+                        if let reason = candidate?["finishReason"]?.stringValue {
+                            if reason != "STOP", !answered { throw ProviderError.badRequest("Gemini declined to answer (\(reason)).") }
+                            cont.yield(.finished(reason))
+                        }
                     }
                     if let (i, o) = usage { cont.yield(.usage(input: i, output: o)) }
                     cont.finish()

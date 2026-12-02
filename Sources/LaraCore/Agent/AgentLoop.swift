@@ -78,11 +78,12 @@ public struct AgentLoop: Sendable {
                 } catch {
                     if error is CancellationError || Task.isCancelled { return stopped("Stopped.") }
                     let name = ref.provider
-                    if spoke { return failed("\(name) stopped mid-answer. Ask me again?") }
-                    guard let pe = error as? ProviderError, pe.isTransient else { return failed("\(name) couldn't answer: \(error)") }
+                    let pe = error as? ProviderError
                     var seconds = 10.0
-                    if case .rateLimited(let after) = pe { seconds = after ?? 30 }
-                    await router.coolDown(ref, seconds: seconds)
+                    if case .rateLimited(let after)? = pe { seconds = after ?? 30 }
+                    if pe?.isTransient == true { await router.coolDown(ref, seconds: seconds) }
+                    if spoke { return failed("\(name) stopped mid-answer. Ask me again?") }
+                    guard let pe, pe.isTransient else { return failed("\(name) couldn't answer: \(error)") }
                     if let next = candidates.dropFirst(i + 1).first(where: { client($0) != nil }) {
                         i = candidates.firstIndex(of: next)!
                         let note = "\(name) is busy, using \(next.provider) for this one."

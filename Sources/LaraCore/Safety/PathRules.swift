@@ -48,7 +48,7 @@ public enum PathRules {
 
     public static func check(_ path: String, mode: AccessMode, home: String, readOnly: [String] = []) -> (verdict: Verdict, resolved: String) {
         let abs = normalize(path, home: home)
-        let both = Array(Set([abs, resolved(abs)]))
+        let both = Array(Set([abs, resolved(abs)])).sorted()
         let realHome = resolved(normalize(home, home: home))
         func rel(_ p: String) -> String {
             for h in [normalize(home, home: home), realHome] where p.hasPrefix(h + "/") { return String(p.dropFirst(h.count + 1)) }
@@ -57,7 +57,8 @@ public enum PathRules {
         func hit(_ list: [NSRegularExpression]) -> Bool {
             both.contains { p in list.contains { re in matches(re, rel(p)) || matches(re, p) } }
         }
-        func done(_ v: Verdict) -> (verdict: Verdict, resolved: String) { (v, both.last ?? abs) }
+        let real = resolved(abs)
+        func done(_ v: Verdict) -> (verdict: Verdict, resolved: String) { (v, real) }
 
         if hit(secret) { return done(.block("\(path) holds passwords or keys, so I never touch it.")) }
 
