@@ -47,6 +47,8 @@ Read this before changing anything. Add to it; never delete entries.
 
 | 29 | 2026-12-02 | **Mic not working at all** (after #25) | The dead-mic watchdog judged "audio arrived" on the main thread; whenever the app was busy (transcribing, speaking) it thought the mic was dead and restarted it every few seconds, cutting the owner off. Seen in the audio log: restarts at 22:15:26, :27, :28, :29, :35, :38 | Audio is stamped on the audio thread itself; the watchdog waits 3 s. Test `aBusyAppDoesNotRestartAWorkingMic` (fails on the old code, passes now) | A safety net must never fire on a busy app — test it with the main thread blocked |
 
+| 30 | 2026-12-02 | **Still not hearing** after reinstalls | Whisper (her ears) was read from ~/Documents — a folder whose macOS permission resets on every reinstall — and checked online at each launch; when either failed ("Model not found… cancelled", 22:13) she had no ears all session. Also a second load could start if she was spoken to while loading | Model copied to ~/Library/Application Support/Lara/huggingface and loaded offline from there (no permission, no network); one load at a time. Verified with `lara-cli ears`: 2.1 s offline. Test `whisperLoadsFromLarasOwnFolderWhenPresent` | Lara's own files live in Application Support, never Documents/Desktop; check the model-load log line after each install |
+
 ## Open (not fixed yet)
 
 - `look` (screenshots) fails every time in the installed app: Screen Recording permission resets after each rebuild because the app is signed ad-hoc. Fix: stable signing identity.

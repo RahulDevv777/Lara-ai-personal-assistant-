@@ -22,6 +22,7 @@ struct CLI {
     static let usage = """
     usage: lara-cli [--config <path>] <command>
       chat                     talk to Lara (file tools only)
+      ears                     load Whisper the way the app does and time it
       run "<ask>" ["<ask>" …]  run asks in a row with all Mac tools, timed (risky steps answered "no")
       probe <provider:model>   check a model can stream, call tools and see images
       models <provider>        list a provider's models (gemini, nvidia, ollama)
@@ -148,5 +149,12 @@ case ("models", 2): await cli.models(args[1])
 case ("probe", 2): await cli.probe(args[1])
 case ("chat", 1): await cli.chat()
 case ("run", _) where args.count > 1: await cli.run(Array(args.dropFirst()))
+case ("ears", 1):
+    let t0 = Date(), w = WhisperTranscriber()
+    do {
+        try await w.prepare()
+        let text = try await w.transcribe([Float](repeating: 0, count: 16_000))
+        print(String(format: "Whisper ready in %.1fs (offline from %@); silence -> \"%@\"", Date().timeIntervalSince(t0), WhisperTranscriber.defaultBase.path, text))
+    } catch { print("Whisper failed: \(error.localizedDescription)"); exit(1) }
 default: print(CLI.usage)
 }
