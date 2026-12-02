@@ -1,0 +1,75 @@
+import Foundation
+import LaraCore
+
+/// Makes speech audio (WAV) from text.
+public protocol Synthesizer: Sendable {
+    func prepare() async throws
+    func audio(for text: String) async throws -> Data
+}
+
+/// Plays a WAV clip and returns when it has finished (or was stopped).
+public protocol AudioOut: Sendable {
+    func play(_ wav: Data) async throws
+    func stop() async
+}
+
+/// Speaks sentences in order as they arrive. The next sentence is made while the current one plays,
+/// and `stop()` silences Lara at once.
+public actor SpeechQueue {
+    private let synth: Synthesizer
+    private let out: AudioOut
+    private var pending: [String] = []
+    private var worker: Task<Void, Never>?
+    private var generation = 0
+    public private(set) var isSpeaking = false
+
+    public init(synth: Synthesizer, out: AudioOut) { self.synth = synth; self.out = out }
+
+    public func say(_ sentence: String) {
+        let text = SpeechText.clean(sentence)
+        guard !text.isEmpty else { return }
+        pending.append(text)
+        if worker == nil {
+            isSpeaking = true
+            let g = generation
+            worker = Task { await self.drain(g) }
+        }
+    }
+
+    /// Waits until everything queued so far has been spoken.
+    public func finish() async {
+        while let w = worker { await w.value }
+    }
+
+    public func stop() async {
+        generation += 1
+        pending.removeAll()
+        worker?.cancel()
+        worker = nil
+        isSpeaking = false
+        await out.stop()
+    }
+
+    private func drain(_ g: Int) async {
+        var next: Task<Data?, Never>?
+        while g == generation, !Task.isCancelled {
+            let audio: Data?
+            if let n = next {
+                audio = await n.value; next = nil
+            } else if !pending.isEmpty {
+                let s = pending.removeFirst()
+                audio = try? await synth.audio(for: s)
+            } else {
+                break
+            }
+            if g == generation, !pending.isEmpty {
+                let s = pending.removeFirst(), synth = self.synth
+                next = Task { try? await synth.audio(for: s) }
+            }
+            if let audio, g == generation, !Task.isCancelled { try? await out.play(audio) }
+            if next == nil, pending.isEmpty { break }
+        }
+        next?.cancel()
+        if g == generation { worker = nil; isSpeaking = false }
+    }
+}
