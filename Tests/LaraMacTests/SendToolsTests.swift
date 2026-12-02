@@ -101,6 +101,25 @@ private func sendWith(_ people: [ContactInfo], driver: FakeDriver, opened: Box<[
     #expect(SendTools.e164("+44 20 7946 0958", region: "IN") == "+442079460958")
     #expect(SendTools.e164("08904736734", region: "IN") == "+918904736734")
     #expect(SendTools.e164("(415) 555-0100", region: "US") == "+14155550100")
+    #expect(SendTools.e164("918904736734", region: "IN") == "+918904736734")
+}
+
+// Review I5 (BUGS #27): never guess a country.
+@Test func numbersAreNeverGuessed() {
+    #expect(SendTools.e164("9841234567", region: "NP") == nil)          // unknown region: ask for the full number
+    #expect(SendTools.e164("9841234567", region: "") == nil)
+    #expect(SendTools.e164("+44 (0)20 7946 0958", region: "IN") == "+442079460958")
+    #expect(SendTools.e164("6591234567", region: "SG") == "+6591234567")  // already has the code
+    #expect(SendTools.e164("91234567", region: "SG") == "+6591234567")
+    #expect(SendTools.e164("049211234567", region: "DE") == "+4949211234567")  // trunk 0 removed: never "already has code"
+    #expect(SendTools.e164("56161", region: "IN") == "56161")             // short codes stay as they are
+}
+
+@Test func unknownCountrySendsNothing() async throws {
+    let spy = ScriptSpy(reply: "sent")
+    let t = SendTools.make(contacts: FakeContacts([]), run: spy.runner, driver: FakeDriver([FakeNode("AXWindow")]), openURL: { _ in false }, region: "NP").first { $0.name == "send_message" }!
+    let r = try await t.run(.object(["to": .string("9841234567"), "text": .string("hi")]), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && r.text.contains("country code") && spy.seen.isEmpty)
 }
 
 @Test func imessageToALocalNumberUsesTheFullNumber() async throws {

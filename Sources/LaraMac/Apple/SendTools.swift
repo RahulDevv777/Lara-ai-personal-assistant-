@@ -38,15 +38,25 @@ public enum SendTools {
     static let callingCodes = ["IN": "91", "US": "1", "CA": "1", "GB": "44", "AE": "971", "AU": "61", "SG": "65", "DE": "49",
                                "FR": "33", "SA": "966", "QA": "974", "MY": "60", "NZ": "64", "IE": "353", "ZA": "27", "NG": "234", "PK": "92"]
 
-    /// A phone number in full international form: a local number gets the owner's country code.
-    static func e164(_ number: String, region: String) -> String {
-        let plus = number.trimmingCharacters(in: .whitespaces).hasPrefix("+")
-        var digits = number.filter(\.isNumber)
-        if plus { return "+" + digits }
+    /// National number lengths, to tell "already has the country code" from a local number.
+    static let nationalLengths: [String: Set<Int>] = ["IN": [10], "US": [10], "CA": [10], "GB": [10], "AE": [9], "AU": [9], "SG": [8],
+        "DE": [10, 11], "FR": [9], "SA": [9], "QA": [8], "MY": [9, 10], "NZ": [8, 9, 10], "IE": [9], "ZA": [9], "NG": [10], "PK": [10]]
+
+    /// A phone number in full international form, or nil when the country can't be known (review I5):
+    /// then nothing is sent and the owner is asked for the full number. Short codes stay as they are.
+    static func e164(_ number: String, region: String) -> String? {
+        var raw = number.trimmingCharacters(in: .whitespaces)
+        if raw.hasPrefix("+") {
+            raw = raw.replacingOccurrences(of: "(0)", with: "")
+            return "+" + raw.filter(\.isNumber)
+        }
+        var digits = raw.filter(\.isNumber)
+        if digits.count < 7 { return digits }
         if digits.hasPrefix("00") { return "+" + digits.dropFirst(2) }
-        guard let code = callingCodes[region.uppercased()] else { return digits }
-        if digits.hasPrefix("0") { digits.removeFirst() }
-        if digits.hasPrefix(code), digits.count > 10 { return "+" + digits }
+        let r = region.uppercased()
+        guard let code = callingCodes[r], let lengths = nationalLengths[r] else { return nil }
+        if digits.hasPrefix("0") { digits.removeFirst(); return "+" + code + digits }   // trunk 0: a local number
+        if digits.hasPrefix(code), lengths.contains(digits.count - code.count), !lengths.contains(digits.count) { return "+" + digits }
         return "+" + code + digits
     }
 
@@ -110,7 +120,12 @@ public enum SendTools {
                     _ = try await run(mailSend, [who.handle, a["subject"]?.stringValue ?? "", text])
                     return .ok("Emailed \(who.name) (\(who.handle)).")
                 }
-                let handle = who.handle.contains("@") ? who.handle : e164(who.handle, region: region)
+                let handle: String
+                if who.handle.contains("@") { handle = who.handle }
+                else if let full = e164(who.handle, region: region) { handle = full }
+                else {
+                    return .failed("Nothing sent: I can't tell which country \(who.handle) is in. Tell me the full number with the country code (like +91…).")
+                }
                 if channel == .whatsapp {
                     return await whatsapp(name: who.name, phone: handle, text: text, driver: driver, openURL: openURL, settle: settle)
                 }
