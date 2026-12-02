@@ -65,7 +65,8 @@ public struct MacDriver: AppDriver {
         guard let k = KeyCombo.parse(combo), let code = Self.keyCodes[k.key] else { throw HandsError("I don't know the key \(combo).") }
         // Key codes follow key positions on a US keyboard; on other layouts a letter shortcut could be another key
         // (cmd+a becomes cmd+q on AZERTY), so those are refused.
-        if k.key.count == 1, k.cmd || k.ctrl || k.option, !Self.usLayout() {
+        let needsUS = k.key.count == 1 && (k.cmd || k.ctrl || k.option)
+        if needsUS, !(await Self.usLayout()) {
             throw HandsError("Your keyboard layout isn't US, so I won't press letter shortcuts like \(combo). Use the menus instead.")
         }
         var flags = CGEventFlags()
@@ -81,7 +82,8 @@ public struct MacDriver: AppDriver {
         try await Task.sleep(for: .milliseconds(60))
     }
 
-    static func usLayout() -> Bool {
+    /// Main thread only: macOS stops the app if the layout is read anywhere else (BUG-16).
+    @MainActor static func usLayout() -> Bool {
         guard let src = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
               let raw = TISGetInputSourceProperty(src, kTISPropertyInputSourceID) else { return false }
         let id = Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
