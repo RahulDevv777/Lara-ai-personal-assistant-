@@ -15,7 +15,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
   Commits since the last push are local only.
 
 ### Next steps, in order
-1. With the owner's OK: BUG-17 (log only), then BUG-18, then BUG-19; re-check M4.2 #3–#6.
+1. BUG-17 and BUG-18 fixed and installed 02:00 (`0f1c20e`). Owner runs the short sheet at the end of
+   `docs/verification/m4.md`; check it against the log and memory.sqlite. BUG-19 (stop learning) is judged there.
 2. **M4.3 task know-how** (how a repeated task was done, as hints only, never replayed).
 3. Other M4 parts: lists and reminders, briefing, notes folder, skills, background jobs, focus mode.
 
