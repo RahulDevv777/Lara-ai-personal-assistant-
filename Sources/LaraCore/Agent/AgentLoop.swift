@@ -170,12 +170,12 @@ public struct AgentLoop: Sendable {
             failStreak = results.allSatisfy { $0.status == .failed } ? failStreak + 1 : 0
             if failStreak >= limits.maxFailStreak, !Task.isCancelled {
                 for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
-                let why = results.last.map { String($0.text.prefix(160)) } ?? ""
-                return stopped("I'm stuck, so I stopped trying. The last problem: \(why)")
+                let why = Self.plain(results.last?.text ?? "")
+                return stopped("I'm stuck, so I stopped trying." + (why.isEmpty ? "" : " The problem: \(why)") + Self.doneSoFar(new))
             }
             if overTime(), !Task.isCancelled {
                 for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
-                return stopped("That was taking too long, so I stopped here. Say \"keep going\" if you want me to carry on.")
+                return stopped("That was taking too long, so I stopped here." + Self.doneSoFar(new) + " Say \"keep going\" if you want me to carry on.")
             }
             for (c, r) in zip(calls, results) { new.append(.toolResult(callID: c.id, name: c.name, result: r)) }
             if Task.isCancelled { return stopped("Stopped.") }
@@ -362,4 +362,24 @@ final class StepSoFar: @unchecked Sendable {
     func touch() { lock.withLock { last = .now } }
     func add(text: String) { lock.withLock { t += text; s = true; last = .now } }
     func add(call: ToolCall) { lock.withLock { c.append(call); s = true; last = .now } }
+}
+
+extension AgentLoop {
+    /// A tool's failure text as words for the owner: the instructions meant for the model are dropped.
+    static func plain(_ text: String) -> String {
+        let modelOnly = ["don't try", "call again", "fix them", "arguments were not valid", "just say", "use operate", "list them first"]
+        let sentences = text.split(whereSeparator: { ".!?\n".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }
+        let kept = sentences.filter { s in !s.isEmpty && !modelOnly.contains { s.lowercased().contains($0) } }
+        return kept.prefix(2).map { $0 + "." }.joined(separator: " ")
+    }
+
+    /// "Done so far: open, send message." from the tools that worked this turn, so nothing is repeated twice.
+    static func doneSoFar(_ messages: [ChatMessage]) -> String {
+        var names: [String] = []
+        for m in messages where m.role == .tool && !m.isError {
+            let n = (m.toolName ?? "").replacingOccurrences(of: "_", with: " ")
+            if !n.isEmpty, !names.contains(n) { names.append(n) }
+        }
+        return names.isEmpty ? "" : " Done so far: \(names.joined(separator: ", "))."
+    }
 }

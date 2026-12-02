@@ -307,3 +307,15 @@ final class TrickleModel: ModelClient, @unchecked Sendable {
     let out = await run(l)
     #expect(out.status == .completed && out.finalText == "Here's the long answer.")
 }
+
+// Review M3: what she says when she stops is plain words for the owner, and says what got done.
+@Test func stopMessagesArePlainAndSayWhatsDone() async {
+    let steps: [[Result<ModelEvent, ProviderError>]] = [[call("a", "open_app")]] + (1...6).map { i in [call("c\(i)", "poke", .object(["n": .number(Double(i))]))] }
+    let m = ScriptedModel(steps: steps)
+    let open = tool("open_app", risk: .act)
+    let poke = tool("poke", risk: .act, schema: .object(["n": .number()])) { _ in .failed("The owner said no, so this was not done. Don't try another way; just say you left it.") }
+    let (l, _, _) = loop([ref: m], tools: [open, poke])
+    let out = await run(l)
+    #expect(!out.finalText.contains("Don't try") && !out.finalText.contains("call again"))
+    #expect(out.finalText.contains("open app"))
+}

@@ -51,7 +51,9 @@ public enum PathRules {
 
     public static func check(_ path: String, mode: AccessMode, home: String, readOnly: [String] = []) -> (verdict: Verdict, resolved: String) {
         let abs = normalize(path, home: home)
-        let both = Array(Set([abs, resolved(abs)])).sorted()
+        // Also judged with trailing spaces trimmed from every name, so "id_rsa " counts as id_rsa (review M4).
+        let trimmed = "/" + abs.split(separator: "/").map { $0.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression) }.joined(separator: "/")
+        let both = Array(Set([abs, resolved(abs), trimmed])).sorted()
         let realHome = resolved(normalize(home, home: home))
         func rel(_ p: String) -> String {
             for h in [normalize(home, home: home), realHome] where p.hasPrefix(h + "/") { return String(p.dropFirst(h.count + 1)) }

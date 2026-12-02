@@ -118,3 +118,9 @@ private let ctx = ToolContext(turn: 1, callID: "c")
     #expect(fileTool("search_files").classify(.object(["folder": .string("~"), "name": .string("invoice")])) == .observe)
     #expect(fileTool("search_files").classify(.object(["folder": .string("/")])).isBlocked)
 }
+
+// Review M5: a search that stops early says so instead of "nothing matched".
+@Test func searchSaysWhenItStoppedEarly() {
+    let d = FileTools.searchSummary(hits: [], root: "/Users/x", stoppedEarly: true)
+    #expect(d.contains("stopped") && !d.hasPrefix("Nothing matched"))
+}

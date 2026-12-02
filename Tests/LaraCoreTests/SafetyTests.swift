@@ -83,3 +83,12 @@ private let home = FileManager.default.homeDirectoryForCurrentUser.path
     }
     #expect(!PathRules.check("~/.config/app/settings.json", mode: .read, home: "/Users/x").verdict.isBlock)
 }
+
+// Review M4: the trailing-space lookup can't be used to slip past the secret rules.
+@Test func paddedNamesStillCountAsSecrets() throws {
+    let tmp = URL(fileURLWithPath: PathRules.resolved(FileManager.default.temporaryDirectory.path)).appendingPathComponent("lara-pad-\(UUID())")
+    try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    try "k".write(to: tmp.appendingPathComponent("id_rsa "), atomically: true, encoding: .utf8)
+    #expect(PathRules.check(tmp.path + "/id_rsa", mode: .read, home: NSHomeDirectory()).verdict.isBlock)
+}

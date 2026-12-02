@@ -6,7 +6,8 @@ Read this before changing anything. Add to it; never delete entries.
 **Rules before every install**
 1. Install only with `scripts/install.sh`: it runs every test three times (each fixed bug has a test) and refuses to install if one fails.
 2. Every fix gets a test that fails on the old code first.
-3. Don't change how the mic listens (when it turns on/off) without the owner agreeing to the behaviour first, and a test that the mic doesn't start while she works.
+3. Mic behaviour (owner-approved 2026-12-02): one mic runs from Right Shift to Right Shift; while she thinks or speaks she ignores it (tests `micStaysOffWhileSheWorks`, `micPausedWhileSpeaking`, `noiseIsIgnoredAndSheKeepsListening`). Don't change this without the owner's OK.
+4. Read the evidence first: Lara's activity log (`~/Library/Application Support/Lara/activity.sqlite`, failures carry `why`) and the macOS audio log (`/usr/bin/log`).
 
 | # | Date | Bug (what the owner saw) | Root cause | Fix | Rule to keep |
 |---|------|--------------------------|------------|-----|--------------|
@@ -32,9 +33,17 @@ Read this before changing anything. Add to it; never delete entries.
 | 18 | 2026-12-02 | Asked "click a spot?" again and again after saying no | After a no, the model tried other ways, each asking again | After a no the turn ends: the model may only answer in words | One no ends the job |
 | 19 | 2026-12-02 | Gmail: two new-message windows, fields not filled, clicking blind spots | Apple Mail has no account, so she clicked through Gmail by sight | `mail draft via gmail` opens one filled Gmail compose page; Mail errors now suggest it | Prefer an app's own link/API over clicking |
 
-| 20 | 2026-12-02 | **Mic flicking on and off, phrases missed, Alibaba search cut off** (regression I caused in #17) | New "listen while working" turned the mic on/off between her sentences and every few seconds, and room noise was taken as a new command, cancelling the job | Feature removed. While she works the mic stays off; a new command is still taken during a yes/no question. Test `micStaysOffWhileSheWorks` | Mic behaviour changes need owner OK + a test; no new feature ships without the full test run (`scripts/install.sh`) |
+| 20 | 2026-12-02 | **Mic flicking on and off, phrases missed, Alibaba search cut off** (regression I caused in #17) | New "listen while working" turned the mic on/off between her sentences and every few seconds, and room noise was taken as a new command, cancelling the job | Feature removed. While she works she takes in nothing (the mic now stays running but is ignored — see #22); a new command is still taken during a yes/no question. Test `micStaysOffWhileSheWorks` | Mic behaviour changes need owner OK + a test; no new feature ships without the full test run (`scripts/install.sh`) |
 
 | 21 | 2026-12-02 | **Mic still flicking on/off, phrases missed** (after #20) | While listening to silence she restarted the mic every 8 s (from the #6 fix); each restart left a deaf gap. Found in the macOS audio log (mic on/off at :44, :52, :00, :09, :17…) | Silence now just resets the counter on the same running mic; the mic starts once per listen. Tests `silenceDoesNotRestartTheMic`, `silenceKeepsListeningUntilRightShift` (hears speech after 2 s quiet) | Check the macOS audio log (`/usr/bin/log`, not zsh's `log`) before guessing; "keep listening" must never mean "restart the mic" |
+
+| 22 | 2026-12-02 | Mic dot flicking with room noise; words missed | Every heard sound (even noise) switched the mic off to transcribe and on again | One mic per Right Shift session; while thinking/speaking sound is ignored, never switched off. Tests check the mic starts once and never stops on noise | "Listening continuously" = one steady mic |
+| 23 | 2026-12-02 | Jobs looping without answering; long silent waits | No time limit per request; repeated failures retried; 45 s wait on a silent model | Stops after 3 failed steps or 90 s and says what's done; backup model after 20 s of real silence (any streamed progress counts — #28) | Every request ends with an answer |
+| 24 | 2026-12-02 | Couldn't open "SHOPORA AI " (name ends in a space); harmless `ls … 2>/dev/null` asked; one-day calendar list failed; whole-home search refused | Trimmed spaces; redirect leftovers counted as commands; end date exclusive; old broad-search rule | Real names with spaces found (secrets still judged trimmed — M4); `/dev/null`/`2>&1` allowed; same-day ranges cover the day; home searchable | Owner: any folder except secrets |
+| 25 | 2026-12-02 | (review) A mic that dies (headset switch, sleep) left her deaf, and a yes/no could hang forever | Nothing noticed that audio stopped | Watchdog restarts a mic that sends nothing for 1.5 s; questions end after 12 s | Every wait has an end — including the mic |
+| 26 | 2026-12-02 | (review) WhatsApp/Slack could send to the wrong chat or report "sent" when it wasn't | Return pressed on a timer; Slack chat not checked | WhatsApp: Return only when the message is seen in that chat's box; "sent" only when the box empties. Slack: only if Slack is open, name must be in the search box (never a message box), and the opened chat's title must match | Check the screen before any send |
+| 27 | 2026-12-02 | (review) Phone numbers could get the wrong country | Guessed from a small table; unknown regions left as bare digits | Unknown country → nothing sent, asks for the full number; trunk-0 and short codes handled | Never guess a recipient |
+| 28 | 2026-12-02 | (review) Echo: her own last words could become a command/answer; Right Shift off could be undone by a failure message; stop messages spoke model instructions | No gap after speaking; no session check; raw tool text | First 0.4 s after she speaks ignored; off means off (no questions, no listening); plain stop messages listing what's done | Off means off |
 
 ## Open (not fixed yet)
 
@@ -42,5 +51,7 @@ Read this before changing anything. Add to it; never delete entries.
 - Notes: "click New Note" by words sometimes misses; she then retries with slightly different words.
 - Kokoro voice still sounds flat.
 - Messages: a contact with several phones uses the first one; Mail "recent" order not checked live; marking a reminder done doesn't ask.
+- With one mic open all session, Bluetooth headsets may switch to call mode (voice sounds like a phone call). Use the Mac speakers, or say if this bothers you.
+- Slack and WhatsApp sending need a live check by the owner (Accessibility must read those apps).
 - Interrupting her by voice while she works isn't possible yet (needs echo cancellation, planned with barge-in); tap Right Shift to stop her.
 - Saying "stop" while she talks doesn't work (mic is off while speaking); use Right Shift.

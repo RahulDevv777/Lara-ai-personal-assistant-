@@ -107,9 +107,8 @@ public enum FileTools {
                 let name = a["name"]?.stringValue?.lowercased() ?? ""
                 let needle = a["contains"]?.stringValue?.lowercased() ?? ""
                 if name.isEmpty && needle.isEmpty { return .failed("Give part of a name or some text to look for.") }
-                guard let hits = find(in: root, name: name, needle: needle, home: home) else { return .failed("I can't open the folder \(root).") }
-                if hits.isEmpty { return .ok("Nothing matched in \(root).") }
-                return .ok(hits.joined(separator: "\n") + (hits.count >= 50 ? "\n(stopped at 50 matches)" : ""))
+                guard let found = find(in: root, name: name, needle: needle, home: home) else { return .failed("I can't open the folder \(root).") }
+                return .ok(searchSummary(hits: found.hits, root: root, stoppedEarly: found.stoppedEarly))
             })
 
         let trash = ToolSpec(
@@ -136,13 +135,21 @@ public enum FileTools {
 
     /// Files under `root` matching part of a name and/or some text. Secrets are skipped, and so are
     /// hidden files, Library, build and dependency folders.
-    static func find(in root: String, name: String, needle: String, home: String) -> [String]? {
+    static func searchSummary(hits: [String], root: String, stoppedEarly: Bool) -> String {
+        if hits.isEmpty {
+            return stoppedEarly ? "I stopped before finishing (too many files in \(root)) and found nothing so far. Try a smaller folder, like ~/Documents."
+                                : "Nothing matched in \(root)."
+        }
+        return hits.joined(separator: "\n") + (stoppedEarly ? "\n(I stopped before finishing; there may be more.)" : "")
+    }
+
+    static func find(in root: String, name: String, needle: String, home: String) -> (hits: [String], stoppedEarly: Bool)? {
         guard let walker = FileManager.default.enumerator(at: URL(fileURLWithPath: root), includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey],
                                                           options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
-        var hits: [String] = [], walked = 0
+        var hits: [String] = [], walked = 0, stoppedEarly = false
         let deadline = Date().addingTimeInterval(20)
         for case let u as URL in walker {
-            if walked >= 5000 || hits.count >= 50 || Date() > deadline { break }
+            if walked >= 5000 || hits.count >= 50 || Date() > deadline { stoppedEarly = true; break }
             walked += 1
             let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
             if v?.isDirectory == true {
@@ -157,6 +164,6 @@ public enum FileTools {
             }
             hits.append(u.path.replacingOccurrences(of: home + "/", with: "~/"))
         }
-        return hits
+        return (hits, stoppedEarly)
     }
 }

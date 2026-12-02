@@ -212,6 +212,7 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     c.summon()
     await waitUntil { !brain.asked.isEmpty }
     let startsWhenBusy = mic.starts
+    #expect(!c.isHearing)  // she takes in nothing while she works
     try? await Task.sleep(for: .milliseconds(700))
     #expect(mic.starts == startsWhenBusy)
     #expect(brain.asked == ["play some music"] && !brain.cancelled)

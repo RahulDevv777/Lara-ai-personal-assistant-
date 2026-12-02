@@ -32,9 +32,15 @@ public enum AppleTools {
                     return .ok("Added \"\(title)\": " + (allDay ? show(start, allDay: true) + ", all day." : "\(show(start)) until \(show(end))."))
                 default:
                     // A date-only end means the whole of that day ("from 6 Dec to 6 Dec" is all of 6 Dec).
+                    // A date-only end on (or before) the start day means the whole of the start day (review I7).
                     let toRaw = a["to"]?.stringValue ?? ""
-                    let toDate = date(.string(toRaw)).map { toRaw.contains("T") || toRaw.contains(" ") ? $0 : $0.addingTimeInterval(86_400) }
-                    guard let from = date(a["from"] ?? .string("")), let to = toDate, to > from else {
+                    let from0 = date(a["from"] ?? .string(""))
+                    var cal = Calendar(identifier: .gregorian); cal.timeZone = timeZone
+                    let toDate = date(.string(toRaw)).map { t -> Date in
+                        guard !(toRaw.contains("T") || toRaw.contains(" ")), let f = from0, t <= f else { return t }
+                        return cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: f)) ?? t
+                    }
+                    guard let from = from0, let to = toDate, to > from else {
                         return .failed("Give from and to. \(DateArg.hint)")
                     }
                     let list = try await calendar.events(from: from, to: to).sorted { $0.start < $1.start }
