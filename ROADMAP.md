@@ -14,7 +14,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
   Commits since the last push are local only.
 
 ### Next steps, in order
-1. Owner picks the first M4 slice; write its plan in `docs/superpowers/plans/` and get their yes.
+1. First M4 slice, picked by the owner 2026-12-03: **Memory**. Open: save only when told, or also on her own.
+   Then write the design and plan in `docs/superpowers/` and get their yes. (Today nothing stores facts.)
 2. Build one slice, install, owner checks it, record in `docs/verification/m4.md`. Then the next slice.
 3. Anything where Lara speaks or listens without a Right Shift turn touches the locked mic: ask first.
 
