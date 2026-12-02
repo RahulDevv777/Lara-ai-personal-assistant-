@@ -183,20 +183,15 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     #expect(brain.asked.last == "Open Messages")
 }
 
-// Owner report: "close this up and open Messages" while she was working was never heard.
-@MainActor @Test func aCommandWhileSheWorksTakesOver() async {
-    let brain = FakeBrain(events: [], delay: .seconds(2))
-    let (c, _, _, _) = make(utterances: 2, transcripts: ["play some music", "leave that and open Messages"], brain: brain)
+// Owner report (BUGS #20): listening while she worked made the mic flick on and off and room noise
+// cancelled her jobs. While she works the mic stays off; only a yes/no question opens it.
+@MainActor @Test func micStaysOffWhileSheWorks() async {
+    let brain = FakeBrain(events: [], delay: .seconds(1))
+    let (c, mic, _, _) = make(utterances: 2, transcripts: ["play some music", "Thank you."], brain: brain)
     c.summon()
-    await waitUntil { brain.asked.count >= 2 }
-    #expect(brain.asked == ["play some music", "leave that and open Messages"])
-    #expect(brain.cancelled)
-}
-
-@MainActor @Test func noiseWhileSheWorksDoesNotInterrupt() async {
-    let brain = FakeBrain(events: [], delay: .milliseconds(600))
-    let (c, _, _, _) = make(utterances: 2, transcripts: ["play some music", "Thank you."], brain: brain)
-    c.summon()
-    try? await Task.sleep(for: .milliseconds(900))
+    await waitUntil { !brain.asked.isEmpty }
+    let startsWhenBusy = mic.starts
+    try? await Task.sleep(for: .milliseconds(700))
+    #expect(mic.starts == startsWhenBusy)
     #expect(brain.asked == ["play some music"] && !brain.cancelled)
 }
