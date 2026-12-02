@@ -37,6 +37,8 @@ final class FakeMic: MicSource, @unchecked Sendable {
     private(set) var starts = 0
     private(set) var startedWhilePlaying = false
     var playing: () -> Bool = { false }
+    /// Silent chunks (0.1 s each) before the speech, to test hearing someone after a long quiet spell.
+    var leadingQuiet = 0
 
     init(utterances: Int) { self.utterances = utterances }
 
@@ -50,7 +52,8 @@ final class FakeMic: MicSource, @unchecked Sendable {
         let loud: [Float] = (0..<1600).map { Float(sin(Double($0) * 0.2) * 0.1) }
         let quiet = [Float](repeating: 0, count: 1600)
         task = Task {
-            let chunks = (speak ? Array(repeating: loud, count: 3) : []) + Array(repeating: quiet, count: 200)
+            let lead = speak ? Array(repeating: quiet, count: self.leadingQuiet) : []
+            let chunks = lead + (speak ? Array(repeating: loud, count: 3) : []) + Array(repeating: quiet, count: 200)
             for c in chunks {
                 if Task.isCancelled { return }
                 onChunk(c)

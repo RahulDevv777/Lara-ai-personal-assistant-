@@ -170,9 +170,10 @@ public final class TurnCoordinator: ObservableObject {
                     self.transcribe(samples, session: s)
                     return
                 case .gaveUp?:
-                    // Nothing said for a while: keep listening until Right Shift turns her off.
-                    self.startListening()
-                    return
+                    // Nothing said for a while: keep the same mic running and start counting again.
+                    // Restarting it here made it blink off and on every 8 s and lose words (BUGS #21).
+                    detector = self.makeDetector()
+                    samples = []
                 default: break
                 }
             }

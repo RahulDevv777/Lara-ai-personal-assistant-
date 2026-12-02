@@ -34,6 +34,8 @@ Read this before changing anything. Add to it; never delete entries.
 
 | 20 | 2026-12-02 | **Mic flicking on and off, phrases missed, Alibaba search cut off** (regression I caused in #17) | New "listen while working" turned the mic on/off between her sentences and every few seconds, and room noise was taken as a new command, cancelling the job | Feature removed. While she works the mic stays off; a new command is still taken during a yes/no question. Test `micStaysOffWhileSheWorks` | Mic behaviour changes need owner OK + a test; no new feature ships without the full test run (`scripts/install.sh`) |
 
+| 21 | 2026-12-02 | **Mic still flicking on/off, phrases missed** (after #20) | While listening to silence she restarted the mic every 8 s (from the #6 fix); each restart left a deaf gap. Found in the macOS audio log (mic on/off at :44, :52, :00, :09, :17…) | Silence now just resets the counter on the same running mic; the mic starts once per listen. Tests `silenceDoesNotRestartTheMic`, `silenceKeepsListeningUntilRightShift` (hears speech after 2 s quiet) | Check the macOS audio log (`/usr/bin/log`, not zsh's `log`) before guessing; "keep listening" must never mean "restart the mic" |
+
 ## Open (not fixed yet)
 
 - `look` (screenshots) fails every time in the installed app: Screen Recording permission resets after each rebuild because the app is signed ad-hoc. Fix: stable signing identity.

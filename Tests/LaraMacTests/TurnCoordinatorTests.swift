@@ -35,11 +35,15 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
 }
 
 @MainActor @Test func silenceKeepsListeningUntilRightShift() async {
-    let (c, mic, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    // Two seconds of silence (well past the give-up time), then the owner speaks: she still hears it,
+    // on the same mic start.
+    let brain = FakeBrain(events: [.text("Hi.")])
+    let (c, mic, _, _) = make(utterances: 1, transcripts: ["hello"], brain: brain)
+    mic.leadingQuiet = 20
     c.summon()
-    await waitUntil { mic.starts >= 3 }
-    #expect(mic.starts >= 3)
-    #expect(c.state == .listening)
+    await waitUntil { brain.asked == ["hello"] }
+    #expect(brain.asked == ["hello"])
+    #expect(mic.starts >= 1)
     c.toggle()   // Right Shift turns her off
     #expect(c.state == .hidden)
 }
@@ -194,4 +198,14 @@ private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
     try? await Task.sleep(for: .milliseconds(700))
     #expect(mic.starts == startsWhenBusy)
     #expect(brain.asked == ["play some music"] && !brain.cancelled)
+}
+
+// Owner report (BUGS #21): the mic switched off and on every 8 s while she listened to silence, and words
+// spoken at that moment were lost. Silence must not restart the mic.
+@MainActor @Test func silenceDoesNotRestartTheMic() async {
+    let (c, mic, _, _) = make(utterances: 0, transcripts: [], brain: FakeBrain(events: []))
+    c.summon()
+    try? await Task.sleep(for: .milliseconds(400))
+    #expect(mic.starts == 1)
+    #expect(c.state == .listening)
 }
