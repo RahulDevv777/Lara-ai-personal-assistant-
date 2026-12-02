@@ -39,8 +39,6 @@ public final class TurnCoordinator: ObservableObject {
                                                "thank you", "thanks", "thanks for watching", "thank you for watching", "music"]
     /// Bumped whenever Lara is stopped: anything from the stopped turn may no longer speak.
     private var turnID = 0
-    /// Noise-only utterances in a row; two mean a noisy room, so Lara hides instead of looping.
-    private var ignoredInRow = 0
 
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
                 idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil) {
@@ -52,7 +50,7 @@ public final class TurnCoordinator: ObservableObject {
 
     public func summon() {
         guard state == .hidden || state == .idle || isError else { return }
-        session += 1; ignoredInRow = 0
+        session += 1
         heard = ""; reply = ""; chips = []
         startListening()
     }
@@ -125,7 +123,8 @@ public final class TurnCoordinator: ObservableObject {
                     self.transcribe(samples, session: s)
                     return
                 case .gaveUp?:
-                    self.rest()
+                    // Nothing said for a while: keep listening until Right Shift turns her off.
+                    self.startListening()
                     return
                 default: break
                 }
@@ -160,12 +159,7 @@ public final class TurnCoordinator: ObservableObject {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let bare = text.lowercased().filter { $0.isLetter || $0 == "_" || $0 == " " }
             .split(separator: " ").joined(separator: " ")
-        if Self.fillers.contains(bare) {
-            ignoredInRow += 1
-            if ignoredInRow >= 2 { ignoredInRow = 0; rest() } else { startListening() }
-            return
-        }
-        ignoredInRow = 0
+        if Self.fillers.contains(bare) { startListening(); return }
         if ControlWord.detect(text, awaitingAnswer: false) == .stop {
             Task { await self.stopTalking() }
             return

@@ -13,9 +13,8 @@ struct OverlayView: View {
         HStack(alignment: .bottom, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 if let s = model.status { Text(s).font(.caption).foregroundStyle(.secondary) }
-                if lara.state == .idle {
-                    Text("Say \"Hey \(model.config.persona.name)\" or click me to talk. Right Shift closes me.")
-                        .font(.caption).foregroundStyle(.secondary)
+                if lara.state == .listening && lara.reply.isEmpty {
+                    Text("I'm listening. Tap Right Shift to turn me off.").font(.caption).foregroundStyle(.secondary)
                 }
                 if !lara.heard.isEmpty {
                     Text(lara.heard).font(.callout).foregroundStyle(.secondary).lineLimit(2)
