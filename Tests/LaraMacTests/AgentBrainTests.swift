@@ -17,3 +17,13 @@ import LaraCore
     #expect(t.map(\.role) == [.user, .assistant])
     #expect(t.first?.text == "b")
 }
+
+@Test func oldToolResultsAreShortenedInHistory() {
+    let big = String(repeating: "Button Save. ", count: 1000)
+    let m = ChatMessage.toolResult(callID: "c1", name: "inspect", result: .ok(big))
+    let kept = AgentBrain.forHistory(m)
+    #expect(kept.text.count < 1000)
+    #expect(kept.toolCallID == "c1" && kept.role == .tool)
+    let small = ChatMessage.toolResult(callID: "c2", name: "open", result: .ok("Opened Notes."))
+    #expect(AgentBrain.forHistory(small) == small)
+}

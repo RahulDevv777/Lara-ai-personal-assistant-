@@ -183,3 +183,37 @@ private func toolText(_ m: ScriptedModel, request: Int) -> String {
     #expect(ran.get().isEmpty)
     #expect(toolText(m, request: 1) == "Skipped: an earlier step was declined.")
 }
+
+// MARK: a model that never answers (owner report: Lara stuck "thinking" forever)
+
+/// Opens a stream and then says nothing, ever, until cancelled.
+final class SilentModel: ModelClient, @unchecked Sendable {
+    let providerID = "silent"
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelEvent, Error> {
+        AsyncThrowingStream { c in
+            let t = Task { try? await Task.sleep(for: .seconds(3600)); c.finish() }
+            c.onTermination = { _ in t.cancel() }
+        }
+    }
+}
+
+@Test func silentModelTimesOutInsteadOfHangingForever() async {
+    var limits = LoopLimits(); limits.stepTimeout = .milliseconds(200)
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ref)), client: { _ in SilentModel() }, registry: ToolRegistry([]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), limits: limits)
+    let started = Date()
+    let out = await run(l)
+    #expect(Date().timeIntervalSince(started) < 5)
+    if case .failed = out.status {} else { Issue.record("expected failed, got \(out.status)") }
+}
+
+@Test func silentModelHandsOverToTheBackup() async {
+    let backup = ModelRef("fake:b")!
+    var limits = LoopLimits(); limits.stepTimeout = .milliseconds(200)
+    let good = ScriptedModel(steps: [[.success(.text("Here you go"))]])
+    let l = AgentLoop(router: Router(config: RoutingConfig(main: ref, fallbacks: [backup])),
+                      client: { $0 == backup ? good as ModelClient : SilentModel() }, registry: ToolRegistry([]),
+                      gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), limits: limits)
+    let out = await run(l)
+    #expect(out.status == .completed && out.finalText == "Here you go")
+}

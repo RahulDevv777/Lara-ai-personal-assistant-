@@ -34,10 +34,20 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let out = await loop.run(system: system, history: past, user: user, turn: n, onEvent: onEvent)
         lock.withLock {
-            history += out.messages.map(Self.withoutImages)
+            history += out.messages.map(Self.forHistory)
             history = Self.trimmed(history, max: maxHistory)
         }
         return out
+    }
+
+    /// What a message keeps once its turn is over: no screenshots, and long tool results (whole windows
+    /// read by `inspect`) cut short, so later questions don't send ever-bigger requests and stall the model.
+    static func forHistory(_ m: ChatMessage) -> ChatMessage {
+        var copy = withoutImages(m)
+        let limit = 600
+        guard m.role == .tool, copy.text.count > limit else { return copy }
+        copy.parts = [.text(String(copy.text.prefix(limit)) + " …[cut; ask again to re-read]")]
+        return copy
     }
 
     static func withoutImages(_ m: ChatMessage) -> ChatMessage {

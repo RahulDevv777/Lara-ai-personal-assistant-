@@ -30,6 +30,9 @@ public struct LoopLimits: Sendable {
     public var maxToolCalls = 40
     public var maxRepeats = 3
     public var maxResultChars = 12_000
+    /// How long a model may stay silent before Lara gives up on it and tries the backup.
+    /// Once it has started answering it gets three times this in all.
+    public var stepTimeout: Duration = .seconds(45)
     public init() {}
 }
 
@@ -69,18 +72,39 @@ public struct AgentLoop: Sendable {
                 let ref = candidates[i]
                 guard let model = client(ref) else { i += 1; continue }
                 let request = ModelRequest(model: ref.model, system: system, messages: history + new, tools: registry.declarations)
-                var spoke = false
+                let got = StepSoFar()
+                let limit = limits.stepTimeout
                 do {
-                    for try await e in model.stream(request) {
-                        switch e {
-                        case .text(let t): spoke = true; text += t; onEvent(.text(t))
-                        case .toolCall(let c): spoke = true; calls.append(c)
-                        case .usage(let i, let o): NSLog("[lara] usage in=%d out=%d", i, o)
-                        case .finished(let reason): NSLog("[lara] model %@ finished: %@ (text %d chars, %d calls)", ref.description, reason, text.count, calls.count)
+                    // A model that goes quiet must not keep Lara "thinking" forever.
+                    let finished = try await withThrowingTaskGroup(of: Bool.self) { g in
+                        g.addTask {
+                            for try await e in model.stream(request) {
+                                switch e {
+                                case .text(let t): got.add(text: t); onEvent(.text(t))
+                                case .toolCall(let c): got.add(call: c)
+                                case .usage(let i, let o): NSLog("[lara] usage in=%d out=%d", i, o)
+                                case .finished(let reason): NSLog("[lara] model %@ finished: %@", ref.description, reason)
+                                }
+                            }
+                            return true
                         }
+                        g.addTask {
+                            try await Task.sleep(for: limit)
+                            if got.spoke { try await Task.sleep(for: limit * 2) }
+                            return false
+                        }
+                        let r = try await g.next() ?? false
+                        g.cancelAll()
+                        return r
+                    }
+                    (text, calls) = (got.text, got.calls)
+                    if !finished {
+                        NSLog("[lara] model %@ timed out", ref.description)
+                        throw ProviderError.network("No answer in time.")
                     }
                     break
                 } catch {
+                    let spoke = got.spoke
                     if error is CancellationError || Task.isCancelled { return stopped("Stopped.") }
                     let name = ref.provider
                     let pe = error as? ProviderError
@@ -289,4 +313,15 @@ private final class Race: @unchecked Sendable {
         ts.forEach { $0.cancel() }
         c?.resume(returning: r)
     }
+}
+
+/// What a model has said so far in one step; shared with the timer that watches it.
+final class StepSoFar: @unchecked Sendable {
+    private let lock = NSLock()
+    private var t = "", c: [ToolCall] = [], s = false
+    var text: String { lock.withLock { t } }
+    var calls: [ToolCall] { lock.withLock { c } }
+    var spoke: Bool { lock.withLock { s } }
+    func add(text: String) { lock.withLock { t += text; s = true } }
+    func add(call: ToolCall) { lock.withLock { c.append(call); s = true } }
 }

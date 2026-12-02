@@ -1,0 +1,25 @@
+# Lara bug log
+
+Every bug found, what caused it, and the rule that stops it coming back.
+Read this before changing anything. Add to it; never delete entries.
+
+| # | Date | Bug (what the owner saw) | Root cause | Fix | Rule to keep |
+|---|------|--------------------------|------------|-----|--------------|
+| 1 | 2026-12-02 | Gemini keys rejected (401) | Keys starting "AQ." are a Google-side problem | Switched to NVIDIA | Probe a key before building on it |
+| 2 | 2026-12-02 | sherpa-onnx wouldn't build | Duplicate module map in the package | FluidAudio (Kokoro) + Apple wake word | Build a dependency alone before adopting it |
+| 3 | 2026-12-02 | Lara read a backup-codes file | Secret rules matched folders, not file names | PathRules block secret-looking names | Any new file tool goes through PathRules |
+| 4 | 2026-12-02 | Lara kept talking after Stop | Speech queued from an old turn | turnID guard on speech | Every async callback checks it's still the current turn |
+| 5 | 2026-12-02 | Voice choppy, sentences cut off | Tiny clips + short end-of-speech silence | Join clips up to 300 chars, endSilence 1.6 s | Don't shorten endSilence; test with long answers |
+| 6 | 2026-12-02 | Stopped listening after 2–3 questions (first time) | Listener not restarted after a turn | Continuous listening loop | Test many turns in a row, not one |
+| 7 | 2026-12-02 | Adaptive noise floor broke instant speech | Floor learned the owner's voice as noise | Reverted | Don't auto-tune the mic threshold |
+| 8 | 2026-12-02 | Risky button checked by the model's words, not the real one | Risk judged before finding the control | Check risk on the matched control; Return/click-at ask first | Judge safety on what will really happen |
+| 9 | 2026-12-02 | Password apps reachable as "front" | Name check only | Block by bundle id on the real app | Check the app actually found, every step |
+| 10 | 2026-12-02 | A script emptied HandsTools.swift | Opened file for writing before reading it | Rewrote the file | Read first, then write; use Edit, not scripts |
+| 11 | 2026-12-02 | **Stuck "thinking" forever after 2–3 questions** (Safari after Notes) | No time limit on a model answer, and each question sent bigger history (whole windows from `inspect`, 12k chars each) so the free model went silent | 45 s silence limit, then try the backup model; old tool results cut to 600 chars in history | Every network wait has a deadline; history must not grow without bound |
+
+## Open (not fixed yet)
+
+- `look` (screenshots) fails every time in the installed app: Screen Recording permission resets after each rebuild because the app is signed ad-hoc. Fix: stable signing identity.
+- Notes: "click New Note" by words sometimes misses; she then retries with slightly different words.
+- Kokoro voice still sounds flat.
+- Saying "stop" while she talks doesn't work (mic is off while speaking); use Right Shift.
