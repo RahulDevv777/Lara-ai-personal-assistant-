@@ -90,7 +90,7 @@ people. "Forget that" removes it.
 
 1. **M4.1 Told facts:** remember, list, replace, forget; facts used in answers.
 2. **M4.2 Learning on her own:** with the rules in §3, and the stop/start control.
-3. **M4.3 Task know-how.**
+3. **M4.3 Task know-how.** (Moved later on 2026-12-03; M4.3 is now lists and reminders.)
 
 ## 8. Not changed, not included
 

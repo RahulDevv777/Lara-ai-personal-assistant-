@@ -16,10 +16,11 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
   Learning improvements pushed 2026-12-03; push only when the owner asks.
 
 ### Next steps, in order
-1. Check learning from real use (a lofi "often" fact, no wrong or odd facts). Fix only what is wrong.
-2. Owner (2026-12-03): "let's do all step by step". Proposed order, one at a time, each installed and checked:
-   lists and reminders with snooze → morning briefing → notes folder → task shortcuts and skills → background and
-   scheduled jobs → focus mode and long-conversation tidy-up. Then M5, M6. Step 1's design waits for the owner's OK.
+1. **M4.3 lists and reminders: installed 02:50 (`f6def54`), waiting for the owner's check** (sheet in
+   `docs/verification/m4.md`). Don't start the next step before the owner says this one is OK.
+2. Then, one at a time: morning briefing → notes folder → task shortcuts and skills → background and scheduled jobs →
+   focus mode and long-conversation tidy-up. Then M5, M6.
+3. Check learning from real use at the start of the next session (BUG-18, 19, 21).
 
 ### Open source readiness (owner's goal, 2026-12-03; not started)
 Missing today: a README, a licence, a one-command install that works on someone else's Mac (the build needs the
@@ -72,7 +73,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: M4.1 accepted; M4.2 installed, waiting for the owner's check
+## M4 — Memory and doing things on her own — 🔶 NOW: M4.3 lists and reminders installed, waiting for the owner's check
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
