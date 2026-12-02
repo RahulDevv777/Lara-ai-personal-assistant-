@@ -93,6 +93,8 @@ now always signs with it, never ad-hoc, and fails if the built app has no certif
 Checked: `build/Lara.app` → `identifier "ai.lara.app" and certificate leaf = H"0e67a5eb…"`; the installed app is still
 the ad-hoc `cdhash` one. The first install with it should need permissions granted once more; checklist R6 and
 M9 on the install after that prove they stay. Don't delete or recreate the certificate: a new one resets them again.
+**Installed 2026-12-02 23:35** (`6f8f762`). Not yet FIXED: the owner has to grant permissions once, and the next
+install must show they stayed.
 
 ## BUG-03 — Speech model (WhisperKit) re-downloads / fails at launch — FIXED (installed 2026-12-02: loaded offline, 0 huggingface requests; first load 177 s)
 

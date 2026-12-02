@@ -8,7 +8,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ## ▶ WHERE WE STOPPED (2026-12-02, about 11:30 PM)
 
 - **Current milestone: M2 (hands) — being re-checked on the owner's Mac.**
-- Installed on the Mac: commit `b883ad0`. Mic locked as git tag `mic-locked-v1`.
+- Installed on the Mac: commit `6f8f762` (same app code as `b883ad0`, new signature). Mic locked as git tag `mic-locked-v1`.
 - Last evidence: Lara was used by voice at 11:19 PM and 11:23 PM. "Look at the screen" **failed** both times:
   *Screen Recording permission is off* (the reinstall reset it, BUG-02).
 - Not yet done: the M2 voice tests (`docs/verification/m2.md`).
@@ -16,7 +16,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ### Next steps, in order
 1. Owner turns Screen Recording and Accessibility back on for Lara (steps in `docs/verification/m2.md`).
 2. Owner says the M2 test commands; results go in that file.
-3. BUG-02: certificate "Lara Dev" added with the owner's OK; builds sign with it. **Not installed yet.**
+3. BUG-02: certificate "Lara Dev" added with the owner's OK; builds sign with it. **Installed 2026-12-02 23:35** (`6f8f762`).
    At the next install the owner grants permissions once more; check R6 and M9.
 4. Fix only what failed in M2, one bug at a time.
 5. M2 all pass and the owner says yes → start checking M3.
