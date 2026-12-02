@@ -37,7 +37,7 @@ public struct MacDriver: AppDriver {
                 w = first
             }
         }
-        guard let w else { throw HandsError("\(a.localizedName ?? target) has no window open.") }
+        guard let w else { throw NoWindowError(app: a.localizedName ?? target) }
         return (a.localizedName ?? target, AXNode(w as! AXUIElement))
     }
 

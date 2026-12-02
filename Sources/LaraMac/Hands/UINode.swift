@@ -32,6 +32,12 @@ public struct UIControl: Sendable, Equatable {
     public let secure: Bool
 }
 
+/// The app is running but has no window (BUG-14). Only this error lets a key press go ahead.
+public struct NoWindowError: LocalizedError {
+    public let app: String
+    public var errorDescription: String? { "\(app) has no window open." }
+}
+
 public struct HandsError: LocalizedError {
     public let errorDescription: String?
     public init(_ message: String) { errorDescription = message }

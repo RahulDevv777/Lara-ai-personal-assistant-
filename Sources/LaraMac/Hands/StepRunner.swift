@@ -65,6 +65,14 @@ public struct StepRunner: Sendable {
     static let fieldRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"]
     static let pickerRoles: Set<String> = ["AXPopUpButton", "AXComboBox", "AXMenuButton"]
 
+    /// The window, allowing about a second for one to appear (app still starting, or a new one just asked for).
+    private func windowSoon(_ target: String) async throws -> (app: String, root: UINode) {
+        for _ in 0..<5 {
+            do { return try await driver.window(target) } catch is NoWindowError { try await Task.sleep(for: .milliseconds(200)) }
+        }
+        return try await driver.window(target)
+    }
+
     /// `approvedRisky`: the owner already said yes to risky clicks for this batch. Without it, a step whose
     /// actual target turns out to be risky (words "Now" landing on "Buy Now") is refused.
     public func run(_ steps: [Step], target: String, approvedRisky: Bool = false, allowSend: Bool = false) async -> ToolResult {
@@ -84,7 +92,25 @@ public struct StepRunner: Sendable {
         for step in steps {
             if Task.isCancelled { return await finish(.failed, "stopped by the owner.") }
             let window: (app: String, root: UINode)
-            do { window = try await driver.window(target) } catch { return await finish(.failed, error.localizedDescription) }
+            do {
+                window = try await windowSoon(target)
+            } catch let none as NoWindowError where step.kind == .key || step.kind == .wait {
+                // BUG-14: an app can open with no window; the key that makes one (or a pause) still runs.
+                app = none.app
+                if step.kind == .wait {
+                    try? await Task.sleep(for: .seconds(min(max(step.seconds ?? 1, 0), 5)))
+                    done.append("waited")
+                    continue
+                }
+                guard let combo = step.key, KeyCombo.parse(combo) != nil else { return await finish(.failed, "I don't know the key \"\(step.key ?? "")\".") }
+                // Coming to the front re-checks that the app isn't off limits.
+                guard await driver.bringToFront(app) else { return await finish(.failed, "\(app) isn't in front, so I didn't type or click there.") }
+                do { try await driver.key(combo) } catch { return await finish(.failed, error.localizedDescription) }
+                done.append("pressed \(combo)")
+                continue
+            } catch {
+                return await finish(.failed, error.localizedDescription)
+            }
             app = window.app
             let found = UITree.collect(from: window.root)
             let nearFrames = step.near.flatMap { n in found.controls.filter { TextMatch.normal($0.0.text).contains(TextMatch.normal(n)) }.compactMap(\.0.frame) } ?? []

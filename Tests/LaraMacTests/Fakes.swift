@@ -147,12 +147,18 @@ final class FakeNode: UINode, @unchecked Sendable {
 final class FakeDriver: AppDriver, @unchecked Sendable {
     var trees: [FakeNode]
     var front = true
+    /// An app that has no window until a key is pressed (BUG-14).
+    var noWindowUntilKey = false
+    /// What reading the window throws, when set (a blocked app, permission off).
+    var windowError: Error?
     var visionPoint: CGPoint?
     var visionText = "Subscribe"
     private(set) var keys: [String] = [], typed: [String] = [], clicks: [CGPoint] = []
     private var served = 0
     init(_ trees: [FakeNode]) { self.trees = trees }
     func window(_ target: String) async throws -> (app: String, root: UINode) {
+        if let windowError { throw windowError }
+        if noWindowUntilKey && keys.isEmpty { throw NoWindowError(app: "TextEdit") }
         let t = trees[min(served, trees.count - 1)]; served += 1
         return ("Mail", t)
     }

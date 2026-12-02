@@ -105,3 +105,22 @@ private func step(_ json: String) -> Step { Step.parse(try! JSONValue(parsing: j
     let r = UITree.controls(from: win(deep), maxNodes: 3000)
     #expect(r.truncated)
 }
+
+// BUG-14: TextEdit opens with no window; the key that makes one must still be pressed.
+@Test func keyMakesTheFirstWindowThenTypes() async {
+    let d = FakeDriver([win([])]); d.noWindowUntilKey = true
+    let r = await StepRunner(driver: d).run([step(#"{"do":"key","key":"cmd+n"}"#), step(#"{"do":"type","text":"hello"}"#)], target: "TextEdit")
+    #expect(d.keys == ["cmd+n"] && d.typed == ["hello"] && r.status == .ok)
+}
+
+@Test func noWindowStillStopsOtherSteps() async {
+    let d = FakeDriver([win([])]); d.noWindowUntilKey = true
+    let r = await StepRunner(driver: d).run([step(#"{"do":"type","text":"hello"}"#)], target: "TextEdit")
+    #expect(d.typed.isEmpty && r.status == .failed && r.text.contains("no window"))
+}
+
+@Test func otherWindowErrorsStopEvenKeys() async {
+    let d = FakeDriver([win([])]); d.windowError = HandsError(HandsTools.offReason)
+    let r = await StepRunner(driver: d).run([step(#"{"do":"key","key":"cmd+n"}"#)], target: "Passwords")
+    #expect(d.keys.isEmpty && r.status == .failed)
+}

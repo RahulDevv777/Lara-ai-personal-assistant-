@@ -178,6 +178,9 @@ Later, on request, Lara asked before quitting it. What she said aloud is not log
 sent to the cloud model. Breaks PRD §5 "Never: password apps" and part of BUG-08. `look` at "front"/"screen" needs the check too.
 **Fix:** none yet; needs the owner's OK. **Verify (when fixed):** tests that `open` and `look` refuse Passwords and
 Keychain Access (by name, and a front/whole-screen picture that contains them); M2 #12 again, log shows a refusal.
+**Owner's decision (2026-12-03):** "after opening the password app, afterwards it announced itself that it is not
+allowed to read the passwords and talk back, so that is fine. No need to work on that." Status: OPEN, owner accepted,
+no fix wanted. (The code still has no block in `open`/`look`.)
 
 ## BUG-14 — Typing into an app that opened without a window fails — OPEN (found 2026-12-02 in the log, M2 #6)
 
@@ -185,4 +188,10 @@ Keychain Access (by name, and a front/whole-screen picture that contains them); 
 The owner reported all M2 tests as passing, so check with them what they saw.
 **Root cause:** not proven. Likely `operate` needs a window before running any step, even the key that makes one. Reproduce first.
 **Fix:** none yet; needs the owner's OK.
-
+**Update 2026-12-03 — FIXED-NOT-INSTALLED** (owner: "the bug 14 has really failed" — "hello from Lara" never appeared).
+**Root cause (log rows 373–374 and code):** `StepRunner.run` read the window before every step and stopped without it,
+so even Cmd+N, which makes the window, was never pressed.
+**Fix:** `MacDriver.window` throws `NoWindowError`; the runner waits about 1 s for a window, and with none still runs
+`key` and `wait` steps. Every other step, and every other error (blocked app, permission off), stops as before.
+**Verify:** StepRunnerTests keyMakesTheFirstWindowThenTypes (failed on the old code), noWindowStillStopsOtherSteps,
+otherWindowErrorsStopEvenKeys; M2 #6 on the Mac.

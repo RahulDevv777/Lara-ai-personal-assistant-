@@ -5,18 +5,19 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-02, after the owner's M2 check)
+## ▶ WHERE WE STOPPED (2026-12-03)
 
-- **M2 (hands): accepted by the owner** (all 12 tests, "super smooth"). Record: `docs/verification/m2.md`.
-- Installed on the Mac: commit `6f8f762` (version 0.1.0). Mic locked as git tag `mic-locked-v1`.
-- Open from the logs: BUG-13 (password apps can be opened/looked at), BUG-14 (TextEdit with no window).
-- BUG-02: installed with the stable signature; proven only when the next install keeps permissions (R6, M9).
-- Git: no remote was set up yet; pushing needs the owner's GitHub repository link.
+- **M2 (hands): accepted by the owner.** BUG-14 (#6, TextEdit) did fail and is now fixed; re-check it.
+- BUG-13: owner accepted her spoken refusal; no fix wanted.
+- **Current milestone: M3 (work)** — fully unchecked on the owner's Mac. Test sheet: `docs/verification/m3.md`.
+- Mic locked as git tag `mic-locked-v1`.
+- BUG-02: proven only if this install keeps the permissions.
 
 ### Next steps, in order
-1. Push to the owner's GitHub (`git push -u origin main --tags`).
-2. Owner decides on BUG-13 and BUG-14 (recommended: fix BUG-13 before M3, since M3 adds more apps).
-3. **Next milestone: M3 (work).** Start with the owner live checks in `docs/verification/m3.md`.
+1. Install the BUG-14 fix and check permissions stayed.
+2. Push `main` and the `mic-locked-v1` tag to the owner's GitHub (needs the repository link). No old milestone branches.
+3. Owner runs the M3 sheet. Fix only what fails, one at a time.
+4. M3 all pass and the owner says so → M4.
 
 ### Files involved
 | Area | Files | May change? |
@@ -56,7 +57,7 @@ Record: `docs/verification/m1.md`.
 Read any app's window, click by visible words, fill fields, menus, scroll, keys, type; risky clicks ask.
 Built and tested in code. Checked on the owner's Mac 2026-12-02: `docs/verification/m2.md`.
 
-## M3 — Work — 🔶 NEXT: built, not yet checked on the Mac
+## M3 — Work — 🔶 NOW: built, being checked on the Mac
 
 Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsApp, Slack; only email asks.
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
