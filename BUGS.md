@@ -228,3 +228,5 @@ main thread; macOS stops the app (`dispatch_assert_queue_fail`). Runs for every 
 it did not crash every time.
 **Fix:** none yet; needs the owner's OK (proposed: do that one read on the main thread). **Verify:** a test or checklist
 step pressing shortcuts repeatedly; no new Lara report in `~/Library/Logs/DiagnosticReports`.
+**Owner's OK (2026-12-03):** "fix the bug 16, but do not change anything in the architecture or anything that is working."
+**Plan:** only `MacDriver.usLayout()`: run it on the main thread. Key table, US-layout refusal and the rest unchanged.
