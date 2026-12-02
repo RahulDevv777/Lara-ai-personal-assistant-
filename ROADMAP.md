@@ -5,16 +5,17 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03, about 1:45 AM)
+## ▶ WHERE WE STOPPED (2026-12-03, about 2:00 AM)
 
 - **M4.1 (told facts): accepted by the owner** ("All 10 passed").
-- **M4.2 (learning on her own): installed 01:40 (`d09134a`), waiting for the owner's check** (`docs/verification/m4.md`).
+- **M4.2 (learning on her own): installed 01:40 (`d09134a`), not accepted yet.** The owner reported 8/8, but the stored
+  data shows repeat counting, "stop learning" and a "remember" did not take effect (BUG-18, BUG-19).
 - BUG-16 fix installed 01:00; no new crash report since. Mic locked as git tag `mic-locked-v1`.
 - GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
   Commits since the last push are local only.
 
 ### Next steps, in order
-1. Owner runs the M4.2 sheet. Fix only what fails.
+1. With the owner's OK: BUG-17 (log only), then BUG-18, then BUG-19; re-check M4.2 #3–#6.
 2. **M4.3 task know-how** (how a repeated task was done, as hints only, never replayed).
 3. Other M4 parts: lists and reminders, briefing, notes folder, skills, background jobs, focus mode.
 

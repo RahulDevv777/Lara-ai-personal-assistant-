@@ -241,3 +241,23 @@ run). Test: keyboardLayoutCanBeAskedFromABackgroundTask. After install: no new c
 was done" hard to check.
 **Root cause:** `AgentLoop.runCalls`, the `.done` path sends screen events but never calls `log.record`.
 **Fix:** none yet; needs the owner's OK.
+
+## BUG-18 — Repeated requests are not counted as the same one — OPEN (found 2026-12-03 in memory.sqlite)
+**Symptom:** the same song request made three times never became "Often asks…". The owner reported the test as passed;
+an answer given from the conversation can look the same.
+**Root cause (stored counts):** `MemoryStore.noteRequest` keys on the exact words. Speech-to-text wrote "song",
+"songs" and "lofis", so there were three separate entries counted once each.
+**Fix:** none yet; needs the owner's OK (proposed: ignore plural "s" and count near-identical requests together, with a
+test using those three variants). **Verify:** M4.2 sheet #3 and #4, checked in memory.sqlite. M4.3 builds on this count.
+
+## BUG-19 — "Stop learning" and "Remember that…" left nothing saved in the M4.2 check — OPEN (found 2026-12-03 in the log)
+**Symptom:** no `stop_learning`, `start_learning` or second `remember` call is in the activity log, no such setting or
+fact is in memory.sqlite, and a request made after "stop learning" was still counted. Reported as passed.
+**Root cause:** not known. Either she answered without calling the memory tool, the call was refused unlogged (BUG-17),
+or the sentence was not said or heard as written.
+**Fix:** none yet. Fix BUG-17 first (log only) so this can be seen. **Verify:** M4.2 sheet #5 and #6, with the setting
+and the fact visible in memory.sqlite.
+
+## BUG-20 — A click step ran for 73 seconds until "Stopped." — OPEN, to confirm (seen 2026-12-03 01:47:56 in the log)
+**Symptom:** an `operate` call with two `click_text` steps in Safari did not finish; it ended when the next request
+began. The owner has not reported it. **Root cause:** not looked into. **Fix:** none.
