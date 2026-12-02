@@ -1,0 +1,102 @@
+import Foundation
+
+public enum ProviderKind: String, Codable, Sendable { case gemini, openAICompatible }
+
+public struct ProviderConfig: Codable, Sendable, Equatable {
+    public var id: String
+    public var kind: ProviderKind
+    public var baseURL: URL?
+    public var label: String
+
+    public init(id: String, kind: ProviderKind, baseURL: URL? = nil, label: String) {
+        self.id = id; self.kind = kind; self.baseURL = baseURL; self.label = label
+    }
+}
+
+/// Everything the owner can set, saved as JSON. Keys are never stored here (see `KeyStore`).
+public struct LaraConfig: Codable, Sendable, Equatable {
+    public var providers: [ProviderConfig]
+    public var routing: RoutingConfig
+    public var persona: PersonaSettings
+    public var safety: SafetySettings
+    /// Model check results, keyed by "provider:model".
+    public var probes: [String: ProbeResult]
+
+    public init(providers: [ProviderConfig], routing: RoutingConfig, persona: PersonaSettings, safety: SafetySettings, probes: [String: ProbeResult] = [:]) {
+        self.providers = providers; self.routing = routing; self.persona = persona; self.safety = safety; self.probes = probes
+    }
+
+    public static let defaults = LaraConfig(
+        providers: [
+            ProviderConfig(id: "gemini", kind: .gemini, label: "Google AI Studio"),
+            ProviderConfig(id: "nvidia", kind: .openAICompatible, baseURL: URL(string: "https://integrate.api.nvidia.com/v1"), label: "NVIDIA"),
+            ProviderConfig(id: "ollama", kind: .openAICompatible, baseURL: URL(string: "http://127.0.0.1:11434/v1"), label: "Local (Ollama)"),
+        ],
+        routing: RoutingConfig(main: ModelRef("gemini:gemini-flash-latest")),
+        persona: PersonaSettings(),
+        safety: SafetySettings())
+
+    /// Missing fields (an older file) take their defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = LaraConfig.defaults
+        providers = try c.decodeIfPresent([ProviderConfig].self, forKey: .providers) ?? d.providers
+        routing = try c.decodeIfPresent(RoutingConfig.self, forKey: .routing) ?? d.routing
+        persona = try c.decodeIfPresent(PersonaSettings.self, forKey: .persona) ?? d.persona
+        safety = try c.decodeIfPresent(SafetySettings.self, forKey: .safety) ?? d.safety
+        probes = try c.decodeIfPresent([String: ProbeResult].self, forKey: .probes) ?? [:]
+    }
+
+    /// The saved config, or the defaults when there is no file yet.
+    public static func load(from url: URL) throws -> LaraConfig {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .defaults }
+        return try JSONDecoder().decode(LaraConfig.self, from: Data(contentsOf: url))
+    }
+
+    public func save(to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try e.encode(self).write(to: url, options: .atomic)
+    }
+
+    public static var defaultURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Lara/config.json")
+    }
+
+    public func provider(_ id: String) -> ProviderConfig? { providers.first { $0.id == id } }
+}
+
+/// Where API keys come from. The app uses the Keychain; the command line uses the environment.
+public protocol KeyStore: Sendable {
+    func key(for providerID: String) -> String?
+}
+
+/// Reads `LARA_<PROVIDER>_KEY`, e.g. `LARA_GEMINI_KEY`.
+public struct EnvironmentKeyStore: KeyStore {
+    private let environment: [String: String]
+    public init(environment: [String: String] = ProcessInfo.processInfo.environment) { self.environment = environment }
+    public func key(for providerID: String) -> String? {
+        let v = environment["LARA_\(providerID.uppercased())_KEY"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return v?.isEmpty == false ? v : nil
+    }
+}
+
+public enum Clients {
+    /// A client for this model, or nil when its provider is unknown or needs a key that isn't set.
+    public static func make(_ ref: ModelRef, config: LaraConfig, keys: KeyStore, transport: HTTPTransport) -> ModelClient? {
+        guard let p = config.provider(ref.provider) else { return nil }
+        let key = keys.key(for: p.id)
+        switch p.kind {
+        case .gemini:
+            guard let key else { return nil }
+            return p.baseURL.map { GeminiClient(apiKey: key, transport: transport, baseURL: $0) } ?? GeminiClient(apiKey: key, transport: transport)
+        case .openAICompatible:
+            guard let base = p.baseURL else { return nil }
+            if key == nil && !isLocal(base) { return nil }
+            return OpenAICompatibleClient(providerID: p.id, baseURL: base, apiKey: key, transport: transport)
+        }
+    }
+
+    static func isLocal(_ url: URL) -> Bool { ["127.0.0.1", "localhost", "::1"].contains(url.host ?? "") }
+}
