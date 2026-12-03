@@ -29,7 +29,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    so no speed gain is claimed. BUG-30 (minor) open.
    **M4.9 scheduled jobs: accepted by the owner** (`docs/verification/m4.md`). BUG-32 fixed and accepted. BUG-31
    fixed, installed 21:09, watching. BUG-33 closed (owner: no fix).
-   **Scheduled messages: installed 21:29, waiting for the owner's check** (`docs/verification/m4.md`).
+   **Scheduled messages: setup and cancel seen working; BUG-34, BUG-35 fixed, installed 22:27, waiting for the
+   owner's re-check** (`docs/verification/m4.md`).
    Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
