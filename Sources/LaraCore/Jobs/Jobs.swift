@@ -46,17 +46,21 @@ extension MemoryStore {
     /// Made only from the user's own words, since it will later run with nobody watching.
     @discardableResult
     public func addJob(what: String, time: String, days: String, minutes: Int?, date: String?, turn: Int, now: Date, calendar: Calendar) throws -> Job {
-        let what = what.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        var what = what.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         guard !what.isEmpty else { throw Refused.empty }
-        guard what.count <= Self.maxJob else { throw Refused.tooLong }
         let current = said[turn] ?? ""
         // Anywhere in the sentence: "at six, remind me …" and "set a reminder …" belong to Apple Reminders.
         if current.range(of: #"\bremind(ing)? me\b|\b(a|an|another) reminder\b|\bset (up )?(a |an |some |the )?reminders?\b|^\W*reminder\b"#,
                          options: [.regularExpression, .caseInsensitive]) != nil { throw JobRefused.isReminder }
+        // The model often rewords a job (adds a place, a note). Then their own sentence, less the time, is the job (BUG-32).
+        if !(MemoryFilter.saidByOwner(what, in: current) || MemoryFilter.saidByOwner(what, in: recentWords(turn))) {
+            guard let own = JobWords.own(current, like: what) else { throw Refused.notYourWords }
+            what = own
+        }
+        guard what.count <= Self.maxJob else { throw Refused.tooLong }
         if what.range(of: #"^\W*(send|message|text|whatsapp|email|mail|reply|post|slack)\b|\bsend\b.*\b(message|text|mail|email|whatsapp)\b"#,
                       options: [.regularExpression, .caseInsensitive]) != nil { throw JobRefused.isSend }
         if let why = MemoryFilter.refusal(what) ?? MemoryFilter.refusal(current) { throw Refused.isPrivate(why) }
-        guard MemoryFilter.saidByOwner(what, in: current) || MemoryFilter.saidByOwner(what, in: recentWords(turn)) else { throw Refused.notYourWords }
         let kind = minutes != nil || date?.isEmpty == false ? "once" : (days.isEmpty ? "once" : days.lowercased())
         let next: Date?
         if let minutes { next = (1...1440).contains(minutes) ? now.addingTimeInterval(Double(minutes) * 60) : nil }
@@ -121,13 +125,39 @@ extension MemoryStore {
     }
 }
 
+/// The owner's own sentence with the "when" taken out, to stand in for a job the model reworded.
+enum JobWords {
+    private static let number = #"(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty[ -]?five|forty|sixty|half an|a few|a couple of)"#
+    private static let hour = #"(\d{1,2}([:.]\d{2})?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)"#
+    private static let times = [
+        #"\b(in|after) "# + number + #" ?(minutes?|mins?|hours?)( from now)?\b"#,
+        #"\b"# + number + #" (minutes?|mins?|hours?) (from now|later)\b"#,
+        #"\bat "# + hour + #"( ?(a\.m\.|p\.m\.|am|pm|o'clock))?( (sharp|today|tonight|in the (morning|afternoon|evening)))?(?![\w:])"#,
+        #"\b(every ?day|daily|every (morning|afternoon|evening|night|weekday|weekend)|(on )?(weekdays|weekends)|(every|on) (mon|tues|wednes|thurs|fri|satur|sun)days?( and (mon|tues|wednes|thurs|fri|satur|sun)days?)*|tomorrow(?= at\b))\b"#,
+    ]
+
+    /// Nil unless the sentence said when, and shares a telling word with what the model wanted scheduled.
+    static func own(_ sentence: String, like what: String) -> String? {
+        var s = sentence, timed = false
+        for t in times {
+            while let r = s.range(of: t, options: [.regularExpression, .caseInsensitive]) { s.replaceSubrange(r, with: " "); timed = true }
+        }
+        // "in the morning" is part of the time only once a time was found.
+        s = s.replacingOccurrences(of: #"\bin the (morning|afternoon|evening)\b"#, with: " ", options: [.regularExpression, .caseInsensitive])
+        s = s.replacingOccurrences(of: #"^\W*((hey )?lara\b\W*)?((please|can you|could you|and|then)\b\W*)*"#, with: "", options: [.regularExpression, .caseInsensitive])
+        s = s.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:!?-"))
+        guard timed, s.contains(" "), !Set(MemoryFilter.telling(s)).isDisjoint(with: MemoryFilter.words(what)) else { return nil }
+        return s
+    }
+}
+
 /// Lara's `schedule` tool: things she does at a time and says aloud.
 public enum ScheduleTools {
     public static func make(_ store: MemoryStore, now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .current) -> ToolSpec {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "schedule",
-                description: "Jobs: things you DO at a time and say aloud (give the briefing, check the weather, look something up). Not for \"remind me to …\": that is reminders. A job runs with the owner away, so it can only look things up, read and add notes; never send. add: what is to be done in the owner's own words; time as 08:00 with days (daily, weekdays, weekends, once, or mon,wed), or minutes from now; date 2026-12-05 for one day. list: their jobs. cancel: words from it, or id. last: what recent jobs said.",
+                description: "Jobs: things you DO at a time and say aloud (give the briefing, check the weather, look something up). Not for \"remind me to …\": that is reminders. A job runs with the owner away, so it can only look things up, read and add notes; never send. add: what is to be done in the owner's exact words, adding nothing (no place, no extra step); time as 08:00 with days (daily, weekdays, weekends, once, or mon,wed), or minutes from now; date 2026-12-05 for one day. list: their jobs. cancel: words from it, or id. last: what recent jobs said.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "cancel", "last"]),
                     "what": .string("add: what to do, in their words. cancel: words from the job"),
@@ -144,24 +174,26 @@ public enum ScheduleTools {
                 }
                 switch a["action"]?.stringValue ?? "" {
                 case "add":
+                    // Whatever stops it being scheduled, she must not simply do it now instead.
+                    func refused(_ why: String) -> ToolResult { var r = ToolResult.failed(why); r.only = ["schedule", "reminders"]; return r }
                     do {
                         let j = try await store.addJob(what: what, time: a["time"]?.stringValue ?? "", days: a["days"]?.stringValue ?? "",
                                                        minutes: a["minutes"]?.intValue, date: a["date"]?.stringValue, turn: context.turn, now: now(), calendar: calendar)
                         return .ok("Scheduled \(line(j)). Don't do it now.")
                     } catch MemoryStore.JobRefused.isReminder {
-                        return .failed("Not a job: they asked to be reminded. Use reminders, action add.")
+                        return refused("Not a job: they asked to be reminded. Use reminders, action add.")
                     } catch MemoryStore.JobRefused.isSend {
-                        return .failed("Not scheduled: a job never sends anything, because nobody is there to approve it. Tell them so.")
+                        return refused("Not scheduled: a job never sends anything, because nobody is there to approve it. Tell them so.")
                     } catch MemoryStore.JobRefused.badTime {
-                        return .failed("Not scheduled: give time as 08:00 with days daily, weekdays, weekends, once or mon,wed; or minutes from now.")
+                        return refused("Not scheduled: give time as 08:00 with days daily, weekdays, weekends, once or mon,wed; or minutes from now.")
                     } catch MemoryStore.JobRefused.tooMany {
-                        return .failed("Not scheduled: there are 10 jobs already. Ask which to cancel.")
+                        return refused("Not scheduled: there are 10 jobs already. Ask which to cancel.")
                     } catch MemoryStore.Refused.isPrivate(let why) {
-                        return .failed("Not scheduled: that looks like \(why), and I don't keep those.")
+                        return refused("Not scheduled: that looks like \(why), and I don't keep those.")
                     } catch MemoryStore.Refused.notYourWords {
-                        return .failed("Not scheduled: a job is made only from what the owner says, in their words. Ask them to say it.")
+                        return refused("Not scheduled: a job is made only from what the owner says, in their words. Ask them to say it.")
                     } catch {
-                        return .failed("Not scheduled: say what to do in one short sentence.")
+                        return refused("Not scheduled: say what to do in one short sentence.")
                     }
                 case "list":
                     let all = try await store.jobs(), missed = try await store.takeMissed()

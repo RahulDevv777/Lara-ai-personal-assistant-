@@ -69,6 +69,7 @@ public struct AgentLoop: Sendable {
         var totalCalls = 0
         var ownerSaidNo = false
         let asked = Flag()
+        var held: Set<String>?
         var failStreak = 0
         let clock = ContinuousClock(), started = clock.now
         func overTime() -> Bool { clock.now - started > limits.turnBudget }
@@ -170,7 +171,8 @@ public struct AgentLoop: Sendable {
             totalCalls += calls.count
             if totalCalls > limits.maxToolCalls { return stopBeforeRunning("That took too many steps, so I stopped. Here's where I got to.") }
 
-            let (results, declined) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, asked: asked, onEvent: onEvent)
+            let (results, declined) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, asked: asked, held: held, onEvent: onEvent)
+            for r in results { if let only = r.only { held = Set(only) } }
             if declined { ownerSaidNo = true }
             // Never loop on without answering (BUGS #23): stop when stuck or when it's taking too long.
             failStreak = results.allSatisfy { $0.status == .failed } ? failStreak + 1 : 0
@@ -209,11 +211,14 @@ public struct AgentLoop: Sendable {
 
     /// Runs a step's calls. Neighbouring read-only calls run together; anything that changes things runs
     /// alone, in the order the model gave. Results come back in call order.
-    private func runCalls(_ calls: [ToolCall], turn: Int, sendsAsk: @escaping @Sendable () async -> Bool, asked: Flag,
+    private func runCalls(_ calls: [ToolCall], turn: Int, sendsAsk: @escaping @Sendable () async -> Bool, asked: Flag, held: Set<String>?,
                           onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool) {
         let prepared = calls.map(prepare)
         var results = [ToolResult?](repeating: nil, count: calls.count)
         var declined = false
+        var held = held
+        func isHeld(_ c: ToolCall) -> Bool { held.map { !$0.contains(c.name) } ?? false }
+        let notRun = ToolResult.failed("Not run: it wasn't scheduled, so don't do the task now. Tell them it isn't scheduled and why.")
         var idx = 0
         while idx < calls.count {
             // A run of observe calls goes out together.
@@ -224,15 +229,23 @@ public struct AgentLoop: Sendable {
                     for b in batch {
                         guard case .ready(let spec, let args, _) = prepared[b] else { continue }
                         let call = calls[b]
+                        if isHeld(call) { results[b] = notRun; continue }
                         g.addTask { (b, await self.execute(spec, args, call, turn: turn, onEvent: onEvent)) }
                     }
                     for await (b, r) in g { results[b] = r }
                 }
+                for b in batch where isHeld(calls[b]) { await logNotRun(calls[b], notRun, turn: turn) }
                 continue
             }
             let call = calls[idx]
             if Task.isCancelled {
                 results[idx] = .failed("Not run: stopped.")
+                idx += 1
+                continue
+            }
+            if isHeld(call) {
+                results[idx] = notRun
+                await logNotRun(call, notRun, turn: turn)
                 idx += 1
                 continue
             }
@@ -271,6 +284,7 @@ public struct AgentLoop: Sendable {
                     }
                 }
             }
+            if let only = results[idx]?.only { held = Set(only) }
             idx += 1
         }
         return (results.map { $0 ?? .failed("Not run.") }, declined)

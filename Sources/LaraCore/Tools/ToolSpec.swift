@@ -27,6 +27,8 @@ public struct ToolResult: Sendable, Equatable {
     public var status: ToolStatus
     public var text: String
     public var images: [ImageData]
+    /// Set by a failure that must not be worked around: only these tools may run for the rest of the request.
+    public var only: [String]?
 
     public init(status: ToolStatus, text: String, images: [ImageData] = []) {
         self.status = status; self.text = text; self.images = images

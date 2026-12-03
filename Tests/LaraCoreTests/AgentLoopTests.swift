@@ -63,6 +63,19 @@ private func toolText(_ m: ScriptedModel, request: Int) -> String {
     #expect(out.messages.map(\.role) == [.user, .assistant, .tool, .assistant])
 }
 
+@Test(arguments: [true, false])
+func afterAHoldOnlyTheNamedToolsRun(_ sameStep: Bool) async {
+    let ran = Box<[String]>([])
+    let calls = [call("c1", "schedule"), call("c2", "web_search"), call("c3", "reminders")]
+    let steps = sameStep ? [calls, [.success(.text("Not scheduled."))]] : calls.map { [$0] } + [[.success(.text("Not scheduled."))]]
+    let m = ScriptedModel(steps: steps)
+    let schedule = tool("schedule", risk: .act, ran: ran) { _ in var r = ToolResult.failed("Not scheduled."); r.only = ["schedule", "reminders"]; return r }
+    let (l, _, _) = loop([ref: m], tools: [schedule, tool("web_search", ran: ran), tool("reminders", risk: .act, ran: ran)])
+    let out = await run(l)
+    #expect(ran.get() == ["schedule", "reminders"])
+    #expect(out.messages.contains { $0.role == .tool && $0.text.contains("Not run") })
+}
+
 @Test func declinedOutwardStepIsReported() async {
     let ran = Box<[String]>([])
     let m = ScriptedModel(steps: [[call("c1", "send")], [.success(.text("Okay, not sent."))]])

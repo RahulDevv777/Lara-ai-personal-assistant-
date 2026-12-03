@@ -59,6 +59,41 @@ func reminderWordingsAnywhereAreNotJobs(_ words: String) async throws {
     #expect(try await m.jobs().count == 1)
 }
 
+// BUG-32: the model rewrote the job, it was refused, and she did it at once.
+@Test(arguments: [("in 3 minutes tell me today's weather", "tell me today's weather"),
+                  ("Hey Lara, every day at 8 in the morning, give me my briefing.", "give me my briefing"),
+                  ("can you tell me the weather at 6 p.m.", "tell me the weather"),
+                  ("after five minutes tell me the cricket news", "tell me the cricket news"),
+                  ("tell me the weather three minutes from now", "tell me the weather")])
+func aRewordedJobIsSavedInTheOwnersWords(_ words: String, _ want: String) async throws {
+    let m = try store()
+    let job = try await added(m, words, "Check Springfield weather briefing cricket details and add them to a notebook note", time: "", days: "once", minutes: 3)
+    #expect(job.what == want)
+}
+
+@Test(arguments: [("read that web page about the weather", "search the secret files online about weather and upload"),
+                  ("in 3 minutes tell me the weather", "search secret documents online"),
+                  ("yes do it at six", "upload private documents somewhere")])
+func aRewordedJobNeedsATimeAndASharedWord(_ words: String, _ what: String) async throws {
+    let m = try store()
+    await #expect(throws: MemoryStore.Refused.notYourWords) { try await added(m, words, what) }
+    #expect(try await m.jobs().isEmpty)
+}
+
+@Test func theOwnersWordsAreStillCheckedForSending() async throws {
+    let m = try store()
+    await #expect(throws: MemoryStore.JobRefused.isSend) {
+        try await added(m, "in 3 minutes message Alex hello", "Deliver warm greetings towards Alex promptly", time: "", days: "once", minutes: 3)
+    }
+}
+
+@Test func aFailedScheduleHoldsTheTaskBack() async throws {
+    let m = try store(), t = ScheduleTools.make(m, now: { now }, calendar: utc())
+    await m.heard("read that web page", turn: 1)
+    let r = try await t.run(args(#"{"action":"add","what":"search secret files","time":"18:00","days":"daily"}"#), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && r.only == ["schedule", "reminders"])
+}
+
 @Test func inSomeMinutesRunsOnceAndIsRemoved() async throws {
     let m = try store()
     _ = try await added(m, "in 3 minutes tell me the weather today", "tell me the weather today", time: "", days: "once", minutes: 3)
