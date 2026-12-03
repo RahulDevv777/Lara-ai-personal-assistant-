@@ -360,13 +360,15 @@ so one failed read lasts until quit. Why a read would fail is unknown: the Keych
 **Fix:** none yet (needs the owner's OK): do not remember an empty read, and log the status code, never the key.
 **Verify:** after an install and after the Mac has slept, Settings shows the saved key without a restart.
 
-## BUG-32 — "In 3 minutes, tell me …" is done at once — open (owner and log, 2026-12-03 20:27)
+## BUG-32 — "In 3 minutes, tell me …" is done at once — fixed, installed 2026-12-03 20:39, waiting for the owner (found 20:27)
 **Symptom:** the weather was looked up and spoken immediately; no job was left.
 **Cause:** the model rewrote the job before saving it, adding a place and "add it to a notebook note". `addJob` accepts
 only text mostly made of the owner's words (`MemoryFilter.saidByOwner`), so it refused. The refusal does not stop the
 model from doing the task now, and it did. Earlier tests passed the owner's words unchanged, so this was missed.
-**Fix:** none yet (needs the owner's OK). **Verify:** the same sentence leaves a job and nothing is looked up until
-it is due; a test with a reworded `what`; a refused add is not followed by doing the task.
+**Fix (owner: "Only test 1"):** a reworded job is saved as the owner's own sentence with the time removed; after a
+refused add only `schedule` and `reminders` may run for that request; the job run is given the remembered facts (so
+it knows the town). Tests in `JobTests` and `AgentLoopTests`. **Verify:** the same sentence leaves a job, nothing is
+looked up until it is due, and the weather spoken is for the right town.
 
 ## BUG-33 — A timed request to send a message becomes a one-off Apple reminder — open, minor (log, 2026-12-03 20:30)
 **Symptom:** asked for a daily message at a set time, `reminders` add ran (one time only, next morning); nothing was

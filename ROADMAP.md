@@ -27,7 +27,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    BUG-29 (voice cut off) fixed and accepted.
    **M4.8 shortcuts she learns herself: accepted by the owner.** Not yet seen on the Mac: a task run with a hint,
    so no speed gain is claimed. BUG-30 (minor) open.
-   **M4.9 scheduled jobs: installed 2026-12-03 15:47, waiting for the owner's check** (`docs/verification/m4.md`).
+   **M4.9 scheduled jobs: tests 2–5 reported passed; BUG-32 (test 1) fixed and installed 2026-12-03 20:39, waiting for
+   tests 1 and 6** (`docs/verification/m4.md`). BUG-31 and BUG-33 open (need the owner's OK).
    Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
