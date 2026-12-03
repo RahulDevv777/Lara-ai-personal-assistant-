@@ -12,6 +12,7 @@ public enum MacTools {
             + ScreenTools.make(screen: screen, opener: MacOpener())
             + HandsTools.make(driver: MacDriver(), listWindows: { MacDriver.listWindows() })
             + AppleTools.make(calendar: calendar, contacts: contacts) + NotesMail.make() + SendTools.make(contacts: contacts)
+            + [Briefing.make(calendar: calendar)]
     }
 
     public static var platform: String {
