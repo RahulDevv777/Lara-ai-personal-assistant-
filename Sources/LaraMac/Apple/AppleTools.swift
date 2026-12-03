@@ -56,7 +56,7 @@ public enum AppleTools {
         let rem = ToolSpec(
             declaration: ToolDeclaration(
                 name: "reminders",
-                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give its exact title, and the id if several share it). complete and snooze take an id, or title words when only one matches.",
+                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give its exact title, and the id if several share it). complete and snooze take an id, or title words when only one matches. Not for the daily reminder about pending notes: that is notebook, action evening, alone.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["list", "add", "complete", "snooze", "delete"]),
                     "title": .string("add: what to remember. complete, snooze, delete: which one"),
@@ -89,6 +89,10 @@ public enum AppleTools {
                 switch a["action"]?.stringValue {
                 case "add":
                     guard !title.isEmpty else { return .failed("What should the reminder say?") }
+                    // BUG-26: held in code, so one request can't ring twice.
+                    if Reminders.isAboutPendingNotes(title) {
+                        return .failed("No Apple reminder made: the reminder about pending notes is Lara's own. Use notebook, action evening, with the time as 20:00; if that already worked, nothing else is needed.")
+                    }
                     var list: String?
                     if !wanted.isEmpty { list = try await existing().0 ?? wanted.prefix(1).uppercased() + wanted.dropFirst() }
                     _ = try await calendar.addReminder(title: title, due: due, notes: a["notes"]?.stringValue, list: list)
@@ -162,6 +166,10 @@ public enum AppleTools {
 
 /// Matching what the owner calls a list or a reminder to what is really there.
 enum Reminders {
+    static func isAboutPendingNotes(_ title: String) -> Bool {
+        title.range(of: #"(?i)\bpending\s+notes?\b|\bevening\s+(notes?\s+)?reminder\b"#, options: .regularExpression) != nil
+    }
+
     /// "my shopping list" is the Shopping list.
     static func listName(_ s: String) -> String {
         var words = s.split(separator: " ").map(String.init)

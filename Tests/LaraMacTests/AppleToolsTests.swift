@@ -212,3 +212,18 @@ func addGoesToTheNamedListHoweverItIsSaid(_ said: String) async throws {
     #expect(try await t.run(a(#"{"action":"delete","title":"cups"}"#), ctx).status == .failed && cal.deleted.isEmpty)
 }
 
+
+// BUG-26: the pending-notes reminder is Lara's own; it must not also become an Apple reminder.
+@Test(arguments: ["Pending notes", "check pending note", "Evening notes reminder", "evening reminder"])
+func thePendingNotesReminderIsNotAnAppleReminder(_ title: String) async throws {
+    let cal = FakeCalendar()
+    let r = try await reminders(cal).run(.object(["action": .string("add"), "title": .string(title), "due": .string("2026-12-03T20:00")]), ctx)
+    #expect(cal.addedReminders.isEmpty && r.status == .failed && r.text.contains("notebook"))
+}
+
+@Test(arguments: ["Send the pending invoice", "Buy notebooks", "Evening walk"])
+func ordinaryRemindersAreStillAdded(_ title: String) async throws {
+    let cal = FakeCalendar()
+    _ = try await reminders(cal).run(.object(["action": .string("add"), "title": .string(title)]), ctx)
+    #expect(cal.addedReminders.count == 1)
+}
