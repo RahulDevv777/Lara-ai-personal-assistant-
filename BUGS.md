@@ -359,3 +359,17 @@ there. The Keychain item had not changed since 2026-12-02. Which screen or sente
 so one failed read lasts until quit. Why a read would fail is unknown: the Keychain status code is not logged.
 **Fix:** none yet (needs the owner's OK): do not remember an empty read, and log the status code, never the key.
 **Verify:** after an install and after the Mac has slept, Settings shows the saved key without a restart.
+
+## BUG-32 — "In 3 minutes, tell me …" is done at once — open (owner and log, 2026-12-03 20:27)
+**Symptom:** the weather was looked up and spoken immediately; no job was left.
+**Cause:** the model rewrote the job before saving it, adding a place and "add it to a notebook note". `addJob` accepts
+only text mostly made of the owner's words (`MemoryFilter.saidByOwner`), so it refused. The refusal does not stop the
+model from doing the task now, and it did. Earlier tests passed the owner's words unchanged, so this was missed.
+**Fix:** none yet (needs the owner's OK). **Verify:** the same sentence leaves a job and nothing is looked up until
+it is due; a test with a reworded `what`; a refused add is not followed by doing the task.
+
+## BUG-33 — A timed request to send a message becomes a one-off Apple reminder — open, minor (log, 2026-12-03 20:30)
+**Symptom:** asked for a daily message at a set time, `reminders` add ran (one time only, next morning); nothing was
+sent. The spec says such a job is refused. What she said aloud is not in the log.
+**Cause:** the code refuses it only if `schedule` is called; the model chose `reminders` instead.
+**Fix:** none yet (needs the owner's OK).
