@@ -331,8 +331,17 @@ nothing, then look for the notice.
 **Result (2026-12-03):** the notice was logged at 14:22:39 and the owner heard her. Why the first try showed none
 is not known.
 
-## BUG-28 — A request to forget a shortcut did not remove it — OPEN, cause not known (log, 2026-12-03 14:53)
+## BUG-28 — A request to forget a shortcut did not remove it — worked on the repeat, watching (log, 2026-12-03 14:53, 14:56)
 **Symptom:** after listing shortcuts, the next requests ran `shortcut` list only; no forget call; the shortcut stayed.
 **Root cause:** not proven: heard words are not logged. Possible: the model listed and then did not go on, or the words
 were heard differently. **Fix:** none yet. **Verify:** ask again to forget it and look for the `shortcut` forget call;
 if it is missing again, do the forgetting in code from the owner's words (as for BUG-19), with the owner's OK.
+
+## BUG-29 — Her voice cuts off partway through a reply — OPEN, cause reproduced (owner, 2026-12-03; since `031fdec`)
+**Symptom:** reading the list of shortcuts, her voice stops in the second one.
+**Root cause:** `AudioPlayer` gives up on a clip after its length plus 1 s, and tells clips apart by the player's
+memory address. A new clip's player can reuse the address of the one just released, so the **earlier** clip's timer
+stops the **new** clip. Reproduced with silent clips in a temporary test: clips of 4, 5 and 6 s played about 1 s.
+The voice model made full-length audio for the same kind of sentences. **Fix:** none yet; needs the owner's OK
+(proposed: number each clip and let a timer stop only its own; add that test). Not a mic file.
+**Same area:** BUG-10.
