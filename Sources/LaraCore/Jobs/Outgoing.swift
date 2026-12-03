@@ -74,10 +74,15 @@ extension MemoryStore {
         return hits
     }
 
+    /// What is due, left where it is: a WhatsApp may still have to wait for a pause.
+    public func dueOutgoing(now: Date) throws -> [(message: Outgoing, late: Bool)] {
+        try outgoing().filter { $0.next <= now }.map { ($0, now.timeIntervalSince($0.next) > Self.sendLateLimit) }
+    }
+
     /// The one message due now. It is removed (or moved to its next day) before it is handed over, so it can
     /// never go twice. `late` means it must not be sent any more.
-    public func takeDueOutgoing(now: Date, calendar: Calendar) throws -> (message: Outgoing, late: Bool)? {
-        guard let o = try outgoing().first(where: { $0.next <= now }) else { return nil }
+    public func takeDueOutgoing(id: Int64? = nil, now: Date, calendar: Calendar) throws -> (message: Outgoing, late: Bool)? {
+        guard let o = try outgoing().first(where: { $0.next <= now && (id == nil || $0.id == id) }) else { return nil }
         if o.days != "once", let next = JobTime.next(time: o.time, days: o.days, after: now, calendar: calendar) {
             try db.run("UPDATE outgoing SET next = ? WHERE id = ?", [.double(next.timeIntervalSince1970), .int(o.id)])
         } else {

@@ -103,3 +103,17 @@ func otherThingsAreNot(_ words: String) { #expect(!OutgoingGuard.isTimedSend(wor
     _ = try await t.run(.object(["action": .string("add"), "title": .string("send the message")]), ToolContext(turn: 3, callID: "e"))
     #expect(ran.get() == 2)
 }
+
+// A WhatsApp that is waiting for a pause stays saved; only the one that is sent is taken.
+@Test func lookingAtDueMessagesKeepsThemUntilOneIsTaken() async throws {
+    let m = try store()
+    await m.heard("in 3 minutes send Alex hi", turn: 1)
+    let a = try await m.addOutgoing(plan(time: "", days: "once", minutes: 3), turn: 1, now: now, calendar: utc())
+    let b = try await m.addOutgoing(plan(time: "", days: "once", minutes: 4), turn: 1, now: now, calendar: utc())
+    let due = try await m.dueOutgoing(now: at("2026-12-03T15:05"))
+    #expect(due.map(\.message.id) == [a.id, b.id] && due.allSatisfy { !$0.late })
+    #expect(try await m.outgoing().count == 2)
+    #expect(try await m.takeDueOutgoing(id: b.id, now: at("2026-12-03T15:05"), calendar: utc())?.message.id == b.id)
+    #expect(try await m.outgoing().map(\.id) == [a.id])
+    #expect(try await m.takeDueOutgoing(id: b.id, now: at("2026-12-03T15:05"), calendar: utc()) == nil)
+}

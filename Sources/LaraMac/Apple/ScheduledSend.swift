@@ -172,12 +172,22 @@ public enum ScheduledSend {
         return digits.count >= 6 && said.filter(\.isNumber).contains(digits.suffix(9))
     }
 
+    static let pause: Double = 5
+    public static let heads = "Sending your WhatsApp now. Hands off for a few seconds."
+
+    /// Whether it can be dealt with now. Only a WhatsApp still in time waits; a late one is given up on at once.
+    public static func ready(_ o: Outgoing, late: Bool, screen: () -> String?) -> Bool { late || o.channel != "whatsapp" || screen() == nil }
+
+    static func busy(locked: Bool, idle: Double) -> String? {
+        if locked { return "the screen was locked" }
+        return idle < pause ? "you were using the keyboard or mouse" : nil
+    }
+
     /// Why WhatsApp can't be driven just now, or nil. Typing into it while the owner types could go anywhere.
     public static func screenBusy() -> String? {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        if (session?["CGSSessionScreenIsLocked"] as? Bool) == true { return "the screen was locked" }
-        let idle = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
-        return idle < 60 ? "you were using the keyboard or mouse" : nil
+        let idle = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
+        return busy(locked: (session?["CGSSessionScreenIsLocked"] as? Bool) == true, idle: idle)
     }
 
     /// Sends exactly what was approved, once, through `send_message`'s own code. No model takes part.

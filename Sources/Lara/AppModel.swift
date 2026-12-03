@@ -104,7 +104,7 @@ final class AppModel: ObservableObject {
         Task { await prepareModels() }
         Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(20))
+                try? await Task.sleep(for: .seconds(5))
                 await self?.quietMoment()
             }
         }
@@ -129,7 +129,15 @@ final class AppModel: ObservableObject {
 
     /// Sends a message the owner approved earlier, if one is due. The log gets its number only.
     private func sendDueMessage() async {
-        guard let memory, let sender, let due = try? await memory.takeDueOutgoing(now: Date(), calendar: .current) else { return }
+        guard let memory, let sender, let waiting = try? await memory.dueOutgoing(now: Date()),
+              let next = waiting.first(where: { ScheduledSend.ready($0.message, late: $0.late, screen: ScheduledSend.screenBusy) }) else { return }
+        // WhatsApp is driven on screen: say so first, and go on only if the hands are still off a moment later.
+        if next.message.channel == "whatsapp", !next.late, voiceReady {
+            guard await sayUnprompted(ScheduledSend.heads) else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard coordinator.state == .hidden, ScheduledSend.screenBusy() == nil else { return }
+        }
+        guard let due = try? await memory.takeDueOutgoing(id: next.message.id, now: Date(), calendar: .current) else { return }
         await messageNote("due", due.message.id)
         let done = await ScheduledSend.deliver(due.message, late: due.late, send: sender, screen: ScheduledSend.screenBusy)
         await messageNote(done.sent ? "sent" : "not sent", due.message.id)

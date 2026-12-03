@@ -136,3 +136,17 @@ private struct LooseBook: ContactBook { func find(_ name: String) async throws -
     await m.heard("every day at six send me hi on 98765 01234", turn: 1)
     #expect(await t.precheck(args(add.replacingOccurrences(of: "Alex", with: "Me")), ToolContext(turn: 1, callID: "c")) == nil)
 }
+
+// Owner: not having to leave the Mac alone while waiting. A five-second pause is enough.
+@Test(arguments: [(false, 2.0, false), (false, 4.9, false), (false, 6.0, true), (true, 600.0, false)])
+func aShortPauseIsEnoughButNotALockedScreen(_ locked: Bool, _ idle: Double, _ free: Bool) {
+    #expect((ScheduledSend.busy(locked: locked, idle: idle) == nil) == free)
+}
+
+@Test func onlyAWhatsAppStillInTimeWaitsForThePause() {
+    let text = Outgoing(id: 2, channel: "imessage", name: "Alex", handle: "+919876501234", subject: "", text: "hi", time: "18:00", days: "daily", next: Date())
+    #expect(!ScheduledSend.ready(message, late: false, screen: { "busy" }))
+    #expect(ScheduledSend.ready(message, late: false, screen: { nil }))
+    #expect(ScheduledSend.ready(message, late: true, screen: { "busy" }))   // so it is given up on and said
+    #expect(ScheduledSend.ready(text, late: false, screen: { "busy" }))
+}

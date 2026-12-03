@@ -55,3 +55,10 @@ not sent or retried; groups refused; jobs still can't send. Then the owner's che
 - The question is shorter ("… Yes or no?"); aloud the whole number is read digit by digit.
 - If the answer isn't clear she asks once more, waits 30 s for the card, then treats it as no. Only whole answers
   such as "yes" or "no" count.
+
+## Change asked by the owner (2026-12-03, approved "ok"): no keeping still while waiting
+- A WhatsApp waits for a 5-second pause in keys, clicks and scrolling (was: 60 s of none, else not sent). It stays
+  saved while it waits. Locked screen counts as not free.
+- When free she says "Sending your WhatsApp now. Hands off for a few seconds.", waits 2 s, and sends only if the
+  hands are still off and she is still put away; otherwise she waits for the next pause.
+- Still not free ten minutes after its time: not sent, and said. iMessage, SMS and email never wait.
