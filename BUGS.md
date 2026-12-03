@@ -351,3 +351,11 @@ owner's ears: the system log hides Lara's own lines, so it can't confirm this.
 **Symptom:** none seen: she forgot it as asked and did not do the task. **Root cause:** the forget request shares
 words with the note, so it counts as alike. **Fix:** none yet; needs the owner's OK (proposed: give no hint when the
 request is about forgetting or listing).
+
+## BUG-31 — Saved key shown as missing until Lara was quit and reopened — open (owner, 2026-12-03 evening)
+**Symptom:** "api key is missing" in the running app (installed 15:47); after quitting and opening Lara the key was
+there. The Keychain item had not changed since 2026-12-02. Which screen or sentence showed it was not captured.
+**Cause (likely, not proven):** `CachedKeys` (`Sources/Lara/AppModel.swift`) also remembers a failed Keychain read,
+so one failed read lasts until quit. Why a read would fail is unknown: the Keychain status code is not logged.
+**Fix:** none yet (needs the owner's OK): do not remember an empty read, and log the status code, never the key.
+**Verify:** after an install and after the Mac has slept, Settings shows the saved key without a restart.
