@@ -40,6 +40,15 @@ extension MemoryStore {
     /// Saved only after the owner's yes (the tool asks first); the text must still be made of their own words.
     @discardableResult
     public func addOutgoing(_ p: OutgoingPlan, turn: Int, now: Date, calendar: Calendar) throws -> Outgoing {
+        let next = try checkOutgoing(p, turn: turn, now: now, calendar: calendar)
+        try db.run("INSERT INTO outgoing(channel, name, handle, subject, text, time, days, next) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                   [.text(p.channel), .text(p.name), .text(p.handle), .text(p.subject), .text(p.text), .text(p.time), .text(p.kind), .double(next.timeIntervalSince1970)])
+        return try outgoing().max { $0.id < $1.id }!
+    }
+
+    /// Everything that could stop it being saved, so it can all be looked at before the owner is asked. Returns when it would first go.
+    @discardableResult
+    public func checkOutgoing(_ p: OutgoingPlan, turn: Int, now: Date, calendar: Calendar) throws -> Date {
         let words = MemoryFilter.words(p.text), heard = Set(MemoryFilter.words(ownerSaid(turn)))
         guard !words.isEmpty else { throw Refused.empty }
         guard p.text.count <= 500 else { throw Refused.tooLong }
@@ -47,9 +56,7 @@ extension MemoryStore {
         if let why = MemoryFilter.refusal(p.text) ?? MemoryFilter.refusal(p.subject) { throw Refused.isPrivate(why) }
         guard let next = p.next(after: now, calendar: calendar) else { throw JobRefused.badTime }
         guard try outgoing().count < Self.maxOutgoing else { throw JobRefused.tooMany }
-        try db.run("INSERT INTO outgoing(channel, name, handle, subject, text, time, days, next) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                   [.text(p.channel), .text(p.name), .text(p.handle), .text(p.subject), .text(p.text), .text(p.time), .text(p.kind), .double(next.timeIntervalSince1970)])
-        return try outgoing().max { $0.id < $1.id }!
+        return next
     }
 
     public func outgoing() throws -> [Outgoing] {

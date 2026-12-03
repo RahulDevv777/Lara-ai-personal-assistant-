@@ -25,7 +25,11 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
                     // The owner can also just say yes or no.
                     if let voice = self.voice {
                         self.listening = Task { @MainActor in
-                            if let yes = await voice.ask(question), self.asked == id, self.question != nil { self.answer(yes) }
+                            // A scheduled message is asked twice at most and never left hanging (BUG-35).
+                            let yes = ScheduledSend.isQuestion(question)
+                                ? await ScheduledSend.answer(question) { await voice.ask($0) }
+                                : await voice.ask(question)
+                            if let yes, !Task.isCancelled, self.asked == id, self.question != nil { self.answer(yes) }
                         }
                     }
                 }

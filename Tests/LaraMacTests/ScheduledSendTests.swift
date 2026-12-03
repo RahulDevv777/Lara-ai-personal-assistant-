@@ -88,3 +88,32 @@ private struct EmptyBook: ContactBook { func find(_ name: String) async throws -
     let send = SendTools.make(contacts: Book())[0]
     #expect(send.sends(args(#"{"to":"Alex","text":"hi","channel":"whatsapp"}"#))?.contains("right now") == true)
 }
+
+@Test func everythingIsCheckedBeforeTheQuestion() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: Book(), region: "IN"), context = ToolContext(turn: 1, callID: "c")
+    await m.heard("every day at six send Alex a greeting", turn: 1)
+    #expect(await t.precheck(args(add), context)?.status == .failed)   // "hi" was never said
+    await m.heard("every day at six send Alex hi", turn: 2)
+    #expect(await t.precheck(args(add), ToolContext(turn: 2, callID: "d")) == nil)
+    #expect(try await m.outgoing().isEmpty)
+    #expect(await t.precheck(args(add.replacingOccurrences(of: "+919876501234", with: "+911111111111")), ToolContext(turn: 2, callID: "e"))?.status == .failed)
+    for _ in 0..<5 { _ = try await t.run(args(add), ToolContext(turn: 2, callID: "f")) }
+    #expect(await t.precheck(args(add), ToolContext(turn: 2, callID: "g"))?.status == .failed)   // five already
+}
+
+@Test func theQuestionIsShortAndAloudSaysOnlyTheEndOfTheNumber() throws {
+    let t = ScheduledSend.make(try store(), contacts: Book(), region: "IN")
+    guard case .outward(_, let q) = t.classify(args(add)) else { Issue.record("did not ask"); return }
+    #expect(ScheduledSend.isQuestion(q) && q.hasSuffix("Yes or no?") && !q.contains("without asking again"))
+    let aloud = ScheduledSend.aloud(q)
+    #expect(aloud.contains("Alex, number ending 1 2 3 4") && !aloud.contains("98765") && aloud.contains("\"hi\""))
+    guard case .outward(_, let own) = t.classify(args(add.replacingOccurrences(of: #","recipient_name":"Alex""#, with: ""))) else { Issue.record("did not ask"); return }
+    #expect(ScheduledSend.aloud(own).contains("the number ending 1 2 3 4"))
+}
+
+@MainActor @Test(arguments: [([Bool?.none, true], true, 2), ([nil, nil], false, 2), ([false], false, 1), ([true], true, 1)])
+func anUnheardAnswerIsAskedOnceMoreThenDropped(_ answers: [Bool?], _ want: Bool, _ times: Int) async {
+    var left = answers, asked = 0
+    let got = await ScheduledSend.answer("Schedule this message. Yes or no?", wait: .milliseconds(50)) { _ in asked += 1; return left.removeFirst() }
+    #expect(got == want && asked == times)
+}

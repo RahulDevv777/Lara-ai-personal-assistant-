@@ -76,6 +76,18 @@ func afterAHoldOnlyTheNamedToolsRun(_ sameStep: Bool) async {
     #expect(out.messages.contains { $0.role == .tool && $0.text.contains("Not run") })
 }
 
+// BUG-34: she asked, heard yes, and only then refused.
+@Test func aCallThatWouldBeRefusedIsNeverAskedAbout() async {
+    let ran = Box<[String]>([])
+    let m = ScriptedModel(steps: [[call("c1", "send")], [.success(.text("I can't."))]])
+    var send = tool("send", risk: .outward(.scheduledSend, summary: "Schedule?"), ran: ran)
+    send.precheck = { _, _ in .failed("Not in their words.") }
+    let (l, _, confirmer) = loop([ref: m], tools: [send])
+    let out = await run(l)
+    #expect(confirmer.asked.isEmpty && ran.get().isEmpty)
+    #expect(out.messages.contains { $0.role == .tool && $0.text.contains("Not in their words") })
+}
+
 @Test func declinedOutwardStepIsReported() async {
     let ran = Box<[String]>([])
     let m = ScriptedModel(steps: [[call("c1", "send")], [.success(.text("Okay, not sent."))]])

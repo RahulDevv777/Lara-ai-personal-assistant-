@@ -38,15 +38,65 @@ public enum ScheduledSend {
         return p.next(after: now, calendar: calendar) == nil ? nil : p
     }
 
+    static let questionStart = "Schedule this "
+    public static func isQuestion(_ q: String) -> Bool { q.hasPrefix(questionStart) }
+
+    /// The card shows the whole number; aloud only its end, so the question is short enough to answer.
+    public static func aloud(_ q: String) -> String {
+        var lines = q.components(separatedBy: "\n")
+        guard var first = lines.first else { return q }
+        func end(_ s: Substring) -> String { s.filter(\.isNumber).suffix(4).map(String.init).joined(separator: " ") }
+        if let m = first.firstMatch(of: /\ \(\+?\d{6,}\)/) { first.replaceSubrange(m.range, with: ", number ending \(end(m.output))") }
+        else if let m = first.firstMatch(of: /\+?\d{6,}/) { first.replaceSubrange(m.range, with: "the number ending \(end(m.output))") }
+        lines[0] = first
+        return lines.joined(separator: "\n")
+    }
+
+    /// The spoken answer to that question: asked once more if unclear, then a short wait for the card, then no.
+    /// Nil when it was answered some other way meanwhile.
+    @MainActor
+    public static func answer(_ q: String, wait: Duration = .seconds(30), ask: (String) async -> Bool?) async -> Bool? {
+        if let yes = await ask(aloud(q)) { return yes }
+        if Task.isCancelled { return nil }
+        if let yes = await ask("Sorry, I didn't catch that. Should I schedule it, yes or no?") { return yes }
+        try? await Task.sleep(for: wait)
+        return Task.isCancelled ? nil : false
+    }
+
     static func question(_ p: OutgoingPlan) -> String {
         let who = p.name == p.handle ? p.handle : "\(p.name) (\(p.handle))"
-        return "Schedule this \(spoken(p.channel)) message to \(SendTools.shown(who)), \(when(p.time, p.kind, minutes: p.minutes, date: p.date))"
-            + (p.subject.isEmpty ? "" : ", subject \"\(SendTools.shown(p.subject))\"") + ":\n\"\(SendTools.shown(p.text))\"\nIt will be sent without asking again. Yes?"
+        return "\(questionStart)\(spoken(p.channel)) message to \(SendTools.shown(who)), \(when(p.time, p.kind, minutes: p.minutes, date: p.date))"
+            + (p.subject.isEmpty ? "" : ", subject \"\(SendTools.shown(p.subject))\"") + ":\n\"\(SendTools.shown(p.text))\"\nYes or no?"
+    }
+
+    static func held(_ r: ToolResult) -> ToolResult { var r = r; r.only = OutgoingGuard.only; return r }
+
+    private static func refusal(_ error: Error) -> ToolResult {
+        switch error {
+        case MemoryStore.Refused.notYourWords: held(.failed("Not scheduled: the message must be in the owner's own words. Ask them to say it."))
+        case MemoryStore.Refused.isPrivate(let why): held(.failed("Not scheduled: that looks like \(why), and I don't keep those."))
+        case MemoryStore.JobRefused.tooMany: held(.failed("Not scheduled: there are 5 already. Ask which to cancel."))
+        default: held(.failed("Not scheduled: check the message and the time."))
+        }
+    }
+
+    /// Why this exact plan can't be saved, or nil. Looked at before the question and again when saving.
+    static func problem(_ p: OutgoingPlan, turn: Int, store: MemoryStore, contacts: ContactBook, region: String, now: Date, calendar: Calendar) async -> ToolResult? {
+        // The name read back must really belong to that number: a saved name must own it; someone not in
+        // Contacts needs the number or address from the owner's own mouth.
+        if p.name != p.handle {
+            let saved = (try? await contacts.find(p.name)) ?? []
+            let owns = saved.contains { c in c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle } }
+            let said = saved.isEmpty ? saidByOwner(p.handle, await store.ownerSaid(turn)) : false
+            guard owns || said else { return held(.failed("Not scheduled: that number or address isn't saved under that name. Look the name up, or ask them to say it.")) }
+        }
+        do { try await store.checkOutgoing(p, turn: turn, now: now, calendar: calendar) } catch { return refusal(error) }
+        return nil
     }
 
     public static func make(_ store: MemoryStore, contacts: ContactBook, region: String = Locale.current.region?.identifier ?? "",
                             now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .current) -> ToolSpec {
-        ToolSpec(
+        var tool = ToolSpec(
             declaration: ToolDeclaration(
                 name: "scheduled_message",
                 description: "A message to be SENT at a later time (\"every day at 6 send … hi\", \"in 10 minutes message …\"). Never use reminders, schedule or send_message for that. add: recipient = the exact phone number or email address (give a name first and you are told the number), recipient_name, channel imessage, sms, whatsapp or mail, text = their exact words; time as 18:00 with days (once, daily, weekdays, weekends, or mon,wed), or minutes from now, or date 2026-12-05. The owner is asked yes or no. list; cancel: words from the name or text, or id.",
@@ -67,7 +117,6 @@ public enum ScheduledSend {
                 }
             },
             run: { a, context in
-                func held(_ r: ToolResult) -> ToolResult { var r = r; r.only = OutgoingGuard.only; return r }
                 func line(_ o: Outgoing) -> String { "#\(o.id): \(spoken(o.channel)) to \(o.name), \(when(o.time, o.days, minutes: nil, date: nil)), next \(DateArg.show(o.next, timeZone: calendar.timeZone)): \"\(o.text)\"" }
                 switch a["action"]?.stringValue ?? "" {
                 case "list":
@@ -98,27 +147,17 @@ public enum ScheduledSend {
                         return held(.ok("Not scheduled yet. \(r.name) is \(handle). Call scheduled_message add again with recipient \(handle) and recipient_name \(r.name)."))
                     }
                 }
-                // The name read back must really belong to that number: a saved name must own it; someone not in
-                // Contacts needs the number or address from the owner's own mouth.
-                if p.name != p.handle {
-                    let saved = (try? await contacts.find(p.name)) ?? []
-                    let owns = saved.contains { c in c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle } }
-                    let said = saved.isEmpty ? saidByOwner(p.handle, await store.ownerSaid(context.turn)) : false
-                    guard owns || said else { return held(.failed("Not scheduled: that number or address isn't saved under that name. Look the name up, or ask them to say it.")) }
-                }
+                if let no = await problem(p, turn: context.turn, store: store, contacts: contacts, region: region, now: now(), calendar: calendar) { return no }
                 do {
                     let o = try await store.addOutgoing(p, turn: context.turn, now: now(), calendar: calendar)
                     return held(.ok("Scheduled \(line(o)). Don't send it now."))
-                } catch MemoryStore.Refused.notYourWords {
-                    return held(.failed("Not scheduled: the message must be in the owner's own words. Ask them to say it."))
-                } catch MemoryStore.Refused.isPrivate(let why) {
-                    return held(.failed("Not scheduled: that looks like \(why), and I don't keep those."))
-                } catch MemoryStore.JobRefused.tooMany {
-                    return held(.failed("Not scheduled: there are 5 already. Ask which to cancel."))
-                } catch {
-                    return held(.failed("Not scheduled: check the message and the time."))
-                }
+                } catch { return refusal(error) }
             })
+        tool.precheck = { a, context in
+            guard a["action"]?.stringValue == "add", let p = plan(a, region: region, now: now(), calendar: calendar) else { return nil }
+            return await problem(p, turn: context.turn, store: store, contacts: contacts, region: region, now: now(), calendar: calendar)
+        }
+        return tool
     }
 
     static func saidByOwner(_ handle: String, _ said: String) -> Bool {

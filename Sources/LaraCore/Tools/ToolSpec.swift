@@ -63,6 +63,8 @@ public struct ToolSpec: Sendable {
     public var unavailableReason: @Sendable () -> String?
     /// The question to put first if this call can send something and sends must ask just now (a shortcut); else nil.
     public var sends: @Sendable (JSONValue) -> String? = { _ in nil }
+    /// Looked at before any yes/no question: a result here means the call would be refused, so nothing is asked.
+    public var precheck: @Sendable (JSONValue, ToolContext) async -> ToolResult? = { _, _ in nil }
 
     public init(
         declaration: ToolDeclaration,

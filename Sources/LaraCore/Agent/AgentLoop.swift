@@ -263,6 +263,12 @@ public struct AgentLoop: Sendable {
                 var verdict = gate().verdict(for: risk)
                 // During a shortcut a send asks first, whatever is switched off in Settings.
                 if case .allow = verdict, let question = spec.sends(args), await sendsAsk() { verdict = .ask(question) }
+                // Never ask for a yes that would then be refused (BUG-34).
+                if case .ask = verdict, let early = await spec.precheck(args, ToolContext(turn: turn, callID: call.id)) {
+                    results[idx] = early
+                    await logNotRun(call, early, turn: turn)
+                    break
+                }
                 switch verdict {
                 case .allow:
                     results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)

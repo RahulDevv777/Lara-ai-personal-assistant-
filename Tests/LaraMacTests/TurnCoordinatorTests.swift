@@ -16,7 +16,7 @@ private func make(utterances: Int, transcripts: [String], brain: FakeBrain, clip
 }
 
 @MainActor
-private func waitUntil(_ seconds: Double = 3, _ cond: () -> Bool) async {
+private func waitUntil(_ seconds: Double = 10, _ cond: () -> Bool) async {   // returns as soon as it holds; the room is for a busy machine (BUG-12)
     let end = Date().addingTimeInterval(seconds)
     while !cond(), Date() < end { try? await Task.sleep(for: .milliseconds(10)) }
 }
