@@ -102,7 +102,8 @@ final class AppModel: ObservableObject {
         speech = SpeechQueue(synth: synth, out: AudioPlayer())
         brain = AgentBrain(loop: AgentLoop(router: router, client: { _ in nil }, registry: ToolRegistry([]),
                                            gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
-                           system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen, memory: memory)
+                           system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen, memory: memory,
+                           notebook: Notebook(home: NSHomeDirectory()))
         coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain)
         confirmer.voice = coordinator
         voiceInUse = (config.voice.voice, config.voice.speed)

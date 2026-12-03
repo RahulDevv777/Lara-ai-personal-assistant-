@@ -102,7 +102,7 @@ public enum NotesMail {
         let notes = ToolSpec(
             declaration: ToolDeclaration(
                 name: "notes",
-                description: "The owner's Apple Notes. search: notes whose title or text contains words (gives ids). read: one note's text by id. create: a new note.",
+                description: "The Apple Notes app, only when they mention Apple Notes (otherwise use notebook). The owner's Apple Notes. search: notes whose title or text contains words (gives ids). read: one note's text by id. create: a new note.",
                 parameters: .object([
                     "action": .string("search, read or create", oneOf: ["search", "read", "create"]),
                     "query": .string("search: words to find"), "id": .string("read: the note id from search"),

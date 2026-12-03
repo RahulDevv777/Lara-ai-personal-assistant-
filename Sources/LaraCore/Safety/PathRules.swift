@@ -43,6 +43,8 @@ public enum PathRules {
         #"(^|/)\.(zshrc|zprofile|zshenv|bashrc|bash_profile|profile)$"#,
         #"(^|/)Library/(LaunchAgents|LaunchDaemons|Preferences)(/|$)"#, #"(^|/)\.gitconfig$"#,
         #"\.app(/|$)"#, #"(^|/)Library/Application Support/Lara(/|$)"#,
+        // The user's dropped material and instructions in the notes folder: Lara reads them, never changes them.
+        #"(^|/)Documents/Lara Notes/(raw(/|$)|RULES\.md$)"#,
     ])
 
     private static func patterns(_ list: [String]) -> [NSRegularExpression] {

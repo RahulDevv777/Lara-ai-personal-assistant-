@@ -32,13 +32,13 @@ public actor Learner {
     /// Requests that hold a message, dictated text or something private teach nothing, and memory commands
     /// are already handled by the memory tool.
     static func mayLearn(words: String, tools: [String]) -> Bool {
-        if tools.contains("send_message") || tools.contains("memory") { return false }
+        if tools.contains("send_message") || tools.contains("memory") || tools.contains("notebook") { return false }
         if isMessage(words) { return false }
         return MemoryFilter.words(words).count >= 4 && MemoryFilter.refusal(words) == nil
     }
 
     static func isMessage(_ words: String) -> Bool {
-        let messageOrDictation = #"^\W*((hey )?lara\W+)?((please|can you|could you) )?(send|text|message|reply|whatsapp|email|mail|tell|dm|type|write|draft|post)\b|\b(saying|and say|that says)\b|\bsend\b.*\b(message|text|mail|email|whatsapp)\b"#
+        let messageOrDictation = #"^\W*((hey )?lara\W+)?((please|can you|could you) )?(send|text|message|reply|whatsapp|email|mail|tell|dm|type|write|draft|post|note|jot)\b|\b(saying|and say|that says)\b|\bsend\b.*\b(message|text|mail|email|whatsapp)\b"#
         return words.range(of: messageOrDictation, options: [.regularExpression, .caseInsensitive]) != nil
     }
 

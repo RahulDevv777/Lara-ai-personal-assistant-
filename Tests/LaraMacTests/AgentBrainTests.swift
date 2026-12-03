@@ -33,3 +33,10 @@ import LaraCore
     let kept = AgentBrain.forHistory(m)
     #expect(!kept.text.contains("filter coffee") && kept.text.contains("hello") && kept.text.contains("actions: on"))
 }
+
+@Test func notesRulesAreNotKeptInHistory() {
+    let sent = ChatMessage.user("<state>\ntime: now\nnotes rules (from the owner's RULES file; follow them for notes):\nnotes rule: Keep notes short.\n</state>\nhello")
+    let kept = AgentBrain.forHistory(sent).text
+    #expect(!kept.contains("Keep notes short") && !kept.contains("RULES file") && kept.contains("time: now") && kept.contains("hello"))
+}
+

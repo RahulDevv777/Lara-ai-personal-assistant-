@@ -11,12 +11,14 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     private let screen: ScreenSource
     private let memory: MemoryStore?
     private var learner: Learner?
+    private let notebook: Notebook?
     private var history: [ChatMessage] = []
     private var turn = 0
     private let maxHistory = 40
 
-    public init(loop: AgentLoop, system: String, actionsEnabled: Bool, screen: ScreenSource, memory: MemoryStore? = nil) {
+    public init(loop: AgentLoop, system: String, actionsEnabled: Bool, screen: ScreenSource, memory: MemoryStore? = nil, notebook: Notebook? = nil) {
         self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled; self.screen = screen; self.memory = memory
+        self.notebook = notebook
     }
 
     /// Settings changed: use the new loop and prompt from the next message on.
@@ -40,7 +42,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let remembered = await memory?.stateLines() ?? []
         let learner = lock.withLock { self.learner }
         await learner?.turnStarted()
-        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered)
+        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []))
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let out = await loop.run(system: system, history: past, user: user, turn: n, onEvent: onEvent)
         lock.withLock {
@@ -61,7 +63,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             copy.parts = copy.parts.map { part in
                 guard case .text(let t) = part, t.hasPrefix("<state>"), let end = t.range(of: "</state>") else { return part }
                 let state = t[..<end.lowerBound].split(separator: "\n", omittingEmptySubsequences: false)
-                    .filter { !$0.hasPrefix("memory ") }.joined(separator: "\n")
+                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") }.joined(separator: "\n")
                 return .text(state + (state.hasSuffix("\n") ? "" : "\n") + t[end.lowerBound...])
             }
         }
