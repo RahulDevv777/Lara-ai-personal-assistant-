@@ -91,7 +91,7 @@ public enum AppleTools {
                     guard !title.isEmpty else { return .failed("What should the reminder say?") }
                     // BUG-26: held in code, so one request can't ring twice.
                     if Reminders.isAboutPendingNotes(title) {
-                        return .failed("No Apple reminder made: the reminder about pending notes is Lara's own. Use notebook, action evening, with the time as 20:00; if that already worked, nothing else is needed.")
+                        return .failed("No Apple reminder made: a reminder about pending notes is Lara's own notebook evening setting. If they asked for something else, give that as the title.")
                     }
                     var list: String?
                     if !wanted.isEmpty { list = try await existing().0 ?? wanted.prefix(1).uppercased() + wanted.dropFirst() }
@@ -167,7 +167,7 @@ public enum AppleTools {
 /// Matching what the owner calls a list or a reminder to what is really there.
 enum Reminders {
     static func isAboutPendingNotes(_ title: String) -> Bool {
-        title.range(of: #"(?i)\bpending\s+notes?\b|\bevening\s+(notes?\s+)?reminder\b"#, options: .regularExpression) != nil
+        title.range(of: #"(?i)\bpending\s+notes?\b"#, options: .regularExpression) != nil
     }
 
     /// "my shopping list" is the Shopping list.
