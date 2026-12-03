@@ -26,8 +26,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    after a "yes" has not been seen on the Mac (tests only).
    BUG-29 (voice cut off) fixed and accepted.
    **M4.8 shortcuts she learns herself: installed 2026-12-03 15:23, waiting for the owner's test.**
-   Then: background and scheduled jobs.
-   Then: task shortcuts and skills → background and scheduled jobs → focus mode and long-conversation tidy-up.
+   Then: background and scheduled jobs → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
 
