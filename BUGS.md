@@ -296,3 +296,13 @@ owner's words. Whether this was the 02:18 refusal is not proven.
 **Symptom:** none seen by the owner: the call was refused (now visible thanks to BUG-17) and the next, correct one worked.
 **Root cause:** the online model invents dotted tool names. **Fix:** none; fix only if it ever costs an answer.
 
+## BUG-23 — A request around ticking off led to a delete question — OPEN, to confirm (log, 2026-12-03 11:36 and 11:42)
+**Symptom:** twice she asked to delete a shopping item; the owner said no, and it was then ticked off. Nothing was
+lost, because delete asks. **Root cause:** not known: what was heard is not in the log. **Fix:** none.
+
+## BUG-24 — A one-off follow-up question was noted as a habit — OPEN (memory.sqlite, 2026-12-03 11:42)
+**Symptom:** a new learned "Often asks:" fact is worded as a question checking whether an item was added.
+**Root cause:** similar shopping requests count together (BUG-18 change) and the fact quotes whichever wording came
+third, here a question. **Fix:** none yet; needs the owner's OK (proposed: never count questions that check on
+something just done, and word a habit from what the requests share).
+
