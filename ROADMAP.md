@@ -17,7 +17,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ### Next steps, in order
 1. **M4.3 lists and reminders: accepted by the owner.** Open from the log: BUG-23, BUG-24 (owner chose briefing first).
-2. **M4.4 morning briefing: installed 12:03 (`ba909d7`), waiting for the owner's check.** Don't start the next step
+2. **M4.4 morning briefing with Gmail and Apple Mail told apart: installed 12:23 (`d9ab7f2`), waiting for the
+   owner to add Gmail to Mail and check.** Don't start the next step
    before the owner says this one is OK. Then: notes folder → task shortcuts and skills → background and scheduled
    jobs → focus mode and long-conversation tidy-up. Then M5, M6.
 3. Check learning from real use at the start of the next session (BUG-18, 19, 21).
