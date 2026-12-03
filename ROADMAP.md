@@ -29,8 +29,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    so no speed gain is claimed. BUG-30 (minor) open.
    **M4.9 scheduled jobs: accepted by the owner** (`docs/verification/m4.md`). BUG-32 fixed and accepted. BUG-31
    fixed, installed 21:09, watching. BUG-33 closed (owner: no fix).
-   **Scheduled messages: setup and cancel seen working; BUG-34, BUG-35 fixed, installed 22:27, waiting for the
-   owner's re-check** (`docs/verification/m4.md`).
+   **Scheduled messages: accepted by the owner** (sent on the Mac 22:43; `docs/verification/m4.md`). BUG-34 fixed and
+   accepted. Unseen: the second ask and 30 s close (BUG-35). BUG-36 watching.
    Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
@@ -87,7 +87,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: scheduled messages installed, waiting for the owner's check; then background helpers
+## M4 — Memory and doing things on her own — 🔶 NOW: scheduled messages accepted; next background helpers (not started)
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
