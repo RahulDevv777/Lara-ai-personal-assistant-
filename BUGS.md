@@ -397,8 +397,12 @@ Whether the owner spoke then, or what was heard, is not logged. `TurnCoordinator
 **Fix (owner: "Yes, fix both"):** shorter question; `OverlayConfirmer` asks once more, waits 30 s, then "no"
 (scheduled-message questions only; other questions are unchanged). Locked mic files untouched.
 
-## BUG-36 — A one-time "in 2 minutes, send …" seems to get an answer in words and no setup — open, cause unknown (log, 2026-12-03 22:34)
+## BUG-36 — A number spoken in answer to "which number?" doesn't get the message set up — open, cause not proven (owner and log, 2026-12-03 22:34)
 **Symptom:** during the retest no `scheduled_message` call was made for the one-time WhatsApp; two requests were
 answered without any tool.
-**Cause:** unknown; the words heard and said are not logged. Waiting for what the owner saw or heard.
-**Fix:** none yet.
+**Owner:** she asks which number; saying it is not taken, again and again.
+**Log:** between 22:34 and 22:35 two requests reached the model and got words only; the other listening periods reached
+no model (several ran the full 8 s idle time). **Cause:** not proven; words and sound level are not logged. Possible:
+a pause over 1.6 s inside a long number ends the utterance, or the digits are heard wrongly. The listening code is
+mic-locked.
+**Next:** the owner types the whole request instead, to separate hearing from setup. **Fix:** none yet.
