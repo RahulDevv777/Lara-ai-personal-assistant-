@@ -21,7 +21,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 3. **M4.5 notes folder: accepted by the owner.** A plain "make a note" stays in the Lara folder.
    **M4.6 pending notes and the 9 pm spoken reminder: accepted by the owner** (spoken reminder confirmed in the log
    14:22). Not yet seen on the Mac: ticking one note of several, and stopping the reminder with Right Shift.
-   BUG-25 and BUG-26 (reminder also makes an Apple reminder; needs the owner's OK) open.
+   BUG-26 (extra Apple reminder) fixed and installed 14:27, waiting for the owner's check. BUG-25 open.
    Then: task shortcuts and skills → background and scheduled jobs → focus mode and long-conversation tidy-up.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
