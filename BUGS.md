@@ -396,3 +396,9 @@ time limit. The question takes about 16 s to read, and an answer given while she
 Whether the owner spoke then, or what was heard, is not logged. `TurnCoordinator` is mic-locked.
 **Fix (owner: "Yes, fix both"):** shorter question; `OverlayConfirmer` asks once more, waits 30 s, then "no"
 (scheduled-message questions only; other questions are unchanged). Locked mic files untouched.
+
+## BUG-36 — A one-time "in 2 minutes, send …" seems to get an answer in words and no setup — open, cause unknown (log, 2026-12-03 22:34)
+**Symptom:** during the retest no `scheduled_message` call was made for the one-time WhatsApp; two requests were
+answered without any tool.
+**Cause:** unknown; the words heard and said are not logged. Waiting for what the owner saw or heard.
+**Fix:** none yet.
