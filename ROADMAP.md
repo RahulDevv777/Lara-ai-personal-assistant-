@@ -16,9 +16,10 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
   Learning improvements pushed 2026-12-03; push only when the owner asks.
 
 ### Next steps, in order
-1. **M4.3 lists and reminders: accepted by the owner** ("All 6 passed"). Open from the log: BUG-23, BUG-24.
-2. Then, one at a time: morning briefing → notes folder → task shortcuts and skills → background and scheduled jobs →
-   focus mode and long-conversation tidy-up. Then M5, M6.
+1. **M4.3 lists and reminders: accepted by the owner.** Open from the log: BUG-23, BUG-24 (owner chose briefing first).
+2. **M4.4 morning briefing: installed 12:03 (`ba909d7`), waiting for the owner's check.** Don't start the next step
+   before the owner says this one is OK. Then: notes folder → task shortcuts and skills → background and scheduled
+   jobs → focus mode and long-conversation tidy-up. Then M5, M6.
 3. Check learning from real use at the start of the next session (BUG-18, 19, 21).
 
 ### Open source readiness (owner's goal, 2026-12-03; not started)
@@ -72,7 +73,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: lists and reminders accepted; next the morning briefing (design waiting for the owner's OK)
+## M4 — Memory and doing things on her own — 🔶 NOW: morning briefing installed, waiting for the owner's check
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
