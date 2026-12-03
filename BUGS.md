@@ -360,7 +360,7 @@ so one failed read lasts until quit. Why a read would fail is unknown: the Keych
 **Fix:** none yet (needs the owner's OK): do not remember an empty read, and log the status code, never the key.
 **Verify:** after an install and after the Mac has slept, Settings shows the saved key without a restart.
 
-## BUG-32 — "In 3 minutes, tell me …" is done at once — fixed, installed 2026-12-03 20:39, waiting for the owner (found 20:27)
+## BUG-32 — "In 3 minutes, tell me …" is done at once — fixed, installed 2026-12-03 20:39, accepted by the owner (found 20:27)
 **Symptom:** the weather was looked up and spoken immediately; no job was left.
 **Cause:** the model rewrote the job before saving it, adding a place and "add it to a notebook note". `addJob` accepts
 only text mostly made of the owner's words (`MemoryFilter.saidByOwner`), so it refused. The refusal does not stop the
