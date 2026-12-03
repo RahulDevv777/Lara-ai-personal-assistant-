@@ -173,7 +173,14 @@ public enum ScheduledSend {
     }
 
     static let pause: Double = 5
-    public static let heads = "Sending your WhatsApp now. Hands off for a few seconds."
+    public static let heads = "Sending your WhatsApp now. Hands off for about ten seconds, please."
+    static let quiet: TimeInterval = 60
+
+    /// What to say before sending, or nil to wait: after a warning that a key cut short, not again for a minute.
+    public static func warning(lastSaid: Date?, now: Date) -> String? {
+        guard let lastSaid else { return heads }
+        return now.timeIntervalSince(lastSaid) < quiet ? nil : "Sending now."
+    }
 
     /// Whether it can be dealt with now. Only a WhatsApp still in time waits; a late one is given up on at once.
     public static func ready(_ o: Outgoing, late: Bool, screen: () -> String?) -> Bool { late || o.channel != "whatsapp" || screen() == nil }
@@ -193,7 +200,10 @@ public enum ScheduledSend {
     /// Sends exactly what was approved, once, through `send_message`'s own code. No model takes part.
     public static func deliver(_ o: Outgoing, late: Bool, send: ToolSpec, screen: () -> String?) async -> (sent: Bool, say: String) {
         let what = "your \(spoken(o.channel)) message to \(o.name)"
-        if late { return (false, "I didn't send \(what): its time had passed by more than ten minutes.") }
+        if late {
+            let why = o.channel == "whatsapp" ? "I couldn't get a free moment within ten minutes of its time" : "its time had passed by more than ten minutes"
+            return (false, "I didn't send \(what): \(why).")
+        }
         if o.channel == "whatsapp", let busy = screen() { return (false, "I didn't send \(what), because \(busy).") }
         var a: [String: JSONValue] = ["to": .string(o.handle), "text": .string(o.text), "channel": .string(o.channel)]
         if !o.subject.isEmpty { a["subject"] = .string(o.subject) }

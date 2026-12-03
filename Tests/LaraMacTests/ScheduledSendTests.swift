@@ -150,3 +150,16 @@ func aShortPauseIsEnoughButNotALockedScreen(_ locked: Bool, _ idle: Double, _ fr
     #expect(ScheduledSend.ready(message, late: true, screen: { "busy" }))   // so it is given up on and said
     #expect(ScheduledSend.ready(text, late: false, screen: { "busy" }))
 }
+
+// If a key stops the send just after the warning, she must not repeat it at every pause.
+@Test func theWarningIsNotRepeatedWithinAMinute() {
+    let t = Date(timeIntervalSince1970: 1000)
+    #expect(ScheduledSend.warning(lastSaid: nil, now: t) == ScheduledSend.heads)
+    #expect(ScheduledSend.warning(lastSaid: t, now: t.addingTimeInterval(59)) == nil)
+    #expect(ScheduledSend.warning(lastSaid: t, now: t.addingTimeInterval(61)) == "Sending now.")
+}
+
+@Test func aWhatsAppThatNeverGotAPauseSaysSo() async {
+    let d = await ScheduledSend.deliver(message, late: true, send: sender(Sent()), screen: { nil })
+    #expect(!d.sent && d.say.contains("free moment"))
+}

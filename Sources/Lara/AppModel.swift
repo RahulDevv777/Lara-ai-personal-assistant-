@@ -74,6 +74,7 @@ final class AppModel: ObservableObject {
     private var unprompted = false
     /// What a finished job found, waiting for a quiet moment.
     private var sender: ToolSpec?
+    private var warned: [Int64: Date] = [:]
     private var jobNews: [String] = []
     private var runJob: (@Sendable (String) async -> JobRunner.Report)?
     private var watch: AnyCancellable?
@@ -103,16 +104,23 @@ final class AppModel: ObservableObject {
         stateChanged(.hidden)
         Task { await prepareModels() }
         Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
+                // A waiting message is looked at every 5 s, to catch a pause; everything else every 20 s.
                 try? await Task.sleep(for: .seconds(5))
-                await self?.quietMoment()
+                tick += 1
+                await self?.messageMoment()
+                if tick % 4 == 0 { await self?.quietMoment() }
             }
         }
     }
 
     /// Things nobody just asked for: a finished job, the evening reminder, a job now due. One at a time.
-    private func quietMoment() async {
+    private func messageMoment() async {
         if coordinator.state == .hidden { await sendDueMessage() }
+    }
+
+    private func quietMoment() async {
         guard voiceReady else { return }
         if let news = jobNews.first {
             if await sayUnprompted(news) { jobNews.removeFirst() }
@@ -133,11 +141,13 @@ final class AppModel: ObservableObject {
               let next = waiting.first(where: { ScheduledSend.ready($0.message, late: $0.late, screen: ScheduledSend.screenBusy) }) else { return }
         // WhatsApp is driven on screen: say so first, and go on only if the hands are still off a moment later.
         if next.message.channel == "whatsapp", !next.late, voiceReady {
-            guard await sayUnprompted(ScheduledSend.heads) else { return }
+            guard let line = ScheduledSend.warning(lastSaid: warned[next.message.id], now: Date()), await sayUnprompted(line) else { return }
+            warned[next.message.id] = Date()
             try? await Task.sleep(for: .seconds(2))
             guard coordinator.state == .hidden, ScheduledSend.screenBusy() == nil else { return }
         }
         guard let due = try? await memory.takeDueOutgoing(id: next.message.id, now: Date(), calendar: .current) else { return }
+        warned[next.message.id] = nil
         await messageNote("due", due.message.id)
         let done = await ScheduledSend.deliver(due.message, late: due.late, send: sender, screen: ScheduledSend.screenBusy)
         await messageNote(done.sent ? "sent" : "not sent", due.message.id)

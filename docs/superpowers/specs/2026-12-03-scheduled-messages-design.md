@@ -59,6 +59,7 @@ not sent or retried; groups refused; jobs still can't send. Then the owner's che
 ## Change asked by the owner (2026-12-03, approved "ok"): no keeping still while waiting
 - A WhatsApp waits for a 5-second pause in keys, clicks and scrolling (was: 60 s of none, else not sent). It stays
   saved while it waits. Locked screen counts as not free.
-- When free she says "Sending your WhatsApp now. Hands off for a few seconds.", waits 2 s, and sends only if the
-  hands are still off and she is still put away; otherwise she waits for the next pause.
+- When free she says "Sending your WhatsApp now. Hands off for about ten seconds, please.", waits 2 s, and sends only
+  if the hands are still off and she is still put away; otherwise she waits for a pause at least a minute later and
+  says "Sending now." Limit: typing started after that point is not re-checked before Return.
 - Still not free ten minutes after its time: not sent, and said. iMessage, SMS and email never wait.
