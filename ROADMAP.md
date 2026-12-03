@@ -27,7 +27,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    BUG-29 (voice cut off) fixed and accepted.
    **M4.8 shortcuts she learns herself: accepted by the owner.** Not yet seen on the Mac: a task run with a hint,
    so no speed gain is claimed. BUG-30 (minor) open.
-   Then: background and scheduled jobs → focus mode and long-conversation tidy-up → skills as files.
+   **M4.9 scheduled jobs: installed 2026-12-03 15:47, waiting for the owner's check** (`docs/verification/m4.md`).
+   Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
 
@@ -83,7 +84,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: notes folder accepted; next task shortcuts and skills
+## M4 — Memory and doing things on her own — 🔶 NOW: scheduled jobs installed, waiting for the owner's check
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
