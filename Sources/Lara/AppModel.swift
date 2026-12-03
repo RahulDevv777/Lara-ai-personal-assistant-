@@ -42,28 +42,6 @@ final class OverlayConfirmer: ObservableObject, Confirmer {
     }
 }
 
-/// Keys read from the Keychain once, then kept in memory (fewer Keychain prompts on test builds).
-final class CachedKeys: KeyStore, @unchecked Sendable {
-    private let store: KeychainKeyStore
-    private let lock = NSLock()
-    private var cache: [String: String?] = [:]
-    init(_ store: KeychainKeyStore) { self.store = store }
-    func key(for providerID: String) -> String? {
-        if let hit = lock.withLock({ cache[providerID] }) { return hit }
-        let k = store.key(for: providerID)
-        lock.withLock { cache[providerID] = k }
-        return k
-    }
-    func save(_ key: String, for providerID: String) throws {
-        try store.save(key, for: providerID)
-        lock.withLock { cache[providerID] = key }
-    }
-    func delete(for providerID: String) throws {
-        try store.delete(for: providerID)
-        lock.withLock { cache[providerID] = .some(nil) }
-    }
-}
-
 /// Builds Lara from her settings and keeps the pieces in step when settings change.
 @MainActor
 final class AppModel: ObservableObject {

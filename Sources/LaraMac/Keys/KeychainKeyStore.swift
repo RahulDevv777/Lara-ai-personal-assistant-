@@ -1,5 +1,6 @@
 import Foundation
 import LaraCore
+import os
 import Security
 
 public struct KeychainError: LocalizedError {
@@ -21,7 +22,14 @@ public struct KeychainKeyStore: KeyStore {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        guard status == errSecSuccess, let data = out as? Data else {
+            // A saved key that can't be read leaves its reason in the Mac's log: the number only, never the key (BUG-31).
+            if status != errSecItemNotFound {
+                Logger(subsystem: "ai.lara.app", category: "keys").error("Keychain read for \(providerID, privacy: .public) failed: \(status, privacy: .public)")
+            }
+            return nil
+        }
         let s = String(decoding: data, as: UTF8.self)
         return s.isEmpty ? nil : s
     }
