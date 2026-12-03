@@ -45,6 +45,20 @@ func sendsRemindersAndPrivateThingsAreNotJobs(_ words: String, _ what: String) a
     #expect(try await m.jobs().isEmpty)
 }
 
+@Test(arguments: ["at six remind me to drink water", "set a reminder for six to drink water", "can you set a reminder at six to drink water",
+                  "every day at six keep reminding me to drink water", "reminder for six to drink water", "set reminders at six to drink water"])
+func reminderWordingsAnywhereAreNotJobs(_ words: String) async throws {
+    let m = try store()
+    await #expect(throws: MemoryStore.JobRefused.isReminder) { try await added(m, words, "drink water") }
+    #expect(try await m.jobs().isEmpty)
+}
+
+@Test func readingRemindersOutCanStillBeAJob() async throws {
+    let m = try store()
+    _ = try await added(m, "every day at six read me my reminders", "read me my reminders")
+    #expect(try await m.jobs().count == 1)
+}
+
 @Test func inSomeMinutesRunsOnceAndIsRemoved() async throws {
     let m = try store()
     _ = try await added(m, "in 3 minutes tell me the weather today", "tell me the weather today", time: "", days: "once", minutes: 3)

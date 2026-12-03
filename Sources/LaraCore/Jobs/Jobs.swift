@@ -50,7 +50,9 @@ extension MemoryStore {
         guard !what.isEmpty else { throw Refused.empty }
         guard what.count <= Self.maxJob else { throw Refused.tooLong }
         let current = said[turn] ?? ""
-        if current.range(of: #"^\W*((hey )?lara\W+)?((please|can you|could you) )?remind me\b"#, options: [.regularExpression, .caseInsensitive]) != nil { throw JobRefused.isReminder }
+        // Anywhere in the sentence: "at six, remind me …" and "set a reminder …" belong to Apple Reminders.
+        if current.range(of: #"\bremind(ing)? me\b|\b(a|an|another) reminder\b|\bset (up )?(a |an |some |the )?reminders?\b|^\W*reminder\b"#,
+                         options: [.regularExpression, .caseInsensitive]) != nil { throw JobRefused.isReminder }
         if what.range(of: #"^\W*(send|message|text|whatsapp|email|mail|reply|post|slack)\b|\bsend\b.*\b(message|text|mail|email|whatsapp)\b"#,
                       options: [.regularExpression, .caseInsensitive]) != nil { throw JobRefused.isSend }
         if let why = MemoryFilter.refusal(what) ?? MemoryFilter.refusal(current) { throw Refused.isPrivate(why) }
