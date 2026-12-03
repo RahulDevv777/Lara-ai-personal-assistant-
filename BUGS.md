@@ -346,3 +346,8 @@ The voice model made full-length audio for the same kind of sentences. **Fix (ow
 that clip. Not a mic file. **Verify:** `AudioPlayerTests` (real silent playback; failed before the fix), then the
 owner's ears: the system log hides Lara's own lines, so it can't confirm this.
 **Same area:** BUG-10.
+
+## BUG-30 — Asking to forget a how-to note is itself given the note — OPEN, minor (log, 2026-12-03 15:29)
+**Symptom:** none seen: she forgot it as asked and did not do the task. **Root cause:** the forget request shares
+words with the note, so it counts as alike. **Fix:** none yet; needs the owner's OK (proposed: give no hint when the
+request is about forgetting or listing).
