@@ -312,3 +312,15 @@ something just done, and word a habit from what the requests share).
 folder access; all four ended "Stopped" after 7 s. **Root cause:** a wide search reaches those folders and macOS
 asks the first time. Who stopped the request is not known. The app's signature is unchanged. **Fix:** none; needs the
 owner's account of what they saw.
+
+## BUG-26 — Asking for the pending-notes reminder also made an Apple reminder — OPEN (log, 2026-12-03 14:01)
+**Symptom:** one request ran `notebook` evening and then `reminders` add. At that time the Mac shows a Reminders alert
+as well, which can be taken for Lara's spoken reminder. **Root cause:** the model treats "remind me" as both.
+**Fix:** none yet; needs the owner's OK (proposed: say in both tool descriptions that this one is `notebook` only).
+
+## BUG-27 — The spoken pending-notes reminder has not been seen to run on the Mac — OPEN, to confirm (log, 2026-12-03 14:00–14:07)
+**Symptom:** the owner reports the checks passed, but the log holds no `evening reminder` notice, which is written
+just before she speaks it. The "tick one note" step also shows no `done` call at that point. **Root cause:** not
+known. Possible: she was not fully put away after the set time, or what was seen was the Apple alert (BUG-26).
+Not proven either way. **Fix:** none. **Verify:** add a note, set the time two minutes ahead, put her away, touch
+nothing, then look for the notice.
