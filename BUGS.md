@@ -377,5 +377,6 @@ looked up until it is due, and the weather spoken is for the right town.
 sent. The spec says such a job is refused. What she said aloud is not in the log.
 **Cause:** the code refuses it only if `schedule` is called; the model chose `reminders` instead. The reminder was
 made before any contact lookup, so a saved contact would not have changed it.
-**Owner, 2026-12-03:** no fix needed. Scheduled messaging may be added as a feature (ROADMAP, Later); it needs its
+**Owner, 2026-12-03:** no fix needed. The scheduled-messages feature, installed 21:29, also closes `reminders` to a
+timed send in code. Scheduled messaging may be added as a feature (ROADMAP, Later); it needs its
 own design first.

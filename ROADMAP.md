@@ -29,6 +29,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    so no speed gain is claimed. BUG-30 (minor) open.
    **M4.9 scheduled jobs: accepted by the owner** (`docs/verification/m4.md`). BUG-32 fixed and accepted. BUG-31
    fixed, installed 21:09, watching. BUG-33 closed (owner: no fix).
+   **Scheduled messages: installed 21:29, waiting for the owner's check** (`docs/verification/m4.md`).
    Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
@@ -85,7 +86,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: scheduled jobs accepted; next background helpers (not started)
+## M4 — Memory and doing things on her own — 🔶 NOW: scheduled messages installed, waiting for the owner's check; then background helpers
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
@@ -99,8 +100,5 @@ Point and circle on screen; drawn cards; live call mode; other voices; orb looks
 README, docs, MIT licence, automatic builds, stable signing notes, full scenario tests, contributor guide.
 
 ## Later
-
-- Possible: sending a message at a set time (owner, 2026-12-03: "you can do that"). Needs its own design: when the
-  owner approves the exact person and text, since nobody is there at send time; WhatsApp only to the named person.
 
 Memory shared between the owner's Macs; Windows and Linux.
