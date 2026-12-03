@@ -352,12 +352,14 @@ owner's ears: the system log hides Lara's own lines, so it can't confirm this.
 words with the note, so it counts as alike. **Fix:** none yet; needs the owner's OK (proposed: give no hint when the
 request is about forgetting or listing).
 
-## BUG-31 — Saved key shown as missing until Lara was quit and reopened — open (owner, 2026-12-03 evening)
+## BUG-31 — Saved key shown as missing until Lara was quit and reopened — fixed, installed 2026-12-03 21:09, watching (owner, 2026-12-03 evening)
 **Symptom:** "api key is missing" in the running app (installed 15:47); after quitting and opening Lara the key was
 there. The Keychain item had not changed since 2026-12-02. Which screen or sentence showed it was not captured.
 **Cause (likely, not proven):** `CachedKeys` (`Sources/Lara/AppModel.swift`) also remembers a failed Keychain read,
 so one failed read lasts until quit. Why a read would fail is unknown: the Keychain status code is not logged.
-**Fix:** none yet (needs the owner's OK): do not remember an empty read, and log the status code, never the key.
+**Fix:** (`Keys/CachedKeys.swift`) only a key actually read is remembered; a failed read is tried again after 30
+seconds (not at once, so a Keychain question could not repeat on every redraw); the Keychain status number is logged
+(category `keys`), never the key. Tests in `CachedKeysTests`. The failure can't be forced, so this stays watched.
 **Verify:** after an install and after the Mac has slept, Settings shows the saved key without a restart.
 
 ## BUG-32 — "In 3 minutes, tell me …" is done at once — fixed, installed 2026-12-03 20:39, accepted by the owner (found 20:27)
@@ -370,8 +372,10 @@ refused add only `schedule` and `reminders` may run for that request; the job ru
 it knows the town). Tests in `JobTests` and `AgentLoopTests`. **Verify:** the same sentence leaves a job, nothing is
 looked up until it is due, and the weather spoken is for the right town.
 
-## BUG-33 — A timed request to send a message becomes a one-off Apple reminder — open, minor (log, 2026-12-03 20:30)
+## BUG-33 — A timed request to send a message becomes a one-off Apple reminder — closed, owner wants no fix (log, 2026-12-03 20:30)
 **Symptom:** asked for a daily message at a set time, `reminders` add ran (one time only, next morning); nothing was
 sent. The spec says such a job is refused. What she said aloud is not in the log.
-**Cause:** the code refuses it only if `schedule` is called; the model chose `reminders` instead.
-**Fix:** none yet (needs the owner's OK).
+**Cause:** the code refuses it only if `schedule` is called; the model chose `reminders` instead. The reminder was
+made before any contact lookup, so a saved contact would not have changed it.
+**Owner, 2026-12-03:** no fix needed. Scheduled messaging may be added as a feature (ROADMAP, Later); it needs its
+own design first.

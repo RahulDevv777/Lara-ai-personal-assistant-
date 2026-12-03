@@ -27,8 +27,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    BUG-29 (voice cut off) fixed and accepted.
    **M4.8 shortcuts she learns herself: accepted by the owner.** Not yet seen on the Mac: a task run with a hint,
    so no speed gain is claimed. BUG-30 (minor) open.
-   **M4.9 scheduled jobs: accepted by the owner** (`docs/verification/m4.md`). BUG-32 fixed and accepted. BUG-31 and
-   BUG-33 open (need the owner's OK).
+   **M4.9 scheduled jobs: accepted by the owner** (`docs/verification/m4.md`). BUG-32 fixed and accepted. BUG-31
+   fixed, installed 21:09, watching. BUG-33 closed (owner: no fix).
    Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
@@ -99,5 +99,8 @@ Point and circle on screen; drawn cards; live call mode; other voices; orb looks
 README, docs, MIT licence, automatic builds, stable signing notes, full scenario tests, contributor guide.
 
 ## Later
+
+- Possible: sending a message at a set time (owner, 2026-12-03: "you can do that"). Needs its own design: when the
+  owner approves the exact person and text, since nobody is there at send time; WhatsApp only to the named person.
 
 Memory shared between the owner's Macs; Windows and Linux.
