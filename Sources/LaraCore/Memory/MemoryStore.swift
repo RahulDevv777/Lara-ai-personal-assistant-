@@ -29,6 +29,9 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY, n INTEGER NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS forgotten(topic TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, what TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL, next REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS missed(what TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS results(what TEXT NOT NULL, result TEXT NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS knowhow(key TEXT PRIMARY KEY, said TEXT NOT NULL, recipe TEXT NOT NULL, n INTEGER NOT NULL, at REAL NOT NULL, ready REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
         """)
@@ -173,7 +176,7 @@ public actor MemoryStore {
     @discardableResult
     public func forgetAll() throws -> Int {
         let n = try facts().count
-        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow;")
+        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow; DELETE FROM jobs; DELETE FROM missed; DELETE FROM results;")
         return n
     }
 

@@ -56,7 +56,7 @@ public enum AppleTools {
         let rem = ToolSpec(
             declaration: ToolDeclaration(
                 name: "reminders",
-                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give its exact title, and the id if several share it). complete and snooze take an id, or title words when only one matches. Not for the daily reminder about pending notes: that is notebook, action evening, alone.",
+                description: "The owner's Reminders and lists (shopping, to-do and so on). list: open reminders with ids; give list for one list, today for what is due today or overdue. add: one item per call, optional list (made if new) and due time (alerts then). complete: tick one off. snooze: move one later, by minutes from now or to a new due. delete: remove one for good (asks the owner; give its exact title, and the id if several share it). complete and snooze take an id, or title words when only one matches. Not for the daily reminder about pending notes: that is notebook, action evening, alone. Something to be DONE at a time (a briefing, a check) is schedule, not a reminder.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["list", "add", "complete", "snooze", "delete"]),
                     "title": .string("add: what to remember. complete, snooze, delete: which one"),

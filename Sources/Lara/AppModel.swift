@@ -88,7 +88,11 @@ final class AppModel: ObservableObject {
     private var wake: AppleWakeWord?
     private var askingSpeech = false
     private var voiceReady = false
-    private var reminding = false
+    /// She is saying something nobody asked for just now (the evening reminder, a job's result).
+    private var unprompted = false
+    /// What a finished job found, waiting for a quiet moment.
+    private var jobNews: [String] = []
+    private var runJob: (@Sendable (String) async -> JobRunner.Report)?
     private var watch: AnyCancellable?
     let configURL = LaraConfig.defaultURL
 
@@ -117,31 +121,61 @@ final class AppModel: ObservableObject {
         Task { await prepareModels() }
         Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
-                await self?.remindAboutPendingNotes()
+                try? await Task.sleep(for: .seconds(20))
+                await self?.quietMoment()
             }
         }
     }
 
-    /// The evening reminder: said only while she is hidden and quiet, so it never cuts into a conversation.
-    private func remindAboutPendingNotes() async {
+    /// Things nobody just asked for: a finished job, the evening reminder, a job now due. One at a time.
+    private func quietMoment() async {
+        guard voiceReady else { return }
+        if let news = jobNews.first {
+            if await sayUnprompted(news) { jobNews.removeFirst() }
+            return
+        }
         let notebook = Notebook(home: NSHomeDirectory())
-        guard voiceReady, coordinator.state == .hidden, !(await speech.isSpeaking),
-              let message = notebook.eveningMessage() else { return }
-        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("evening reminder")])))
-        guard coordinator.state == .hidden else { return }
-        notebook.eveningSaid()
-        reminding = true
-        await speech.say(message)
-        await speech.finish()
-        reminding = false
+        if let message = notebook.eveningMessage() {
+            try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("evening reminder")])))
+            if await sayUnprompted(message) { notebook.eveningSaid() }
+            return
+        }
+        await runDueJob()
     }
 
-    /// Opens Lara. If she is saying the reminder, she stops first: the mic must never hear her read a note
-    /// and take it for a request.
+    /// Runs a due job out of the conversation. While the model is resting the job simply stays due.
+    private func runDueJob() async {
+        guard let memory, let runJob else { return }
+        if let main = await router.candidates(for: .main).first, await router.isResting(main) { return }
+        guard let job = try? await memory.takeDue(now: Date(), calendar: .current) else { return }
+        await jobNote("started", job.id)
+        let report = await runJob(job.what)
+        await jobNote(report.blocked ? "blocked" : report.completed ? "ran" : "failed", job.id)
+        let text = report.completed && !report.spoken.isEmpty ? report.spoken : "I couldn't finish your scheduled job. \(report.spoken)"
+        await memory.keepResult(what: job.what, result: text)
+        jobNews.append("From your schedule. " + text)
+    }
+
+    /// The log gets the job's number and what happened, never its words.
+    private func jobNote(_ what: String, _ id: Int64) async {
+        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("job \(what)"), "job": .number(Double(id))])))
+    }
+
+    /// Says it only while she is hidden and quiet, so it never cuts into a conversation.
+    private func sayUnprompted(_ message: String) async -> Bool {
+        guard coordinator.state == .hidden, !(await speech.isSpeaking), coordinator.state == .hidden, !unprompted else { return false }
+        unprompted = true
+        await speech.say(message)
+        await speech.finish()
+        unprompted = false
+        return true
+    }
+
+    /// Opens Lara. If she is saying something unprompted, she stops first: the mic must never hear her read a note
+    /// or a web result and take it for a request.
     func wakeUp(_ open: @escaping @MainActor (TurnCoordinator) -> Void) {
-        guard reminding else { return open(coordinator) }
-        reminding = false
+        guard unprompted else { return open(coordinator) }
+        unprompted = false
         Task {
             await speech.stop()
             open(coordinator)
@@ -166,13 +200,18 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let tools = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0)] } ?? [])
+        let tools = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), ScheduleTools.make($0)] } ?? [])
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                              registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
                                           platform: MacTools.platform,
                                           voice: true)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
+        let router = self.router, log = self.log
+        runJob = { what in
+            await JobRunner.run(what, router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
+                                tools: tools, settings: safety, system: system, log: log)
+        }
         brain.setLearner(memory.map { Learner(store: $0, router: router,
                                               client: { Clients.make($0, config: cfg, keys: keys, transport: transport) }, log: log) })
     }

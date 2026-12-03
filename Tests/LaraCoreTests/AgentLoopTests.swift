@@ -152,12 +152,13 @@ private func toolText(_ m: ScriptedModel, request: Int) -> String {
 }
 
 @Test func observeCallsRunConcurrentlyActsInOrder() async {
-    let slow: @Sendable (JSONValue) async throws -> ToolResult = { _ in try await Task.sleep(for: .milliseconds(200)); return .ok("done") }
+    let slow: @Sendable (JSONValue) async throws -> ToolResult = { _ in try await Task.sleep(for: .milliseconds(500)); return .ok("done") }
     let m1 = ScriptedModel(steps: [[call("1", "slowA"), call("2", "slowB")], [.success(.text("ok"))]])
     let (l1, _, _) = loop([ref: m1], tools: [tool("slowA", body: slow), tool("slowB", body: slow)])
     let start = ContinuousClock.now
     _ = await run(l1)
-    #expect(ContinuousClock.now - start < .milliseconds(350))
+    // One after the other would take a second or more; the margin is for a busy machine (BUG-12).
+    #expect(ContinuousClock.now - start < .milliseconds(900))
 
     let order = Box<[String]>([])
     let m2 = ScriptedModel(steps: [[call("1", "first"), call("2", "second")], [.success(.text("ok"))]])

@@ -1,6 +1,6 @@
 # M4.9 — Scheduled jobs (short design)
 
-Status: **waiting for the owner's OK.** Owner chose "Scheduled jobs first" (2026-12-03). Background helpers: later,
+Status: **approved by the owner 2026-12-03** ("Yes, build it"). Owner chose "Scheduled jobs first" (2026-12-03). Background helpers: later,
 own design.
 
 ## 1. Intent
