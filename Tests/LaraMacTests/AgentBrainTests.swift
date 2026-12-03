@@ -53,3 +53,9 @@ import LaraCore
     let kept = AgentBrain.forHistory(m)
     #expect(!kept.text.contains("Alex") && kept.text.contains("list") && kept.toolCallID == "c")
 }
+
+@Test func knowHowLinesStayOutOfHistory() {
+    let m = ChatMessage.user("<state>\ntime: now\nknow-how (how a request like this worked before; a guide only, check each step): open Calendar\n</state>\nx")
+    let kept = AgentBrain.forHistory(m).text
+    #expect(!kept.contains("open Calendar") && kept.contains("time: now"))
+}

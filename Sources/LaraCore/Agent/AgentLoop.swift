@@ -19,6 +19,8 @@ public struct TurnOutcome: Sendable {
     public var messages: [ChatMessage]
     public var finalText: String
     public var status: Status
+    /// Whether the owner was asked yes or no during the turn.
+    public var asked = false
 
     public init(messages: [ChatMessage], finalText: String, status: Status) {
         self.messages = messages; self.finalText = finalText; self.status = status
@@ -66,10 +68,13 @@ public struct AgentLoop: Sendable {
         var seen: [String: Int] = [:]
         var totalCalls = 0
         var ownerSaidNo = false
+        let asked = Flag()
         var failStreak = 0
         let clock = ContinuousClock(), started = clock.now
         func overTime() -> Bool { clock.now - started > limits.turnBudget }
-        func end(_ status: TurnOutcome.Status, _ text: String) -> TurnOutcome { TurnOutcome(messages: new, finalText: text, status: status) }
+        func end(_ status: TurnOutcome.Status, _ text: String) -> TurnOutcome {
+            var o = TurnOutcome(messages: new, finalText: text, status: status); o.asked = asked.isSet; return o
+        }
         func stopped(_ why: String) -> TurnOutcome { end(.stopped(why), why) }
         func failed(_ why: String) -> TurnOutcome { end(.failed(why), why) }
 
@@ -165,7 +170,7 @@ public struct AgentLoop: Sendable {
             totalCalls += calls.count
             if totalCalls > limits.maxToolCalls { return stopBeforeRunning("That took too many steps, so I stopped. Here's where I got to.") }
 
-            let (results, declined) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, onEvent: onEvent)
+            let (results, declined) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, asked: asked, onEvent: onEvent)
             if declined { ownerSaidNo = true }
             // Never loop on without answering (BUGS #23): stop when stuck or when it's taking too long.
             failStreak = results.allSatisfy { $0.status == .failed } ? failStreak + 1 : 0
@@ -204,7 +209,7 @@ public struct AgentLoop: Sendable {
 
     /// Runs a step's calls. Neighbouring read-only calls run together; anything that changes things runs
     /// alone, in the order the model gave. Results come back in call order.
-    private func runCalls(_ calls: [ToolCall], turn: Int, sendsAsk: @escaping @Sendable () async -> Bool,
+    private func runCalls(_ calls: [ToolCall], turn: Int, sendsAsk: @escaping @Sendable () async -> Bool, asked: Flag,
                           onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool) {
         let prepared = calls.map(prepare)
         var results = [ToolResult?](repeating: nil, count: calls.count)
@@ -252,6 +257,7 @@ public struct AgentLoop: Sendable {
                     results[idx] = .failed("Blocked: \(reason)")
                     await logNotRun(call, .failed("Blocked: \(reason)"), turn: turn)
                 case .ask(let question):
+                    asked.set()
                     try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["asked": .string(question)])))
                     let yes = await confirmer.confirm(question)
                     try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["answer": .string(yes ? "yes" : "no")])))
@@ -331,6 +337,13 @@ public struct AgentLoop: Sendable {
         while t.hasSuffix("0") { t.removeLast() }
         return t
     }
+}
+
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    var isSet: Bool { lock.withLock { on } }
+    func set() { lock.withLock { on = true } }
 }
 
 /// The first of the tool, the timer and a cancel to finish wins; the others are cancelled.

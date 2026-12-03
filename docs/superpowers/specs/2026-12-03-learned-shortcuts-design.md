@@ -1,6 +1,6 @@
 # M4.8 — Shortcuts she learns herself (short design)
 
-Status: **waiting for the owner's OK.**
+Status: **approved by the owner 2026-12-03** ("Yes, build it").
 
 ## 1. Intent
 Tasks done often should take fewer wrong turns. After the same kind of task has worked several times, she keeps a

@@ -40,7 +40,8 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         // The owner's own words, kept for this turn: the only thing a fact may be made from.
         await memory?.heard(text, turn: n)
         let shortcut = await memory?.shortcutLines(turn: n) ?? []
-        let remembered = (await memory?.stateLines() ?? []) + shortcut
+        let howTo = await memory?.knowHowLines(turn: n) ?? []
+        let remembered = (await memory?.stateLines() ?? []) + shortcut + howTo
         let learner = lock.withLock { self.learner }
         await learner?.turnStarted()
         let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []))
@@ -53,6 +54,8 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             history = Self.trimmed(history, max: maxHistory)
         }
         // The owner's words and the tools' names only: never results or pictures.
+        // How it worked, from the calls and whether they succeeded: never what they returned.
+        await memory?.finishKnowHow(turn: n, words: text, messages: out.messages, completed: out.status == .completed, asked: out.asked)
         if await memory?.isShortcut(turn: n) == true { return out }
         await learner?.turnFinished(words: text, tools: out.messages.flatMap(\.toolCalls).map(\.name), completed: out.status == .completed)
         return out
@@ -67,7 +70,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             copy.parts = copy.parts.map { part in
                 guard case .text(let t) = part, t.hasPrefix("<state>"), let end = t.range(of: "</state>") else { return part }
                 let state = t[..<end.lowerBound].split(separator: "\n", omittingEmptySubsequences: false)
-                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") && !$0.hasPrefix("shortcut ") }.joined(separator: "\n")
+                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") && !$0.hasPrefix("shortcut ") && !$0.hasPrefix("know-how ") }.joined(separator: "\n")
                 return .text(state + (state.hasSuffix("\n") ? "" : "\n") + t[end.lowerBound...])
             }
         }

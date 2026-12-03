@@ -14,6 +14,8 @@ public actor MemoryStore {
     var said: [Int: String] = [:]
     /// Turns during which a send asks first, by the turn a shortcut was used.
     var askUntil: [Int: Int] = [:]
+    /// The how-it-worked note given for a turn, so it can be dropped if it didn't hold.
+    var hinted: [Int: HowNote] = [:]
     static let maxFacts = 30, maxLearnedShown = 10, maxChars = 1500, maxFactLength = 300, maxLearned = 100
     /// How often the owner asks for the same thing before Lara notes it.
     static let repeats = 3
@@ -27,6 +29,7 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY, n INTEGER NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS forgotten(topic TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS knowhow(key TEXT PRIMARY KEY, said TEXT NOT NULL, recipe TEXT NOT NULL, n INTEGER NOT NULL, at REAL NOT NULL, ready REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
         """)
         // Files from the first version (told facts only) gain a column; their facts stay.
@@ -170,7 +173,7 @@ public actor MemoryStore {
     @discardableResult
     public func forgetAll() throws -> Int {
         let n = try facts().count
-        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts;")
+        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow;")
         return n
     }
 
