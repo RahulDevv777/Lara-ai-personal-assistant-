@@ -49,3 +49,9 @@ not sent or retried; groups refused; jobs still can't send. Then the owner's che
 - A request that reads as a timed send also makes an immediate send ask ("… right now?") for that request and the next
   two. "Text Alex see you later" counts, so it asks too: a wrongly timed send can't be taken back.
 - Limit: a refusal during setup may leave the person's name (not the message) in the log.
+
+## Changes after the owner's check (BUG-34, BUG-35; builder's calls)
+- Every check is made before the question. A number with no saved contact behind it must have been said by the owner.
+- The question is shorter ("… Yes or no?"); aloud the whole number is read digit by digit.
+- If the answer isn't clear she asks once more, waits 30 s for the card, then treats it as no. Only whole answers
+  such as "yes" or "no" count.

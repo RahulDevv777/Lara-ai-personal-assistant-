@@ -101,14 +101,14 @@ private struct EmptyBook: ContactBook { func find(_ name: String) async throws -
     #expect(await t.precheck(args(add), ToolContext(turn: 2, callID: "g"))?.status == .failed)   // five already
 }
 
-@Test func theQuestionIsShortAndAloudSaysOnlyTheEndOfTheNumber() throws {
+@Test func theQuestionIsShortAndAloudSaysTheNumberDigitByDigit() throws {
     let t = ScheduledSend.make(try store(), contacts: Book(), region: "IN")
     guard case .outward(_, let q) = t.classify(args(add)) else { Issue.record("did not ask"); return }
     #expect(ScheduledSend.isQuestion(q) && q.hasSuffix("Yes or no?") && !q.contains("without asking again"))
     let aloud = ScheduledSend.aloud(q)
-    #expect(aloud.contains("Alex, number ending 1 2 3 4") && !aloud.contains("98765") && aloud.contains("\"hi\""))
+    #expect(aloud.contains("Alex, number plus 9 1, 9 8 7 6 5, 0 1 2 3 4") && !aloud.contains("98765") && aloud.contains("\"hi\""))
     guard case .outward(_, let own) = t.classify(args(add.replacingOccurrences(of: #","recipient_name":"Alex""#, with: ""))) else { Issue.record("did not ask"); return }
-    #expect(ScheduledSend.aloud(own).contains("the number ending 1 2 3 4"))
+    #expect(ScheduledSend.aloud(own).contains("to the number plus 9 1, 9 8 7 6 5, 0 1 2 3 4"))
 }
 
 @MainActor @Test(arguments: [([Bool?.none, true], true, 2), ([nil, nil], false, 2), ([false], false, 1), ([true], true, 1)])
@@ -116,4 +116,23 @@ func anUnheardAnswerIsAskedOnceMoreThenDropped(_ answers: [Bool?], _ want: Bool,
     var left = answers, asked = 0
     let got = await ScheduledSend.answer("Schedule this message. Yes or no?", wait: .milliseconds(50)) { _ in asked += 1; return left.removeFirst() }
     #expect(got == want && asked == times)
+}
+
+// A bare number the model picked up from a file or page must not even be asked about.
+@Test func aNumberWithoutANameMustHaveBeenSaid() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: EmptyBook(), region: "IN")
+    let bare = args(add.replacingOccurrences(of: #","recipient_name":"Alex""#, with: ""))
+    await m.heard("every day at six send hi", turn: 1)
+    #expect(await t.precheck(bare, ToolContext(turn: 1, callID: "c"))?.status == .failed)
+    await m.heard("to 98765 01234", turn: 2)
+    #expect(await t.precheck(bare, ToolContext(turn: 2, callID: "d")) == nil)
+}
+
+private struct LooseBook: ContactBook { func find(_ name: String) async throws -> [ContactInfo] { [ContactInfo(name: "Meera", phones: ["90000 00000"], emails: [])] } }
+
+// Contacts also returns near matches ("me" finds Meera): only that exact name counts as saved.
+@Test func aNearMatchInContactsDoesNotBlockASaidNumber() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: LooseBook(), region: "IN")
+    await m.heard("every day at six send me hi on 98765 01234", turn: 1)
+    #expect(await t.precheck(args(add.replacingOccurrences(of: "Alex", with: "Me")), ToolContext(turn: 1, callID: "c")) == nil)
 }

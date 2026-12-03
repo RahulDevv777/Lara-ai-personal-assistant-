@@ -41,13 +41,17 @@ public enum ScheduledSend {
     static let questionStart = "Schedule this "
     public static func isQuestion(_ q: String) -> Bool { q.hasPrefix(questionStart) }
 
-    /// The card shows the whole number; aloud only its end, so the question is short enough to answer.
+    /// The card shows the number as it is; aloud it is read digit by digit in short groups, so a wrong digit can be heard.
     public static func aloud(_ q: String) -> String {
         var lines = q.components(separatedBy: "\n")
         guard var first = lines.first else { return q }
-        func end(_ s: Substring) -> String { s.filter(\.isNumber).suffix(4).map(String.init).joined(separator: " ") }
-        if let m = first.firstMatch(of: /\ \(\+?\d{6,}\)/) { first.replaceSubrange(m.range, with: ", number ending \(end(m.output))") }
-        else if let m = first.firstMatch(of: /\+?\d{6,}/) { first.replaceSubrange(m.range, with: "the number ending \(end(m.output))") }
+        func digits(_ s: Substring) -> String {
+            var rest = Array(s.filter(\.isNumber)), groups: [String] = []
+            while !rest.isEmpty { groups.insert(rest.suffix(5).map(String.init).joined(separator: " "), at: 0); rest.removeLast(min(5, rest.count)) }
+            return (s.contains("+") ? "plus " : "") + groups.joined(separator: ", ")
+        }
+        if let m = first.firstMatch(of: /\ \(\+?\d{6,}\)/) { first.replaceSubrange(m.range, with: ", number \(digits(m.output))") }
+        else if let m = first.firstMatch(of: /\+?\d{6,}/) { first.replaceSubrange(m.range, with: "the number \(digits(m.output))") }
         lines[0] = first
         return lines.joined(separator: "\n")
     }
@@ -84,11 +88,13 @@ public enum ScheduledSend {
     static func problem(_ p: OutgoingPlan, turn: Int, store: MemoryStore, contacts: ContactBook, region: String, now: Date, calendar: Calendar) async -> ToolResult? {
         // The name read back must really belong to that number: a saved name must own it; someone not in
         // Contacts needs the number or address from the owner's own mouth.
-        if p.name != p.handle {
-            let saved = (try? await contacts.find(p.name)) ?? []
-            let owns = saved.contains { c in c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle } }
-            let said = saved.isEmpty ? saidByOwner(p.handle, await store.ownerSaid(turn)) : false
-            guard owns || said else { return held(.failed("Not scheduled: that number or address isn't saved under that name. Look the name up, or ask them to say it.")) }
+        // A number with no name at all must have been said too.
+        let found = p.name == p.handle ? [] : (try? await contacts.find(p.name)) ?? []
+        let owns = found.contains { c in c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle } }
+        if !owns {
+            let saved = found.contains { $0.name.compare(p.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            let said = saved ? false : saidByOwner(p.handle, await store.ownerSaid(turn))
+            guard said else { return held(.failed("Not scheduled: that number or address isn't saved under that name, and they didn't say it. Look the name up, or ask them to say it.")) }
         }
         do { try await store.checkOutgoing(p, turn: turn, now: now, calendar: calendar) } catch { return refusal(error) }
         return nil
