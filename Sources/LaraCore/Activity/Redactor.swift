@@ -2,7 +2,7 @@ import Foundation
 
 /// Keeps what people typed and anything key-shaped out of the activity log.
 public enum Redactor {
-    private static let wordyKeys: Set<String> = ["text", "content", "body", "message", "password", "recipient", "recipient_name"]
+    private static let wordyKeys: Set<String> = ["text", "content", "body", "message", "password", "recipient", "recipient_name", "subject"]
     private static let secretPatterns = [
         #"sk-[A-Za-z0-9_-]{16,}"#, #"AIza[0-9A-Za-z_-]{20,}"#, #"nvapi-[A-Za-z0-9_-]{16,}"#, #"Bearer [A-Za-z0-9._-]{16,}"#,
     ]

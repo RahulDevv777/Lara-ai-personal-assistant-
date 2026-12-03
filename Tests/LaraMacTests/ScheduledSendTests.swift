@@ -62,3 +62,29 @@ func lateOrBusyIsNotSent(_ late: Bool, _ busy: String?) async {
     let d = await ScheduledSend.deliver(message, late: false, send: sender(sent, .failed("WhatsApp didn't open.")), screen: { nil })
     #expect(!d.sent && sent.calls.count == 1 && d.say.contains("WhatsApp didn't open"))
 }
+
+private struct EmptyBook: ContactBook { func find(_ name: String) async throws -> [ContactInfo] { [] } }
+
+// The person isn't in Contacts: the number comes in the next request, and one yes must be enough.
+@Test func aNumberTheOwnerSaysIsAcceptedForSomeoneNotInContacts() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: EmptyBook(), region: "IN")
+    await m.heard("every day at six send my mom a message saying hi", turn: 1)
+    await m.heard("98765 01234", turn: 2)
+    let a = args(add.replacingOccurrences(of: "Alex", with: "Mom"))
+    #expect(try await t.run(a, ToolContext(turn: 2, callID: "c")).status == .ok)
+    #expect(try await m.outgoing().count == 1)
+    // A number nobody said, under a name nobody has saved, is refused.
+    let other = args(add.replacingOccurrences(of: "Alex", with: "Mom").replacingOccurrences(of: "+919876501234", with: "+911111111111"))
+    #expect(try await t.run(other, ToolContext(turn: 2, callID: "d")).status == .failed)
+}
+
+@Test func aSavedNameWithSomeoneElsesNumberIsRefusedEvenIfSaid() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: Book(), region: "IN")
+    await m.heard("every day at six send Alex hi on 91111 11111", turn: 1)
+    #expect(try await t.run(args(add.replacingOccurrences(of: "+919876501234", with: "+919111111111")), ToolContext(turn: 1, callID: "c")).status == .failed)
+}
+
+@Test func sendingAtOnceSaysRightNow() async {
+    let send = SendTools.make(contacts: Book())[0]
+    #expect(send.sends(args(#"{"to":"Alex","text":"hi","channel":"whatsapp"}"#))?.contains("right now") == true)
+}

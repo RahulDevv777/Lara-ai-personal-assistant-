@@ -204,6 +204,6 @@ private func win(_ title: String, _ fields: [(String, String)]) -> FakeNode {
     let t = send([priya], ScriptSpy())
     let a: JSONValue = .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string("Running late")])
     #expect(t.classify(a) == .act)
-    #expect(t.sends(a) == "Send \"Running late\" to Priya by whatsapp?")
+    #expect(t.sends(a) == "Send \"Running late\" to Priya by whatsapp right now?")
     #expect(t.sends(.object(["to": .string("Priya"), "channel": .string("pigeon"), "text": .string("x")])) == nil)
 }

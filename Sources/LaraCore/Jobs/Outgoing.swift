@@ -86,18 +86,32 @@ public enum OutgoingGuard {
 
     /// Whether the owner asked for a message to go at a later time.
     public static func isTimedSend(_ words: String) -> Bool {
-        if words.range(of: #"\bremind(ing)?\b|\breminders?\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return false }
+        if asksReminder(words) { return false }
         let (rest, timed) = JobWords.strip(words, extra: [#"\b(tomorrow|tonight|later)\b"#])
         return timed && rest.range(of: #"^(send|message|text|whatsapp|email|mail|sms|imessage)\b|\bsend\b.*\b(message|text|mail|email|whatsapp|sms)\b"#,
                                    options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    static func asksReminder(_ words: String) -> Bool {
+        words.range(of: #"\bremind(ing)?\b|\breminders?\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// Such a request once became a one-time reminder (BUG-33): reminders are closed to it, in code.
+    /// This request asks for a timed send; or one just before did, and the reminder's title is that send.
+    static func meantAsSend(_ title: String, turn: Int, store: MemoryStore) async -> Bool {
+        let now = await store.ownerSaid(turn, only: true)
+        if asksReminder(now) { return false }
+        if isTimedSend(now) { return true }
+        guard title.range(of: #"\b(send|message|text|whatsapp|email|sms)\b"#, options: [.regularExpression, .caseInsensitive]) != nil else { return false }
+        for before in [turn - 2, turn - 1] where isTimedSend(await store.ownerSaid(before, only: true)) { return true }
+        return false
+    }
+
     public static func wrap(_ tools: [ToolSpec], store: MemoryStore) -> [ToolSpec] {
         tools.map { tool in
             guard tool.name == "reminders" else { return tool }
             var guarded = ToolSpec(declaration: tool.declaration, timeout: tool.timeout, classify: tool.classify, run: { a, context in
-                if a["action"]?.stringValue == "add", isTimedSend(await store.ownerSaid(context.turn, only: true)) {
+                if a["action"]?.stringValue == "add", await meantAsSend(a["title"]?.stringValue ?? "", turn: context.turn, store: store) {
                     var r = ToolResult.failed("Not a reminder: they asked for a message to be sent at a time. Use scheduled_message.")
                     r.only = only
                     return r

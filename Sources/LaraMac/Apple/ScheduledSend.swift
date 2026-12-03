@@ -98,12 +98,13 @@ public enum ScheduledSend {
                         return held(.ok("Not scheduled yet. \(r.name) is \(handle). Call scheduled_message add again with recipient \(handle) and recipient_name \(r.name)."))
                     }
                 }
-                // The name read back must really be the owner of that number.
+                // The name read back must really belong to that number: a saved name must own it; someone not in
+                // Contacts needs the number or address from the owner's own mouth.
                 if p.name != p.handle {
-                    let owns = ((try? await contacts.find(p.name)) ?? []).contains { c in
-                        c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle }
-                    }
-                    guard owns else { return held(.failed("Not scheduled: that number or address isn't saved under that name. Look the name up.")) }
+                    let saved = (try? await contacts.find(p.name)) ?? []
+                    let owns = saved.contains { c in c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle } }
+                    let said = saved.isEmpty ? saidByOwner(p.handle, await store.ownerSaid(context.turn)) : false
+                    guard owns || said else { return held(.failed("Not scheduled: that number or address isn't saved under that name. Look the name up, or ask them to say it.")) }
                 }
                 do {
                     let o = try await store.addOutgoing(p, turn: context.turn, now: now(), calendar: calendar)
@@ -118,6 +119,12 @@ public enum ScheduledSend {
                     return held(.failed("Not scheduled: check the message and the time."))
                 }
             })
+    }
+
+    static func saidByOwner(_ handle: String, _ said: String) -> Bool {
+        if handle.contains("@") { return MemoryFilter.saidByOwner(handle, in: said) }
+        let digits = handle.filter(\.isNumber)
+        return digits.count >= 6 && said.filter(\.isNumber).contains(digits.suffix(9))
     }
 
     /// Why WhatsApp can't be driven just now, or nil. Typing into it while the owner types could go anywhere.

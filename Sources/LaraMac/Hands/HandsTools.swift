@@ -76,7 +76,7 @@ public enum HandsTools {
             (s.kind == .clickText || s.kind == .choose) && RiskyLabels.kind(of: (s.kind == .choose ? s.option : s.text) ?? "").map(sendWords.contains) == true
         }
         guard button || (chat && steps.contains(where: sendsByHand)) else { return nil }
-        return "These steps in \(front ? "the front app" : a["target"]?.stringValue ?? "the app") may send a message. Go ahead?"
+        return "These steps in \(front ? "the front app" : a["target"]?.stringValue ?? "the app") may send a message right now. Go ahead?"
     }
 
     static func classifyOperate(_ a: JSONValue, windows: [String] = []) -> RiskClass {

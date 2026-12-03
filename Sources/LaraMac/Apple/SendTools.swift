@@ -134,7 +134,7 @@ public enum SendTools {
             })
         send.sends = { a in
             guard let channel = channel(a) else { return nil }
-            return "Send \"\(shown(a["text"]?.stringValue ?? ""))\" to \(shown(a["to"]?.stringValue ?? "?")) by \(channel.rawValue)?"
+            return "Send \"\(shown(a["text"]?.stringValue ?? ""))\" to \(shown(a["to"]?.stringValue ?? "?")) by \(channel.rawValue) right now?"
         }
         return [send]
     }

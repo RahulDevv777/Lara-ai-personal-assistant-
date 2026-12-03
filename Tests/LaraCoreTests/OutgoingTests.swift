@@ -84,3 +84,22 @@ func otherThingsAreNot(_ words: String) { #expect(!OutgoingGuard.isTimedSend(wor
     let r = try await t.run(.object(["action": .string("add"), "what": .string("send Alex a message saying hi"), "time": .string("18:00")]), ToolContext(turn: 1, callID: "c"))
     #expect(r.text.contains("scheduled_message") && r.only?.contains("scheduled_message") == true)
 }
+
+// The next request (a number, "who is mom") must not reopen the way to a reminder.
+@Test func theFollowUpToATimedSendCannotBecomeAReminderEither() async throws {
+    let m = try store(), ran = Box<Int>(0)
+    let reminders = ToolSpec(declaration: ToolDeclaration(name: "reminders", description: "r", parameters: .object(["action": .string(), "title": .string()])),
+                             classify: { _ in .act }, run: { _, _ in ran.update { $0 += 1 }; return .ok("made") })
+    let t = OutgoingGuard.wrap([reminders], store: m)[0]
+    await m.heard("Every day at 6, send my mom a message saying hi", turn: 1)
+    await m.heard("98765 01234", turn: 2)
+    let r = try await t.run(.object(["action": .string("add"), "title": .string("Send mom a message saying hi")]), ToolContext(turn: 2, callID: "c"))
+    #expect(r.status == .failed && ran.get() == 0)
+    #expect(await m.sendsMustAsk(turn: 2))
+    // Something unrelated just after is still a reminder.
+    await m.heard("add buy milk to my list", turn: 3)
+    _ = try await t.run(.object(["action": .string("add"), "title": .string("buy milk")]), ToolContext(turn: 3, callID: "d"))
+    await m.heard("remind me to send the message tonight", turn: 3)
+    _ = try await t.run(.object(["action": .string("add"), "title": .string("send the message")]), ToolContext(turn: 3, callID: "e"))
+    #expect(ran.get() == 2)
+}
