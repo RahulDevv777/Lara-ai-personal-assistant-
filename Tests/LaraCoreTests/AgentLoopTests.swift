@@ -305,7 +305,7 @@ final class TrickleModel: ModelClient, @unchecked Sendable {
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelEvent, Error> {
         AsyncThrowingStream { c in
             let t = Task {
-                for _ in 0..<8 { try? await Task.sleep(for: .milliseconds(100)); c.yield(.working) }
+                for _ in 0..<8 { try? await Task.sleep(for: .milliseconds(300)); c.yield(.working) }
                 c.yield(.text("Here's the long answer."))
                 c.finish()
             }
@@ -315,7 +315,8 @@ final class TrickleModel: ModelClient, @unchecked Sendable {
 }
 
 @Test func aBusyModelIsNotCutOff() async {
-    var limits = LoopLimits(); limits.stepTimeout = .milliseconds(300)
+    // 2.4 s of work against a 1.5 s silence limit; each gap leaves room for a busy machine (BUG-12).
+    var limits = LoopLimits(); limits.stepTimeout = .milliseconds(1500)
     let l = AgentLoop(router: Router(config: RoutingConfig(main: ref)), client: { _ in TrickleModel() }, registry: ToolRegistry([]),
                       gate: { SafetyGate(settings: SafetySettings()) }, confirmer: FakeConfirmer(answer: true), limits: limits)
     let out = await run(l)
