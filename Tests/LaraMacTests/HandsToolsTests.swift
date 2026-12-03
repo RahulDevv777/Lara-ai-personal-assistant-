@@ -53,3 +53,12 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     #expect(HandsTools.blocksApp(bundleID: "com.apple.Passwords", name: "Passwords"))
     #expect(!HandsTools.blocksApp(bundleID: "com.apple.Safari", name: "Safari"))
 }
+
+@Test func sendingByHandSaysSoForAShortcut() {
+    let t = HandsTools.make(driver: FakeDriver([FakeNode("AXWindow")]), listWindows: { ["Safari — Sunrise songs - YouTube (front)"] }).first { $0.name == "operate" }!
+    #expect(t.sends(args(#"{"target":"Messages","steps":[{"do":"type","text":"hi"},{"do":"key","key":"return"}]}"#)) != nil)
+    #expect(t.sends(args(#"{"target":"Slack","steps":[{"do":"click_text","text":"Send"}]}"#)) != nil)
+    #expect(t.sends(args(#"{"steps":[{"do":"click_text","text":"Send"}]}"#)) != nil)
+    // A search box in a browser is not a send.
+    #expect(t.sends(args(#"{"target":"Safari","steps":[{"do":"type","text":"sunrise"},{"do":"key","key":"return"}]}"#)) == nil)
+}

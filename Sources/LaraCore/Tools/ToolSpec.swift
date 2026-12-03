@@ -59,6 +59,8 @@ public struct ToolSpec: Sendable {
     public let classify: @Sendable (JSONValue) -> RiskClass
     public let run: @Sendable (JSONValue, ToolContext) async throws -> ToolResult
     public var unavailableReason: @Sendable () -> String?
+    /// The question to put first if this call can send something and sends must ask just now (a shortcut); else nil.
+    public var sends: @Sendable (JSONValue) -> String? = { _ in nil }
 
     public init(
         declaration: ToolDeclaration,

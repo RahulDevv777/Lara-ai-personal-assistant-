@@ -63,6 +63,22 @@ public enum HandsTools {
         return line.contains("gmail") || line.contains("outlook") || line.contains("yahoo mail") || line.contains("proton mail")
     }
 
+    static let chatApps = ["messages", "slack", "telegram", "discord", "microsoft teams", "signal", "messenger", "whatsapp"]
+
+    /// The question to ask if these steps could send a message: a Send button anywhere, or Return and the like in a chat app.
+    static func sendQuestion(_ a: JSONValue, windows: [String]) -> String? {
+        let steps = (a["steps"]?.arrayValue ?? []).compactMap(Step.parse)
+        let t = AppName.key(a["target"]?.stringValue)
+        let front = t.isEmpty || t == "front"
+        let line = AppName.key(front ? windows.first : windows.first { AppName.key($0).hasPrefix(t) })
+        let chat = chatApps.contains { (front ? line : t).hasPrefix($0) || (!line.isEmpty && line.contains($0)) }
+        let button = steps.contains { s in
+            (s.kind == .clickText || s.kind == .choose) && RiskyLabels.kind(of: (s.kind == .choose ? s.option : s.text) ?? "").map(sendWords.contains) == true
+        }
+        guard button || (chat && steps.contains(where: sendsByHand)) else { return nil }
+        return "These steps in \(front ? "the front app" : a["target"]?.stringValue ?? "the app") may send a message. Go ahead?"
+    }
+
     static func classifyOperate(_ a: JSONValue, windows: [String] = []) -> RiskClass {
         let target = a["target"]?.stringValue
         if isHandsOff(target) { return .blocked(offReason) }
@@ -127,7 +143,7 @@ public enum HandsTools {
             "seconds": .number("wait: up to 5"),
         ], required: ["do"])
 
-        let operate = ToolSpec(
+        var operate = ToolSpec(
             declaration: ToolDeclaration(
                 name: "operate",
                 description: "Work an app for the owner: a list of steps run in order in one app. Prefer click_text and fill by visible words (no inspect needed when you know the words); choose picks from a menu; key presses keys (cmd shortcuts on a Mac); type types into the focused field. Put a whole task in one call. For a web search, open the search page's address instead of typing into a box. The result shows the window afterwards; check it. After sending or posting, look at the screen to confirm.",
@@ -142,6 +158,8 @@ public enum HandsTools {
                 let allowSend = !isMail(target: a["target"]?.stringValue, windows: listWindows())
                 return await StepRunner(driver: driver).run(steps, target: a["target"]?.stringValue ?? "front", approvedRisky: approved, allowSend: allowSend)
             })
+
+        operate.sends = { a in sendQuestion(a, windows: listWindows()) }
 
         return [windows, inspect, operate]
     }

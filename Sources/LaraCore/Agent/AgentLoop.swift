@@ -58,6 +58,7 @@ public struct AgentLoop: Sendable {
     }
 
     public func run(system: String, history: [ChatMessage], user: ChatMessage, slot: Slot = .main, turn: Int,
+                    sendsAsk: @escaping @Sendable () async -> Bool = { false },
                     onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
         var new: [ChatMessage] = [user]
         let candidates = await router.candidates(for: slot)
@@ -164,7 +165,7 @@ public struct AgentLoop: Sendable {
             totalCalls += calls.count
             if totalCalls > limits.maxToolCalls { return stopBeforeRunning("That took too many steps, so I stopped. Here's where I got to.") }
 
-            let (results, declined) = await runCalls(calls, turn: turn, onEvent: onEvent)
+            let (results, declined) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, onEvent: onEvent)
             if declined { ownerSaidNo = true }
             // Never loop on without answering (BUGS #23): stop when stuck or when it's taking too long.
             failStreak = results.allSatisfy { $0.status == .failed } ? failStreak + 1 : 0
@@ -203,7 +204,8 @@ public struct AgentLoop: Sendable {
 
     /// Runs a step's calls. Neighbouring read-only calls run together; anything that changes things runs
     /// alone, in the order the model gave. Results come back in call order.
-    private func runCalls(_ calls: [ToolCall], turn: Int, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool) {
+    private func runCalls(_ calls: [ToolCall], turn: Int, sendsAsk: @escaping @Sendable () async -> Bool,
+                          onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool) {
         let prepared = calls.map(prepare)
         var results = [ToolResult?](repeating: nil, count: calls.count)
         var declined = false
@@ -240,7 +242,10 @@ public struct AgentLoop: Sendable {
                     results[idx] = .failed("Skipped: an earlier step was declined.")
                     break
                 }
-                switch gate().verdict(for: risk) {
+                var verdict = gate().verdict(for: risk)
+                // During a shortcut a send asks first, whatever is switched off in Settings.
+                if case .allow = verdict, let question = spec.sends(args), await sendsAsk() { verdict = .ask(question) }
+                switch verdict {
                 case .allow:
                     results[idx] = await execute(spec, args, call, turn: turn, onEvent: onEvent)
                 case .block(let reason):

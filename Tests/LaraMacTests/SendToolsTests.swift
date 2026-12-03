@@ -198,3 +198,12 @@ private func win(_ title: String, _ fields: [(String, String)]) -> FakeNode {
         .object(["to": .string("x"), "channel": .string("slack"), "text": .string("hi")]), ToolContext(turn: 1, callID: "c"))
     #expect(r.status == .failed && driver.typed.isEmpty)
 }
+
+// M4.7: what a call would send, for the ask during a shortcut. Outside a shortcut nothing changes.
+@Test func aMessageCanSayWhatItWouldSend() {
+    let t = send([priya], ScriptSpy())
+    let a: JSONValue = .object(["to": .string("Priya"), "channel": .string("whatsapp"), "text": .string("Running late")])
+    #expect(t.classify(a) == .act)
+    #expect(t.sends(a) == "Send \"Running late\" to Priya by whatsapp?")
+    #expect(t.sends(.object(["to": .string("Priya"), "channel": .string("pigeon"), "text": .string("x")])) == nil)
+}

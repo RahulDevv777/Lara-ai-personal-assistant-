@@ -81,7 +81,7 @@ public enum SendTools {
     public static func make(contacts: ContactBook, run: @escaping Script.Runner = Script.live, driver: AppDriver = MacDriver(),
                             openURL: @escaping NotesMail.Opener = NotesMail.openInBrowser,
                             region: String = Locale.current.region?.identifier ?? "", settle: Duration = .milliseconds(1500)) -> [ToolSpec] {
-        let send = ToolSpec(
+        var send = ToolSpec(
             declaration: ToolDeclaration(
                 name: "send_message",
                 description: "Send a message for the owner, straight away. channel: imessage (default) or sms through Messages; whatsapp (to one person: a name from Contacts or a phone number; it opens only that person's own chat, never a group — if it can't, tell the owner and don't try WhatsApp by hand); slack (to a person's or channel's name, through the Slack app); mail through Apple Mail (with subject; shown to the owner to approve first). to: a name from Contacts, a phone number (local numbers are fine) or an email address. Always use this for messages instead of clicking through the apps.",
@@ -132,6 +132,10 @@ public enum SendTools {
                 _ = try await run(messagesSend, [handle, text, channel == .sms ? "SMS" : "iMessage"])
                 return .ok("Sent to \(who.name) by \(channel == .sms ? "SMS" : "iMessage") (\(handle)).")
             })
+        send.sends = { a in
+            guard let channel = channel(a) else { return nil }
+            return "Send \"\(shown(a["text"]?.stringValue ?? ""))\" to \(shown(a["to"]?.stringValue ?? "?")) by \(channel.rawValue)?"
+        }
         return [send]
     }
 

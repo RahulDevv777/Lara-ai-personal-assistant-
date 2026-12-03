@@ -40,3 +40,9 @@ import LaraCore
     #expect(!kept.contains("Keep notes short") && !kept.contains("RULES file") && kept.contains("time: now") && kept.contains("hello"))
 }
 
+
+@Test func shortcutLinesStayOutOfHistory() {
+    let m = ChatMessage.user("<state>\ntime: now\nshortcut (the owner taught this): when they say \"x\" they mean: open Notes\n</state>\nx")
+    let kept = AgentBrain.forHistory(m).text
+    #expect(!kept.contains("open Notes") && kept.contains("time: now"))
+}

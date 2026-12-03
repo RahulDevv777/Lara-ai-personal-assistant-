@@ -1,6 +1,6 @@
 # M4.7 — Taught shortcuts (short design)
 
-Status: **waiting for the owner's OK** and one choice (§5). Owner chose "both, taught first" (2026-12-03).
+Status: **approved by the owner 2026-12-03**: both kinds, taught first; a shortcut that sends **asks first** (§5, b).
 
 ## 1. Intent
 The things done often take fewer words. A shortcut stores **the user's own instruction** under a phrase; the model
@@ -29,11 +29,11 @@ and the safety gate and result checks are unchanged.
 - Recording tool calls and replaying them — fast, but breaks when anything moves, and already refused by the owner.
 - Only a remembered fact, left to the model — no code match, so it would fire unreliably or unasked.
 
-## 5. Shortcuts that send a message (the owner decides)
-Email, delete and pay ask first whatever is chosen.
-- (a) Allowed; sends as messages do today, without asking. Anyone near the mic saying the phrase sends it. **My pick.**
-- (b) Allowed, but a send started by a shortcut asks first. A new "ask" rule; only on the owner's word.
-- (c) Shortcuts can't send messages.
+## 5. Shortcuts that send a message (owner's rule, 2026-12-03: "Yes, ask first")
+A send during a shortcut asks yes/no first, whatever the channel: `send_message`, and pressing Send or Return in a
+chat app by hand. Held in code. If the shortcut's steps are about sending, this also holds for the two requests after
+it (a "which Alex?" or "keep going" must not slip through), and when she reads a saved shortcut to run it. Email,
+delete and pay ask as before. Messages outside shortcuts send without asking, as before.
 
 ## 6. Not included
 Shortcuts she learns herself (next step, own design and OK); skills installed or shared as files (later);

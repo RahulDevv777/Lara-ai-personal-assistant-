@@ -39,12 +39,15 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         }
         // The owner's own words, kept for this turn: the only thing a fact may be made from.
         await memory?.heard(text, turn: n)
-        let remembered = await memory?.stateLines() ?? []
+        let shortcut = await memory?.shortcutLines(turn: n) ?? []
+        let remembered = (await memory?.stateLines() ?? []) + shortcut
         let learner = lock.withLock { self.learner }
         await learner?.turnStarted()
         let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []))
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
-        let out = await loop.run(system: system, history: past, user: user, turn: n, onEvent: onEvent)
+        let memory = self.memory
+        let out = await loop.run(system: system, history: past, user: user, turn: n,
+                                 sendsAsk: { await memory?.sendsMustAsk(turn: n) ?? false }, onEvent: onEvent)
         lock.withLock {
             history += out.messages.map(Self.forHistory)
             history = Self.trimmed(history, max: maxHistory)
@@ -63,7 +66,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             copy.parts = copy.parts.map { part in
                 guard case .text(let t) = part, t.hasPrefix("<state>"), let end = t.range(of: "</state>") else { return part }
                 let state = t[..<end.lowerBound].split(separator: "\n", omittingEmptySubsequences: false)
-                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") }.joined(separator: "\n")
+                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") && !$0.hasPrefix("shortcut ") }.joined(separator: "\n")
                 return .text(state + (state.hasSuffix("\n") ? "" : "\n") + t[end.lowerBound...])
             }
         }

@@ -10,8 +10,10 @@ public struct Fact: Sendable, Equatable {
 
 /// What Lara remembers, in one local file. Forgotten text is overwritten, not just unlinked.
 public actor MemoryStore {
-    private let db: SQLiteDB
-    private var said: [Int: String] = [:]
+    let db: SQLiteDB
+    var said: [Int: String] = [:]
+    /// Turns during which a send asks first, by the turn a shortcut was used.
+    var askUntil: [Int: Int] = [:]
     static let maxFacts = 30, maxLearnedShown = 10, maxChars = 1500, maxFactLength = 300, maxLearned = 100
     /// How often the owner asks for the same thing before Lara notes it.
     static let repeats = 3
@@ -25,6 +27,7 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY, n INTEGER NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS forgotten(topic TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
         """)
         // Files from the first version (told facts only) gain a column; their facts stay.
         if try !db.run("PRAGMA table_info(facts)").contains(where: { $0.count > 1 && $0[1] == "source" }) {
@@ -37,6 +40,8 @@ public actor MemoryStore {
     public func heard(_ words: String, turn: Int) {
         said[turn] = words
         said = said.filter { $0.key > turn - 5 }
+        // Marked as the words arrive, so no send can run before it is known that a shortcut fired.
+        if let s = fired(turn) { askSends(turn: turn, steps: s.steps) }
         let command = #"^\W*((hey )?lara\W+)?(please )?(stop|start) learning( (on your own|by yourself|about me))?( (again|please))*\W*$"#
         if let r = words.range(of: command, options: [.regularExpression, .caseInsensitive]) {
             try? setLearning(words[r].lowercased().contains("start learning"))
@@ -44,7 +49,7 @@ public actor MemoryStore {
     }
 
     /// This turn's words with the two before it, for "remember that". Private and message turns are left out.
-    private func recentWords(_ turn: Int) -> String {
+    func recentWords(_ turn: Int) -> String {
         let earlier = [turn - 2, turn - 1].compactMap { said[$0] }.filter { MemoryFilter.refusal($0) == nil && !Learner.isMessage($0) }
         return (earlier + [said[turn] ?? ""]).joined(separator: ". ")
     }
@@ -163,7 +168,7 @@ public actor MemoryStore {
     @discardableResult
     public func forgetAll() throws -> Int {
         let n = try facts().count
-        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten;")
+        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts;")
         return n
     }
 

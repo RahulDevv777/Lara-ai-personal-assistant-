@@ -166,7 +166,7 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let tools = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0)] } ?? [])
+        let tools = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0)] } ?? [])
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                              registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
