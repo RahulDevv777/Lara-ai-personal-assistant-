@@ -22,6 +22,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    **M4.6 pending notes and the 9 pm spoken reminder: accepted by the owner** (spoken reminder confirmed in the log
    14:22). Not yet seen on the Mac: ticking one note of several, and stopping the reminder with Right Shift.
    BUG-26 (extra Apple reminder) fixed and accepted. BUG-25 open.
+   **M4.7 taught shortcuts (a send during one asks first): installed 2026-12-03 14:45, waiting for the owner's test.**
+   Next after it: shortcuts she learns herself (own design and OK).
    Then: task shortcuts and skills → background and scheduled jobs → focus mode and long-conversation tidy-up.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
