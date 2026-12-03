@@ -330,3 +330,9 @@ Not proven either way. **Fix:** none. **Verify:** add a note, set the time two m
 nothing, then look for the notice.
 **Result (2026-12-03):** the notice was logged at 14:22:39 and the owner heard her. Why the first try showed none
 is not known.
+
+## BUG-28 — A request to forget a shortcut did not remove it — OPEN, cause not known (log, 2026-12-03 14:53)
+**Symptom:** after listing shortcuts, the next requests ran `shortcut` list only; no forget call; the shortcut stayed.
+**Root cause:** not proven: heard words are not logged. Possible: the model listed and then did not go on, or the words
+were heard differently. **Fix:** none yet. **Verify:** ask again to forget it and look for the `shortcut` forget call;
+if it is missing again, do the forgetting in code from the owner's words (as for BUG-19), with the owner's OK.
