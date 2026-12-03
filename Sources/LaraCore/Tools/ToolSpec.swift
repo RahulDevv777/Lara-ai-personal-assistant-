@@ -2,7 +2,7 @@ import Foundation
 
 /// Kinds of outward or destructive action. Each can have its "ask first" switched off separately.
 public enum RiskCategory: String, Codable, Sendable, CaseIterable {
-    case sendMessage, sendMail, post, pay, delete, overwrite, signOut, riskyCommand, riskyClick
+    case sendMessage, sendMail, post, pay, delete, overwrite, signOut, riskyCommand, riskyClick, scheduledSend
 }
 
 /// What a particular call would do, decided from its arguments before it runs.

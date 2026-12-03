@@ -271,7 +271,9 @@ public struct AgentLoop: Sendable {
                     await logNotRun(call, .failed("Blocked: \(reason)"), turn: turn)
                 case .ask(let question):
                     asked.set()
-                    try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["asked": .string(question)])))
+                    var logged = question
+                    if case .outward(.scheduledSend, _) = risk { logged = "set up a scheduled message" }   // never its text or person
+                    try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["asked": .string(logged)])))
                     let yes = await confirmer.confirm(question)
                     try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["answer": .string(yes ? "yes" : "no")])))
                     if Task.isCancelled {

@@ -4,7 +4,7 @@ import Foundation
 /// hint in words; nothing is replayed. Tool results, typed text, searches, commands and file paths never go in.
 public enum KnowHow {
     /// Turns that used these teach nothing: messages and the user's own stores.
-    static let never: Set<String> = ["send_message", "memory", "notebook", "notes", "shortcut", "schedule"]
+    static let never: Set<String> = ["send_message", "memory", "notebook", "notes", "shortcut", "schedule", "scheduled_message"]
     static let maxLength = 300
 
     public static func recipe(from messages: [ChatMessage], words: String) -> String? {

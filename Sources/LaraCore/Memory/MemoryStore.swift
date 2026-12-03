@@ -31,6 +31,7 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS forgotten(topic TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, what TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL, next REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS missed(what TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS outgoing(id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL, subject TEXT NOT NULL, text TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL, next REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS results(what TEXT NOT NULL, result TEXT NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS knowhow(key TEXT PRIMARY KEY, said TEXT NOT NULL, recipe TEXT NOT NULL, n INTEGER NOT NULL, at REAL NOT NULL, ready REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
@@ -50,6 +51,8 @@ public actor MemoryStore {
         if let s = fired(turn) { askSends(turn: turn, steps: s.steps) }
         // While teaching a sending one, too: a model may do the steps while saving them.
         else if Self.isTeaching(words), Self.isSending(words) { askSends(turn: turn, steps: words) }
+        // A message meant for later must not slip out now without a yes.
+        else if OutgoingGuard.isTimedSend(words) { askSends(turn: turn, steps: words) }
         let command = #"^\W*((hey )?lara\W+)?(please )?(stop|start) learning( (on your own|by yourself|about me))?( (again|please))*\W*$"#
         if let r = words.range(of: command, options: [.regularExpression, .caseInsensitive]) {
             try? setLearning(words[r].lowercased().contains("start learning"))
@@ -176,7 +179,7 @@ public actor MemoryStore {
     @discardableResult
     public func forgetAll() throws -> Int {
         let n = try facts().count
-        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow; DELETE FROM jobs; DELETE FROM missed; DELETE FROM results;")
+        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow; DELETE FROM jobs; DELETE FROM missed; DELETE FROM results; DELETE FROM outgoing;")
         return n
     }
 

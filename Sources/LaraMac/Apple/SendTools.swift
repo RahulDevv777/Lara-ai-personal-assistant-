@@ -84,7 +84,7 @@ public enum SendTools {
         var send = ToolSpec(
             declaration: ToolDeclaration(
                 name: "send_message",
-                description: "Send a message for the owner, straight away. channel: imessage (default) or sms through Messages; whatsapp (to one person: a name from Contacts or a phone number; it opens only that person's own chat, never a group — if it can't, tell the owner and don't try WhatsApp by hand); slack (to a person's or channel's name, through the Slack app); mail through Apple Mail (with subject; shown to the owner to approve first). to: a name from Contacts, a phone number (local numbers are fine) or an email address. Always use this for messages instead of clicking through the apps.",
+                description: "Send a message for the owner, straight away. channel: imessage (default) or sms through Messages; whatsapp (to one person: a name from Contacts or a phone number; it opens only that person's own chat, never a group — if it can't, tell the owner and don't try WhatsApp by hand); slack (to a person's or channel's name, through the Slack app); mail through Apple Mail (with subject; shown to the owner to approve first). to: a name from Contacts, a phone number (local numbers are fine) or an email address. Always use this for messages instead of clicking through the apps. A message to go at a later time is scheduled_message, not this.",
                 parameters: .object([
                     "to": .string("Name, phone number or email address"), "text": .string("The exact message"),
                     "channel": .string("imessage, sms, whatsapp, slack or mail", oneOf: ["imessage", "sms", "whatsapp", "slack", "mail"]), "subject": .string("mail: the subject"),

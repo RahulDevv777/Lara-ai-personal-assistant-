@@ -23,7 +23,8 @@ public struct SafetyGate: Sendable {
         case .observe: return .allow
         case .act: return settings.actionsEnabled ? .allow : .block("Actions are off. Turn on \"Let Lara act\" in Settings.")
         case .outward(let category, let summary):
-            if let until = settings.askOff[category], until > now { return .allow }
+            // A message that will go out with nobody watching is always approved, whatever is switched off.
+            if category != .scheduledSend, let until = settings.askOff[category], until > now { return .allow }
             return .ask(summary)
         case .blocked(let reason): return .block(reason)
         }

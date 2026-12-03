@@ -69,6 +69,7 @@ final class AppModel: ObservableObject {
     /// She is saying something nobody asked for just now (the evening reminder, a job's result).
     private var unprompted = false
     /// What a finished job found, waiting for a quiet moment.
+    private var sender: ToolSpec?
     private var jobNews: [String] = []
     private var runJob: (@Sendable (String) async -> JobRunner.Report)?
     private var watch: AnyCancellable?
@@ -107,6 +108,7 @@ final class AppModel: ObservableObject {
 
     /// Things nobody just asked for: a finished job, the evening reminder, a job now due. One at a time.
     private func quietMoment() async {
+        if coordinator.state == .hidden { await sendDueMessage() }
         guard voiceReady else { return }
         if let news = jobNews.first {
             if await sayUnprompted(news) { jobNews.removeFirst() }
@@ -119,6 +121,19 @@ final class AppModel: ObservableObject {
             return
         }
         await runDueJob()
+    }
+
+    /// Sends a message the owner approved earlier, if one is due. The log gets its number only.
+    private func sendDueMessage() async {
+        guard let memory, let sender, let due = try? await memory.takeDueOutgoing(now: Date(), calendar: .current) else { return }
+        await messageNote("due", due.message.id)
+        let done = await ScheduledSend.deliver(due.message, late: due.late, send: sender, screen: ScheduledSend.screenBusy)
+        await messageNote(done.sent ? "sent" : "not sent", due.message.id)
+        jobNews.append("From your schedule. " + done.say)
+    }
+
+    private func messageNote(_ what: String, _ id: Int64) async {
+        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("scheduled message \(what)"), "number": .number(Double(id))])))
     }
 
     /// Runs a due job out of the conversation. While the model is resting the job simply stays due.
@@ -178,7 +193,9 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let tools = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), ScheduleTools.make($0)] } ?? [])
+        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
+        let tools = memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base
+        sender = base.first { $0.name == "send_message" }
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                              registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,

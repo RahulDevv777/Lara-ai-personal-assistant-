@@ -1,0 +1,147 @@
+import CoreGraphics
+import Foundation
+import LaraCore
+
+/// `scheduled_message`: a message approved now, word for word, and sent unchanged later by code.
+public enum ScheduledSend {
+    static func spoken(_ channel: String) -> String { ["imessage": "iMessage", "sms": "SMS", "whatsapp": "WhatsApp", "mail": "email"][channel] ?? channel }
+
+    static func clock(_ time: String) -> String {
+        let p = time.split(separator: ":").compactMap { Int($0) }
+        guard p.count == 2 else { return time }
+        return "\(p[0] % 12 == 0 ? 12 : p[0] % 12):\(String(format: "%02d", p[1])) \(p[0] < 12 ? "AM" : "PM")"
+    }
+
+    static func when(_ time: String, _ kind: String, minutes: Int?, date: String?) -> String {
+        if let minutes { return "once, in \(minutes) minutes" }
+        if let date, !date.isEmpty { return "once, on \(date) at \(clock(time))" }
+        switch kind {
+        case "once": return "once, at \(clock(time))"
+        case "daily": return "every day at \(clock(time))"
+        case "weekdays": return "every weekday at \(clock(time))"
+        default: return "every \(kind) at \(clock(time))"
+        }
+    }
+
+    /// The call as an exact plan, or nil while the person isn't one exact number or address, or the time isn't clear.
+    static func plan(_ a: JSONValue, region: String, now: Date, calendar: Calendar) -> OutgoingPlan? {
+        guard let channel = SendTools.channel(.object(["channel": a["channel"] ?? .string(""), "to": a["recipient"] ?? .string("")])), channel != .slack,
+              let raw = a["recipient"]?.stringValue?.trimmingCharacters(in: .whitespaces), let text = a["text"]?.stringValue, !text.isEmpty else { return nil }
+        let handle: String
+        if raw.contains("@") { handle = raw }
+        else if channel != .mail, raw.filter(\.isNumber).count >= 6, raw.allSatisfy({ $0.isNumber || " +-().".contains($0) }), let full = SendTools.e164(raw, region: region) { handle = full }
+        else { return nil }
+        let name = a["recipient_name"]?.stringValue?.trimmingCharacters(in: .whitespaces) ?? ""
+        let p = OutgoingPlan(channel: channel.rawValue, name: name.isEmpty ? handle : name, handle: handle,
+                             subject: channel == .mail ? a["subject"]?.stringValue ?? "" : "", text: text,
+                             time: a["time"]?.stringValue ?? "", days: a["days"]?.stringValue ?? "", minutes: a["minutes"]?.intValue, date: a["date"]?.stringValue)
+        return p.next(after: now, calendar: calendar) == nil ? nil : p
+    }
+
+    static func question(_ p: OutgoingPlan) -> String {
+        let who = p.name == p.handle ? p.handle : "\(p.name) (\(p.handle))"
+        return "Schedule this \(spoken(p.channel)) message to \(SendTools.shown(who)), \(when(p.time, p.kind, minutes: p.minutes, date: p.date))"
+            + (p.subject.isEmpty ? "" : ", subject \"\(SendTools.shown(p.subject))\"") + ":\n\"\(SendTools.shown(p.text))\"\nIt will be sent without asking again. Yes?"
+    }
+
+    public static func make(_ store: MemoryStore, contacts: ContactBook, region: String = Locale.current.region?.identifier ?? "",
+                            now: @escaping @Sendable () -> Date = { Date() }, calendar: Calendar = .current) -> ToolSpec {
+        ToolSpec(
+            declaration: ToolDeclaration(
+                name: "scheduled_message",
+                description: "A message to be SENT at a later time (\"every day at 6 send … hi\", \"in 10 minutes message …\"). Never use reminders, schedule or send_message for that. add: recipient = the exact phone number or email address (give a name first and you are told the number), recipient_name, channel imessage, sms, whatsapp or mail, text = their exact words; time as 18:00 with days (once, daily, weekdays, weekends, or mon,wed), or minutes from now, or date 2026-12-05. The owner is asked yes or no. list; cancel: words from the name or text, or id.",
+                parameters: .object([
+                    "action": .string("What to do", oneOf: ["add", "list", "cancel"]),
+                    "recipient": .string("add: exact number or address, or a name to look up"), "recipient_name": .string("add: the person's name in Contacts"),
+                    "channel": .string("imessage, sms, whatsapp or mail", oneOf: ["imessage", "sms", "whatsapp", "mail"]),
+                    "text": .string("add: the exact message. cancel: words from it or the name"), "subject": .string("mail: the subject"),
+                    "time": .string("24-hour, e.g. 18:00"), "days": .string("once, daily, weekdays, weekends or mon,wed"),
+                    "minutes": .integer("once, this many minutes from now"), "date": .string("one day, 2026-12-05"), "id": .integer("cancel: its number"),
+                ], required: ["action"])),
+            timeout: .seconds(20),
+            classify: { a in
+                switch a["action"]?.stringValue ?? "" {
+                case "add": plan(a, region: region, now: now(), calendar: calendar).map { .outward(.scheduledSend, summary: question($0)) } ?? .act
+                case "cancel": .act
+                default: .observe
+                }
+            },
+            run: { a, context in
+                func held(_ r: ToolResult) -> ToolResult { var r = r; r.only = OutgoingGuard.only; return r }
+                func line(_ o: Outgoing) -> String { "#\(o.id): \(spoken(o.channel)) to \(o.name), \(when(o.time, o.days, minutes: nil, date: nil)), next \(DateArg.show(o.next, timeZone: calendar.timeZone)): \"\(o.text)\"" }
+                switch a["action"]?.stringValue ?? "" {
+                case "list":
+                    let all = try await store.outgoing()
+                    return .ok(all.isEmpty ? "No scheduled messages." : all.map(line).joined(separator: "\n"))
+                case "cancel":
+                    let hits = try await store.cancelOutgoing(a["text"]?.stringValue ?? a["recipient_name"]?.stringValue ?? "", id: a["id"]?.intValue.map(Int64.init))
+                    switch hits.count {
+                    case 0: return .failed("There's no scheduled message like that.")
+                    case 1: return .ok("Cancelled the message to \(hits[0].name).")
+                    default: return .failed("Nothing cancelled: several match. Ask which:\n" + hits.map(line).joined(separator: "\n"))
+                    }
+                case "add": break
+                default: return held(.failed("I can add, list or cancel scheduled messages."))
+                }
+                // Without an exact plan nothing was asked, so nothing may be saved.
+                guard let p = plan(a, region: region, now: now(), calendar: calendar) else {
+                    let to = a["recipient"]?.stringValue ?? ""
+                    guard !to.isEmpty, !to.contains("@"), to.filter(\.isNumber).count < 6 else {
+                        return held(.failed("Not scheduled: give a full number or address (not Slack), the exact text, and a time still to come."))
+                    }
+                    let channel = SendTools.channel(.object(["channel": a["channel"] ?? .string("")])) ?? .imessage
+                    switch await SendTools.recipient(to, channel: channel, contacts: contacts) {
+                    case .failure(let e): return held(.failed((e.errorDescription ?? "I couldn't work out who that is.").replacingOccurrences(of: "Nothing sent", with: "Not scheduled")))
+                    case .success(let r):
+                        let handle = r.handle.contains("@") ? r.handle : SendTools.e164(r.handle, region: region) ?? r.handle
+                        // Not a failure, so the number never lands in the log.
+                        return held(.ok("Not scheduled yet. \(r.name) is \(handle). Call scheduled_message add again with recipient \(handle) and recipient_name \(r.name)."))
+                    }
+                }
+                // The name read back must really be the owner of that number.
+                if p.name != p.handle {
+                    let owns = ((try? await contacts.find(p.name)) ?? []).contains { c in
+                        c.emails.contains(p.handle) || c.phones.contains { SendTools.e164($0, region: region) == p.handle }
+                    }
+                    guard owns else { return held(.failed("Not scheduled: that number or address isn't saved under that name. Look the name up.")) }
+                }
+                do {
+                    let o = try await store.addOutgoing(p, turn: context.turn, now: now(), calendar: calendar)
+                    return held(.ok("Scheduled \(line(o)). Don't send it now."))
+                } catch MemoryStore.Refused.notYourWords {
+                    return held(.failed("Not scheduled: the message must be in the owner's own words. Ask them to say it."))
+                } catch MemoryStore.Refused.isPrivate(let why) {
+                    return held(.failed("Not scheduled: that looks like \(why), and I don't keep those."))
+                } catch MemoryStore.JobRefused.tooMany {
+                    return held(.failed("Not scheduled: there are 5 already. Ask which to cancel."))
+                } catch {
+                    return held(.failed("Not scheduled: check the message and the time."))
+                }
+            })
+    }
+
+    /// Why WhatsApp can't be driven just now, or nil. Typing into it while the owner types could go anywhere.
+    public static func screenBusy() -> String? {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if (session?["CGSSessionScreenIsLocked"] as? Bool) == true { return "the screen was locked" }
+        let idle = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
+        return idle < 60 ? "you were using the keyboard or mouse" : nil
+    }
+
+    /// Sends exactly what was approved, once, through `send_message`'s own code. No model takes part.
+    public static func deliver(_ o: Outgoing, late: Bool, send: ToolSpec, screen: () -> String?) async -> (sent: Bool, say: String) {
+        let what = "your \(spoken(o.channel)) message to \(o.name)"
+        if late { return (false, "I didn't send \(what): its time had passed by more than ten minutes.") }
+        if o.channel == "whatsapp", let busy = screen() { return (false, "I didn't send \(what), because \(busy).") }
+        var a: [String: JSONValue] = ["to": .string(o.handle), "text": .string(o.text), "channel": .string(o.channel)]
+        if !o.subject.isEmpty { a["subject"] = .string(o.subject) }
+        do {
+            let r = try await send.run(.object(a), ToolContext(turn: 0, callID: "scheduled-\(o.id)"))
+            switch r.status {
+            case .ok: return (true, "I sent \(what).")
+            case .unverified: return (true, "I sent \(what), but couldn't confirm it. Please check.")
+            case .failed: return (false, "I didn't send \(what). \(r.text)")
+            }
+        } catch { return (false, "I'm not sure \(what) went: \(error.localizedDescription) Please check. I won't try again.") }
+    }
+}

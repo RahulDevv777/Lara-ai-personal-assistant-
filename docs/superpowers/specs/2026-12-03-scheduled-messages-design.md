@@ -1,6 +1,6 @@
 # Scheduled messages — design
 
-Status: waiting for the owner's approval. Nothing is built.
+Status: approved by the owner 2026-12-03 ("Build with WhatsApp": option (b)).
 
 ## Intent
 The owner (2026-12-03): sending a message at a set time may be added as a feature. Today a job never sends, because

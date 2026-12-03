@@ -138,16 +138,22 @@ enum JobWords {
 
     /// Nil unless the sentence said when, and shares a telling word with what the model wanted scheduled.
     static func own(_ sentence: String, like what: String) -> String? {
+        let (s, timed) = strip(sentence)
+        guard timed, s.contains(" "), !Set(MemoryFilter.telling(s)).isDisjoint(with: MemoryFilter.words(what)) else { return nil }
+        return s
+    }
+
+    /// The sentence without its "when", and whether it had one.
+    static func strip(_ sentence: String, extra: [String] = []) -> (rest: String, timed: Bool) {
         var s = sentence, timed = false
-        for t in times {
+        for t in times + extra {
             while let r = s.range(of: t, options: [.regularExpression, .caseInsensitive]) { s.replaceSubrange(r, with: " "); timed = true }
         }
         // "in the morning" is part of the time only once a time was found.
         s = s.replacingOccurrences(of: #"\bin the (morning|afternoon|evening)\b"#, with: " ", options: [.regularExpression, .caseInsensitive])
         s = s.replacingOccurrences(of: #"^\W*((hey )?lara\b\W*)?((please|can you|could you|and|then)\b\W*)*"#, with: "", options: [.regularExpression, .caseInsensitive])
         s = s.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:!?-"))
-        guard timed, s.contains(" "), !Set(MemoryFilter.telling(s)).isDisjoint(with: MemoryFilter.words(what)) else { return nil }
-        return s
+        return (s, timed)
     }
 }
 
@@ -157,7 +163,7 @@ public enum ScheduleTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "schedule",
-                description: "Jobs: things you DO at a time and say aloud (give the briefing, check the weather, look something up). Not for \"remind me to …\": that is reminders. A job runs with the owner away, so it can only look things up, read and add notes; never send. add: what is to be done in the owner's exact words, adding nothing (no place, no extra step); time as 08:00 with days (daily, weekdays, weekends, once, or mon,wed), or minutes from now; date 2026-12-05 for one day. list: their jobs. cancel: words from it, or id. last: what recent jobs said.",
+                description: "Jobs: things you DO at a time and say aloud (give the briefing, check the weather, look something up). Not for \"remind me to …\": that is reminders. A job runs with the owner away, so it can only look things up, read and add notes; never send (a message at a set time is scheduled_message). add: what is to be done in the owner's exact words, adding nothing (no place, no extra step); time as 08:00 with days (daily, weekdays, weekends, once, or mon,wed), or minutes from now; date 2026-12-05 for one day. list: their jobs. cancel: words from it, or id. last: what recent jobs said.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "cancel", "last"]),
                     "what": .string("add: what to do, in their words. cancel: words from the job"),
@@ -175,7 +181,7 @@ public enum ScheduleTools {
                 switch a["action"]?.stringValue ?? "" {
                 case "add":
                     // Whatever stops it being scheduled, she must not simply do it now instead.
-                    func refused(_ why: String) -> ToolResult { var r = ToolResult.failed(why); r.only = ["schedule", "reminders"]; return r }
+                    func refused(_ why: String) -> ToolResult { var r = ToolResult.failed(why); r.only = ["schedule", "reminders"] + OutgoingGuard.only; return r }
                     do {
                         let j = try await store.addJob(what: what, time: a["time"]?.stringValue ?? "", days: a["days"]?.stringValue ?? "",
                                                        minutes: a["minutes"]?.intValue, date: a["date"]?.stringValue, turn: context.turn, now: now(), calendar: calendar)
@@ -183,7 +189,7 @@ public enum ScheduleTools {
                     } catch MemoryStore.JobRefused.isReminder {
                         return refused("Not a job: they asked to be reminded. Use reminders, action add.")
                     } catch MemoryStore.JobRefused.isSend {
-                        return refused("Not scheduled: a job never sends anything, because nobody is there to approve it. Tell them so.")
+                        return refused("Not a job: a job never sends. For a message at a set time use scheduled_message, which asks them first.")
                     } catch MemoryStore.JobRefused.badTime {
                         return refused("Not scheduled: give time as 08:00 with days daily, weekdays, weekends, once or mon,wed; or minutes from now.")
                     } catch MemoryStore.JobRefused.tooMany {

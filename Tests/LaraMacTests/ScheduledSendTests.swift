@@ -1,0 +1,64 @@
+import Foundation
+import LaraCore
+import Testing
+@testable import LaraMac
+
+private struct Book: ContactBook { func find(_ name: String) async throws -> [ContactInfo] { name.lowercased() == "alex" ? [ContactInfo(name: "Alex", phones: ["98765 01234"], emails: [])] : [] } }
+private func store() throws -> MemoryStore {
+    try MemoryStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("lara-send-\(UUID().uuidString)/memory.sqlite"))
+}
+private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
+private let add = #"{"action":"add","recipient":"+919876501234","recipient_name":"Alex","channel":"whatsapp","text":"hi","time":"18:00","days":"daily"}"#
+
+@Test func settingUpAsksWithTheExactPersonWordsAndTime() async throws {
+    let t = ScheduledSend.make(try store(), contacts: Book(), region: "IN")
+    guard case .outward(.scheduledSend, let q) = t.classify(args(add)) else { Issue.record("did not ask"); return }
+    #expect(q.contains("Alex") && q.contains("+919876501234") && q.contains("\"hi\"") && q.contains("every day") && q.contains("6:00 PM") && q.contains("WhatsApp"))
+}
+
+@Test func aNameIsLookedUpFirstAndNothingIsSaved() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: Book(), region: "IN")
+    let a = args(#"{"action":"add","recipient":"Alex","channel":"whatsapp","text":"hi","time":"18:00","days":"daily"}"#)
+    #expect(t.classify(a) == .act)
+    await m.heard("every day at six send Alex hi", turn: 1)
+    let r = try await t.run(a, ToolContext(turn: 1, callID: "c"))
+    #expect(r.text.contains("+919876501234") && r.text.contains("Not scheduled yet"))
+    #expect(try await m.outgoing().isEmpty)
+}
+
+@Test func theNameMustOwnTheNumber() async throws {
+    let m = try store(), t = ScheduledSend.make(m, contacts: Book(), region: "IN")
+    await m.heard("every day at six send Alex hi", turn: 1)
+    let r = try await t.run(args(add.replacingOccurrences(of: "+919876501234", with: "+911111111111")), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .failed && r.only?.contains("send_message") == false)
+    #expect(try await m.outgoing().isEmpty)
+    #expect(try await t.run(args(add), ToolContext(turn: 1, callID: "d")).status == .ok)
+    #expect(try await m.outgoing().count == 1)
+}
+
+private final class Sent: @unchecked Sendable { var calls: [JSONValue] = [] }
+private func sender(_ sent: Sent, _ result: ToolResult = .ok("Sent.")) -> ToolSpec {
+    ToolSpec(declaration: ToolDeclaration(name: "send_message", description: "s", parameters: .object([:])), classify: { _ in .act },
+             run: { a, _ in sent.calls.append(a); return result })
+}
+private let message = Outgoing(id: 1, channel: "whatsapp", name: "Alex", handle: "+919876501234", subject: "", text: "hi", time: "18:00", days: "daily", next: Date())
+
+@Test func exactlyWhatWasApprovedIsSentOnce() async {
+    let sent = Sent()
+    let d = await ScheduledSend.deliver(message, late: false, send: sender(sent), screen: { nil })
+    #expect(d.sent && sent.calls.count == 1 && sent.calls[0]["to"]?.stringValue == "+919876501234" && sent.calls[0]["text"]?.stringValue == "hi")
+    #expect(d.say.contains("Alex"))
+}
+
+@Test(arguments: [(true, nil as String?), (false, "the screen was locked")])
+func lateOrBusyIsNotSent(_ late: Bool, _ busy: String?) async {
+    let sent = Sent()
+    let d = await ScheduledSend.deliver(message, late: late, send: sender(sent), screen: { busy })
+    #expect(!d.sent && sent.calls.isEmpty && d.say.contains("didn't send"))
+}
+
+@Test func aFailedSendIsSaidNotRepeated() async {
+    let sent = Sent()
+    let d = await ScheduledSend.deliver(message, late: false, send: sender(sent, .failed("WhatsApp didn't open.")), screen: { nil })
+    #expect(!d.sent && sent.calls.count == 1 && d.say.contains("WhatsApp didn't open"))
+}

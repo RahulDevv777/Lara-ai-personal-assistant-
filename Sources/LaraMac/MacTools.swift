@@ -15,7 +15,9 @@ public enum MacTools {
             + [Briefing.make(calendar: calendar, pendingNotes: { Notebook(home: home).pending().map(\.text) }), Notebook(home: home).tool()]
     }
 
+    public static func scheduledMessages(_ store: MemoryStore) -> ToolSpec { ScheduledSend.make(store, contacts: contacts) }
+
     public static var platform: String {
-        "This is a Mac (macOS \(ProcessInfo.processInfo.operatingSystemVersionString)). You can look at the screen, open apps, links, files and folders, read, write, search and bin files, run shell commands, search the web and read pages, use the owner's Calendar, Reminders, Contacts, Notes and Mail, send iMessages, texts and emails (send_message), and work any app: read its window, click by visible words, fill fields, pick from menus, scroll, press keys and type. Prefer the direct tools (calendar, reminders, notes, send_message, web_search) over clicking through apps."
+        "This is a Mac (macOS \(ProcessInfo.processInfo.operatingSystemVersionString)). You can look at the screen, open apps, links, files and folders, read, write, search and bin files, run shell commands, search the web and read pages, use the owner's Calendar, Reminders, Contacts, Notes and Mail, send iMessages, texts and emails (send_message, or scheduled_message for later), and work any app: read its window, click by visible words, fill fields, pick from menus, scroll, press keys and type. Prefer the direct tools (calendar, reminders, notes, send_message, web_search) over clicking through apps."
     }
 }

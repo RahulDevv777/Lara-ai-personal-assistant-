@@ -91,7 +91,7 @@ func aRewordedJobNeedsATimeAndASharedWord(_ words: String, _ what: String) async
     let m = try store(), t = ScheduleTools.make(m, now: { now }, calendar: utc())
     await m.heard("read that web page", turn: 1)
     let r = try await t.run(args(#"{"action":"add","what":"search secret files","time":"18:00","days":"daily"}"#), ToolContext(turn: 1, callID: "c"))
-    #expect(r.status == .failed && r.only == ["schedule", "reminders"])
+    #expect(r.status == .failed && r.only == ["schedule", "reminders", "scheduled_message", "contacts"])
 }
 
 @Test func inSomeMinutesRunsOnceAndIsRemoved() async throws {
