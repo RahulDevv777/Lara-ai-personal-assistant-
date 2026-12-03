@@ -41,3 +41,10 @@ couldn't. The mic is not changed.
 ## 7. Done means
 Tests for every rule in §2–§4 with a fixed clock; then the owner's check: a job a few minutes ahead, a repeating one
 listed and cancelled, a send refused, and a reminder still made as a reminder.
+
+## Changes after the owner's check (2026-12-03, BUG-32)
+- A job the model reworded is saved as the owner's own sentence with the time removed (only if it said a time and
+  shares a word with the model's version).
+- After a refused `schedule` add, only `schedule` and `reminders` may run for the rest of that request.
+- A job is given the remembered facts, as any request is. Limit: a hostile web page read during a job could try to
+  get a fact into a web address, as in a normal request, but here nobody is watching.

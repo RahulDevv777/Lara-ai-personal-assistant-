@@ -157,6 +157,14 @@ private func runJob(_ calls: [(String, String)], tools: [ToolSpec], confirmer: F
     return (report, model)
 }
 
+// Without the town she was told about, "today's weather" in a job has no place (BUG-32).
+@Test func aJobIsGivenWhatSheRemembers() async {
+    let model = ScriptedModel(steps: [[.success(.text("Sunny."))]])
+    _ = await JobRunner.run("tell me today's weather", router: Router(config: RoutingConfig(main: ModelRef("fake:m")!)), client: { _ in model },
+                            tools: [], settings: SafetySettings(), system: "s", facts: ["memory home: lives in Springfield"], log: nil, now: now)
+    #expect(model.requests[0].messages.last?.text.contains("lives in Springfield") == true)
+}
+
 @Test(arguments: ["send_message", "operate", "open", "run_command", "write_file", "memory", "shortcut", "schedule", "trash"])
 func aJobHasNoSuchTool(_ name: String) async {
     let ran = Box<[String]>([])

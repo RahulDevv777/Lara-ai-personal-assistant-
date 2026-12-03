@@ -207,10 +207,12 @@ final class AppModel: ObservableObject {
                                           platform: MacTools.platform,
                                           voice: true)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
-        let router = self.router, log = self.log
+        let router = self.router, log = self.log, memory = self.memory
         runJob = { what in
-            await JobRunner.run(what, router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
-                                tools: tools, settings: safety, system: system, log: log)
+            // What she remembers (their town, say) goes with a job as it does with any request.
+            let facts = await memory?.stateLines() ?? []
+            return await JobRunner.run(what, router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
+                                tools: tools, settings: safety, system: system, facts: facts, log: log)
         }
         brain.setLearner(memory.map { Learner(store: $0, router: router,
                                               client: { Clients.make($0, config: cfg, keys: keys, transport: transport) }, log: log) })

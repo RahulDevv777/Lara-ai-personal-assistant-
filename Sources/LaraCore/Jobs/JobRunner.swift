@@ -45,10 +45,10 @@ public enum JobRunner {
     }
 
     public static func run(_ what: String, router: Router, client: @escaping @Sendable (ModelRef) -> ModelClient?, tools: [ToolSpec],
-                           settings: SafetySettings, system: String, log: ActivityLog?, now: Date = Date(), timeZone: TimeZone = .current) async -> Report {
+                           settings: SafetySettings, system: String, facts: [String] = [], log: ActivityLog?, now: Date = Date(), timeZone: TimeZone = .current) async -> Report {
         let loop = AgentLoop(router: router, client: client, registry: ToolRegistry(restrict(tools, seen: Flag())),
                              gate: { SafetyGate(settings: settings) }, confirmer: NoOne(), log: log)
-        let state = StateBlock.render(now: now, timeZone: timeZone, frontApp: nil, actionsEnabled: settings.actionsEnabled)
+        let state = StateBlock.render(now: now, timeZone: timeZone, frontApp: nil, actionsEnabled: settings.actionsEnabled, extra: facts)
         let ask = "\(state)\nA scheduled job of the owner's. They are not here and can't answer. Look things up as needed (anything from the web first), then say the result in a few short spoken sentences. If it needs something you can't do now, say so.\nThe job: \(what)"
         let out = await loop.run(system: system, history: [], user: .user(ask), turn: 0, onEvent: { _ in })
         let blocked = out.messages.contains { $0.role == .tool && $0.isError && ($0.text.hasPrefix("Blocked:") || $0.text.contains("No such tool") || $0.text.hasPrefix("No more web")) }
