@@ -92,23 +92,30 @@ public struct HowNote: Sendable, Equatable {
     public let key: String, said: String, recipe: String
 }
 
+/// What happened to a note, for the log (never its words).
+public enum KnowHowEvent: Sendable, Equatable { case ready, dropped }
+
 extension MemoryStore {
     static let maxNotes = 50
 
     /// After a turn: drop a hint that didn't hold, otherwise count how it worked this time.
-    public func finishKnowHow(turn: Int, words: String, messages: [ChatMessage], completed: Bool, asked: Bool) {
+    @discardableResult
+    public func finishKnowHow(turn: Int, words: String, messages: [ChatMessage], completed: Bool, asked: Bool) -> KnowHowEvent? {
         if let used = hinted.removeValue(forKey: turn) {
             let failed = messages.contains { m in
                 m.role == .tool && m.isError && used.recipe.contains(m.toolName ?? "\u{0}") && !m.text.hasPrefix("Not run") && m.text != "Stopped."
             }
-            if failed { _ = try? db.run("DELETE FROM knowhow WHERE key = ?", [.text(used.key)]); return }
+            if failed { _ = try? db.run("DELETE FROM knowhow WHERE key = ?", [.text(used.key)]); return .dropped }
         }
-        guard learningOn, completed, !asked, !isShortcut(turn: turn), !Learner.isMessage(words), MemoryFilter.refusal(words) == nil,
+        // "Tell me …" asks for something; only telling someone else is a message. (Sending is excluded by the tool anyway.)
+        let forMe = words.range(of: #"^\W*((hey )?lara\W+)?((please|can you|could you) )?tell me\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        guard learningOn, completed, !asked, !isShortcut(turn: turn), forMe || !Learner.isMessage(words), MemoryFilter.refusal(words) == nil,
               case let habit = Habits.words(words), habit.count >= 2, let recipe = KnowHow.recipe(from: messages, words: words),
-              !isForgottenHow(habit) else { return }
+              !isForgottenHow(habit) else { return nil }
         let now = Date().timeIntervalSince1970
         _ = try? db.run("DELETE FROM knowhow WHERE at < ?", [.double(now - 30 * 86400)])
         let said = String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        let before = (try? knowHow().count) ?? 0
         if let row = alikeNote(habit) {
             _ = try? db.run("UPDATE knowhow SET n = n + 1, recipe = ?, at = ?, ready = CASE WHEN ready = 0 AND n + 1 >= \(Self.repeats) THEN ? ELSE ready END WHERE key = ?",
                             [.text(recipe), .double(now), .double(now), .text(row.key)])
@@ -116,7 +123,9 @@ extension MemoryStore {
             _ = try? db.run("INSERT OR REPLACE INTO knowhow(key, said, recipe, n, at, ready) VALUES (?, ?, ?, 1, ?, 0)",
                             [.text(habit.sorted().joined(separator: " ")), .text(said), .text(recipe), .double(now)])
         }
+        let ready = ((try? knowHow().count) ?? 0) > before
         _ = try? db.run("DELETE FROM knowhow WHERE key NOT IN (SELECT key FROM knowhow ORDER BY at DESC LIMIT \(Self.maxNotes))")
+        return ready ? .ready : nil
     }
 
     /// For the `<state>` block of this turn only: at most one, and never beside a taught shortcut.
@@ -146,8 +155,8 @@ extension MemoryStore {
 
     /// Removes the one note these words name; it is not picked up again.
     public func forgetKnowHow(_ words: String) throws -> [HowNote] {
-        let want = Habits.words(words).subtracting(["how", "open", "do"])
-        let all = Habits.words(words).subtracting(["how"])
+        let want = Habits.words(words).subtracting(["how", "open", "do", "forget"])
+        let all = Habits.words(words).subtracting(["how", "forget"])
         guard !all.isEmpty else { return [] }
         let hits = notes("", []).filter { n in
             let have = Set(n.key.split(separator: " ").map(String.init)).union(Habits.words(n.said))

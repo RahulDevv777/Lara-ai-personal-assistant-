@@ -64,6 +64,11 @@ public actor Learner {
         if kept > 0 { await note(kept) }
     }
 
+    /// That a how-to note became ready, was given, or was dropped: the event only, never its words.
+    public func noteKnowHow(_ what: String, turn: Int) async {
+        try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["note": .string("know-how " + what)])))
+    }
+
     private func note(_ count: Int) async {
         // Counts only: what was learned stays in memory, where the owner can ask for it and forget it.
         try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("learned \(count)")])))

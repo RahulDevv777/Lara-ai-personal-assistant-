@@ -39,3 +39,7 @@ The note is rough, so some tasks will not get faster.
 Tests: typed text and address searches never kept; failed calls left out; sending turns teach nothing; hint only for
 an alike request; gone after its step fails; never in history; none on a shortcut turn. On the Mac: one harmless task
 asked four times in slightly different words, first and fourth compared from the log (time and number of calls).
+
+## Added at review (2026-12-03)
+- The log notes "know-how ready / used / dropped" with the request number only, never words or steps.
+- "Tell me …" counts as an ordinary request here; telling someone else is still a message and teaches nothing.

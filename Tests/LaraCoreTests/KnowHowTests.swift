@@ -116,3 +116,37 @@ private func learned(_ m: MemoryStore, times: Int = 3) async {
     let out = await loop.run(system: "", history: [], user: .user("go"), turn: 1, onEvent: { _ in })
     #expect(out.asked)
 }
+
+// Review: "tell me …" is how things are often asked for; it is not a message to someone.
+@Test func tellMeLearnsButTellSomeoneDoesNot() async throws {
+    let m = try store()
+    for i in 1...3 { _ = await m.finishKnowHow(turn: i, words: "tell Alex the coming days forecast", messages: good, completed: true, asked: false) }
+    #expect(try await m.knowHow().isEmpty)
+    for i in 4...6 { _ = await m.finishKnowHow(turn: i, words: "can you tell me the coming days forecast", messages: good, completed: true, asked: false) }
+    #expect(try await m.knowHow().count == 1)
+}
+
+// The wordings on the owner's test sheet, and the events the log needs to judge it.
+@Test func theTestSheetWordingsMakeOneNote() async throws {
+    let m = try store()
+    let settings = turn([("open", #"{"target":"System Settings"}"#, true), ("operate", #"{"target":"System Settings","steps":[{"do":"click_text","text":"Battery"}]}"#, true)])
+    let said = ["open System Settings and click Battery", "can you open the battery page in System Settings",
+                "show me battery in System Settings", "go to System Settings battery"]
+    var events: [KnowHowEvent?] = []
+    for (i, w) in said.prefix(3).enumerated() {
+        await m.heard(w, turn: i + 1)
+        events.append(await m.finishKnowHow(turn: i + 1, words: w, messages: settings, completed: true, asked: false))
+    }
+    #expect(events == [nil, nil, .ready])
+    await m.heard(said[3], turn: 4)
+    #expect(await m.knowHowLines(turn: 4).count == 1)
+    let bad = turn([("operate", "{}", false)])
+    #expect(await m.finishKnowHow(turn: 4, words: said[3], messages: bad, completed: true, asked: false) == .dropped)
+}
+
+@Test func forgettingAsAWholeSentenceWorks() async throws {
+    let m = try store()
+    await learned(m)
+    #expect(try await m.forgetKnowHow("forget how you show the forecast").count == 1)
+    #expect(try await m.knowHow().isEmpty)
+}

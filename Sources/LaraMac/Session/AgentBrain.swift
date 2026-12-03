@@ -44,6 +44,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let remembered = (await memory?.stateLines() ?? []) + shortcut + howTo
         let learner = lock.withLock { self.learner }
         await learner?.turnStarted()
+        if !howTo.isEmpty { await learner?.noteKnowHow("used", turn: n) }
         let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []))
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let memory = self.memory
@@ -55,7 +56,9 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         }
         // The owner's words and the tools' names only: never results or pictures.
         // How it worked, from the calls and whether they succeeded: never what they returned.
-        await memory?.finishKnowHow(turn: n, words: text, messages: out.messages, completed: out.status == .completed, asked: out.asked)
+        if let event = await memory?.finishKnowHow(turn: n, words: text, messages: out.messages, completed: out.status == .completed, asked: out.asked) {
+            await learner?.noteKnowHow(event == .ready ? "ready" : "dropped", turn: n)
+        }
         if await memory?.isShortcut(turn: n) == true { return out }
         await learner?.turnFinished(words: text, tools: out.messages.flatMap(\.toolCalls).map(\.name), completed: out.status == .completed)
         return out
