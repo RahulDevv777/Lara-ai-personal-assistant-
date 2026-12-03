@@ -91,7 +91,7 @@ func anythingElseIsAnOrdinaryRequest(_ said: String) async throws {
     let m = try store()
     await m.heard("when I say running late, message Alex that I am running late", turn: 1)
     try await m.saveShortcut(phrase: "running late", steps: "message Alex that I am running late", turn: 1)
-    #expect(await m.sendsMustAsk(turn: 1) == false)
+    #expect(await m.sendsMustAsk(turn: 1))
     await m.heard("running late", turn: 2)
     #expect(await m.sendsMustAsk(turn: 2))
     await m.heard("the second Alex", turn: 3)
@@ -138,4 +138,38 @@ func theLoopAsksBeforeASendOnlyWhenToldTo(_ mustAsk: Bool, _ yes: Bool) async {
     _ = await loop.run(system: "", history: [], user: .user("go"), turn: 1, sendsAsk: { mustAsk }, onEvent: { _ in })
     #expect(asker.asked == (mustAsk ? ["Send it to Alex?"] : []))
     #expect(ran.asked.count == (mustAsk && !yes ? 0 : 1))
+}
+
+// Review: a model may do the steps while saving them, so the teaching turn asks before a send too.
+@Test func theTeachingTurnItselfAsksBeforeSending() async throws {
+    let m = try store()
+    await m.heard("when I say running late, message Alex that I am running late", turn: 1)
+    #expect(await m.sendsMustAsk(turn: 1))
+    await m.heard("when I say start my day, open Calendar", turn: 9)
+    #expect(await m.sendsMustAsk(turn: 9) == false)
+}
+
+@Test(arguments: ["If I say good night, close Safari", "when I tell you good night, close Safari", "whenever I say good night, close Safari"])
+func theCommonWaysOfTeaching(_ said: String) async throws {
+    let m = try store()
+    await m.heard(said, turn: 1)
+    try await m.saveShortcut(phrase: "good night", steps: "close Safari", turn: 1)
+    #expect(try await m.shortcuts().count == 1)
+}
+
+@Test func anExistingShortcutCanBeChangedInPlainWords() async throws {
+    let m = try await taught()
+    await m.heard("change start my day to open Notes", turn: 3)
+    try await m.saveShortcut(phrase: "start my day", steps: "open Notes", turn: 3)
+    #expect(try await m.shortcuts().map(\.steps) == ["open Notes"])
+    await m.heard("change good night to open Notes", turn: 9)
+    await #expect(throws: MemoryStore.Refused.notYourWords) { try await m.saveShortcut(phrase: "good night", steps: "open Notes", turn: 9) }
+}
+
+@Test func usingOrTeachingAShortcutTeachesNothingElse() async throws {
+    let m = try await taught()
+    await m.heard("start my day", turn: 2)
+    #expect(await m.isShortcut(turn: 2))
+    await m.heard("what is my day like", turn: 3)
+    #expect(await m.isShortcut(turn: 3) == false)
 }

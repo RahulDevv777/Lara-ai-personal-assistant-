@@ -46,3 +46,10 @@ import LaraCore
     let kept = AgentBrain.forHistory(m).text
     #expect(!kept.contains("open Notes") && kept.contains("time: now"))
 }
+
+// A list of shortcuts kept in the conversation could be run later, past the point where sends ask.
+@Test func savedShortcutsAreNotKeptInHistory() {
+    let m = ChatMessage.toolResult(callID: "c", name: "shortcut", result: .ok("\"running late\": message Alex"))
+    let kept = AgentBrain.forHistory(m)
+    #expect(!kept.text.contains("Alex") && kept.text.contains("list") && kept.toolCallID == "c")
+}

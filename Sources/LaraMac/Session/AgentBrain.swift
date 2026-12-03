@@ -53,6 +53,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             history = Self.trimmed(history, max: maxHistory)
         }
         // The owner's words and the tools' names only: never results or pictures.
+        if await memory?.isShortcut(turn: n) == true { return out }
         await learner?.turnFinished(words: text, tools: out.messages.flatMap(\.toolCalls).map(\.name), completed: out.status == .completed)
         return out
     }
@@ -71,6 +72,11 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             }
         }
         let limit = 600
+        // A saved list left in the conversation could be run later without asking: she reads it afresh instead.
+        if m.role == .tool, m.toolName == "shortcut" {
+            copy.parts = [.text("[shortcuts not kept here; call shortcut list again]")]
+            return copy
+        }
         guard m.role == .tool, copy.text.count > limit else { return copy }
         copy.parts = [.text(String(copy.text.prefix(limit)) + " …[cut; ask again to re-read]")]
         return copy

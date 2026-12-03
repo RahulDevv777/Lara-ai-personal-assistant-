@@ -42,3 +42,9 @@ schedules; any change to the mic.
 ## 7. Done means
 Tests for saving, replacing, forgetting, matching and near-misses, planted text refused, private text refused; then
 the owner's check on the Mac.
+
+## Added at review (2026-12-03)
+- The teaching turn of a sending shortcut also asks before any send.
+- "If I say…", "When I tell you…" teach too; an existing shortcut can be changed in plain words ("change … to …").
+- Saved shortcuts are not kept in the conversation history, so they can't be run later from it without asking.
+- Using or teaching a shortcut teaches nothing else (no habit noted).

@@ -28,13 +28,17 @@ extension MemoryStore {
         return t.trimmingCharacters(in: .whitespaces)
     }
 
-    private static func isSending(_ steps: String) -> Bool {
+    static func isSending(_ steps: String) -> Bool {
         steps.range(of: #"\b(send|text|message|whatsapp|slack|email|mail|reply|tell|sms|imessage|let \w+ know)\b"#,
                     options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    /// Saved only from the owner's own teaching: their words must say it is a shortcut and hold both the phrase
-    /// and the steps, so a page, email, chat or file can't plant one.
+    static func isTeaching(_ words: String) -> Bool {
+        words.range(of: #"\b(when(ever)?|if) i (say|tell you)\b|\bshortcut\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Saved only from the owner's own words: they must hold both the phrase and the steps, and a new one must be
+    /// put as teaching, so a page, email, chat or file can't plant one.
     public func saveShortcut(phrase: String, steps: String, turn: Int) throws {
         let phrase = Self.spoken(phrase)
         let steps = steps.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -42,8 +46,9 @@ extension MemoryStore {
               ControlWord.detect(phrase, awaitingAnswer: true) == nil else { throw ShortcutRefused.badPhrase }
         guard !steps.isEmpty else { throw Refused.empty }
         guard steps.count <= Self.maxSteps else { throw Refused.tooLong }
+        let existing = try shortcuts().contains { $0.phrase == phrase }
         func theirs(_ words: String) -> Bool {
-            words.range(of: #"\b(when(ever)? i say|shortcut)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+            (existing || Self.isTeaching(words))
                 && (" " + Self.spoken(words) + " ").contains(" \(phrase) ") && MemoryFilter.saidByOwner(steps, in: words)
         }
         let now = said[turn] ?? ""
@@ -73,6 +78,9 @@ extension MemoryStore {
         let request = Self.spoken(said[turn] ?? "")
         return (try? shortcuts())?.first { $0.phrase == request }
     }
+
+    /// A turn that uses or teaches a shortcut: nothing else is learned from it.
+    public func isShortcut(turn: Int) -> Bool { fired(turn) != nil || Self.isTeaching(said[turn] ?? "") }
 
     /// For the `<state>` block of this turn only.
     public func shortcutLines(turn: Int) -> [String] {

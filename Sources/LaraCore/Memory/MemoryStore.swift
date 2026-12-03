@@ -42,6 +42,8 @@ public actor MemoryStore {
         said = said.filter { $0.key > turn - 5 }
         // Marked as the words arrive, so no send can run before it is known that a shortcut fired.
         if let s = fired(turn) { askSends(turn: turn, steps: s.steps) }
+        // While teaching a sending one, too: a model may do the steps while saving them.
+        else if Self.isTeaching(words), Self.isSending(words) { askSends(turn: turn, steps: words) }
         let command = #"^\W*((hey )?lara\W+)?(please )?(stop|start) learning( (on your own|by yourself|about me))?( (again|please))*\W*$"#
         if let r = words.range(of: command, options: [.regularExpression, .caseInsensitive]) {
             try? setLearning(words[r].lowercased().contains("start learning"))
