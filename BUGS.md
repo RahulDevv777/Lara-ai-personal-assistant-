@@ -337,11 +337,12 @@ is not known.
 were heard differently. **Fix:** none yet. **Verify:** ask again to forget it and look for the `shortcut` forget call;
 if it is missing again, do the forgetting in code from the owner's words (as for BUG-19), with the owner's OK.
 
-## BUG-29 — Her voice cuts off partway through a reply — OPEN, cause reproduced (owner, 2026-12-03; since `031fdec`)
+## BUG-29 — Her voice cuts off partway through a reply — FIXED IN CODE, installed, not yet heard (owner, 2026-12-03; since `031fdec`)
 **Symptom:** reading the list of shortcuts, her voice stops in the second one.
 **Root cause:** `AudioPlayer` gives up on a clip after its length plus 1 s, and tells clips apart by the player's
 memory address. A new clip's player can reuse the address of the one just released, so the **earlier** clip's timer
 stops the **new** clip. Reproduced with silent clips in a temporary test: clips of 4, 5 and 6 s played about 1 s.
-The voice model made full-length audio for the same kind of sentences. **Fix:** none yet; needs the owner's OK
-(proposed: number each clip and let a timer stop only its own; add that test). Not a mic file.
+The voice model made full-length audio for the same kind of sentences. **Fix (owner: "Yes, fix the voice"):** each clip is numbered; its timer or cancel ends only
+that clip. Not a mic file. **Verify:** `AudioPlayerTests` (real silent playback; failed before the fix), then the
+owner's ears: the system log hides Lara's own lines, so it can't confirm this.
 **Same area:** BUG-10.

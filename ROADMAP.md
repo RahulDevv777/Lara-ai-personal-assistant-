@@ -23,6 +23,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    14:22). Not yet seen on the Mac: ticking one note of several, and stopping the reminder with Right Shift.
    BUG-26 (extra Apple reminder) fixed and accepted. BUG-25 open.
    **M4.7 taught shortcuts (a send during one asks first): installed 2026-12-03 14:45, waiting for the owner's test.**
+   BUG-29 (voice cut off) fixed and installed 15:03, waiting to be heard.
    Next after it: shortcuts she learns herself (own design and OK).
    Then: task shortcuts and skills → background and scheduled jobs → focus mode and long-conversation tidy-up.
    Then M5, M6.
@@ -32,6 +33,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 Missing today: a README, a licence, a one-command install that works on someone else's Mac (the build needs the
 local "Lara Dev" certificate, and `install.sh` needs the mic lock tag), first-run setup for their own model keys,
 and a way to add their own plugins; dashboards that show a new user how everything works (owner: later).
+`AudioPlayerTests` needs a working audio output, so automatic builds without one (M6) must allow for it.
 Final audit before publishing to the world: files and history (old commits still hold earlier personal examples and
 the author email).
 
