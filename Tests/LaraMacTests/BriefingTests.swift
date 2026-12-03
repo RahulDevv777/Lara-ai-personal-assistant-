@@ -96,3 +96,10 @@ private func brief(_ cal: FakeCalendar = day(), mail: @escaping Script.Runner = 
     #expect(Briefing.unreadScript.contains("every account whose enabled is true") && Briefing.unreadScript.contains("server name of"))
 }
 
+@Test func theBriefingMentionsPendingNotes() async throws {
+    let t = Briefing.make(calendar: FakeCalendar(), run: mailbox([]), fetch: { url in (Data(), "text/html", url) }, timeZone: ist,
+                          now: { at("2026-12-03T08:00") }, pendingNotes: { ["send the rent receipt"] })
+    let r = try await t.run(.object([:]), ctx).text
+    #expect(r.contains("Pending notes (1)") && r.contains("send the rent receipt"))
+}
+

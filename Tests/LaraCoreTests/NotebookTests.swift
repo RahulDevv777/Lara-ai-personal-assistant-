@@ -96,3 +96,85 @@ func searchSurvivesEverydayWording(_ query: String) async throws {
     #expect(r.contains("deposit due Friday") && !r.contains("hunter2"))
 }
 
+// M4.6: pending notes and the evening reminder.
+private func utc() -> Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(secondsFromGMT: 0)!; return c }
+private func when(_ s: String) -> Date { DateArg.parse(s, timeZone: TimeZone(secondsFromGMT: 0)!)! }
+private func filled() async throws -> (Notebook, ToolSpec) {
+    let book = Notebook(home: try newHome()), t = book.tool()
+    for json in [#"{"action":"add","text":"send the rent receipt"}"#, #"{"action":"add","title":"Trip","text":"book the tickets"}"#,
+                 #"{"action":"add","title":"Trip","text":"buy a birthday card"}"#, #"{"action":"add","title":"Trip","text":"the hotel is near the station","info":true}"#] {
+        _ = try await t.run(args(json), ctx)
+    }
+    return (book, t)
+}
+
+@Test func notesArePendingUnlessTheyAreInformation() async throws {
+    let (book, t) = try await filled()
+    #expect(book.pending().map(\.text).sorted() == ["book the tickets", "buy a birthday card", "send the rent receipt"])
+    #expect(t.classify(args(#"{"action":"pending"}"#)) == .observe && t.classify(args(#"{"action":"done","text":"x"}"#)) == .act)
+    let r = try await t.run(args(#"{"action":"pending"}"#), ctx).text
+    #expect(r.contains("send the rent receipt") && !r.contains("station"))
+}
+
+@Test(arguments: ["I've bought the birthday card", "mark the birthday card as done", "birthday cards completed"])
+func sayingItIsDoneTicksThatOneOnly(_ said: String) async throws {
+    let (book, t) = try await filled()
+    #expect(try await t.run(.object(["action": .string("done"), "text": .string(said)]), ctx).status == .ok)
+    #expect(book.pending().map(\.text).sorted() == ["book the tickets", "send the rent receipt"])
+    #expect(read(book.folder + "/Trip.md").contains("- [x] ") && read(book.folder + "/Trip.md").contains("buy a birthday card (done "))
+}
+
+@Test func unclearOrUnknownWordsTickNothing() async throws {
+    let (book, t) = try await filled()
+    _ = try await t.run(args(#"{"action":"add","text":"book the dentist"}"#), ctx)
+    let two = try await t.run(args(#"{"action":"done","text":"the booking, book"}"#), ctx)
+    #expect(two.status == .failed && two.text.contains("book the tickets") && two.text.contains("book the dentist"))
+    #expect(try await t.run(args(#"{"action":"done","text":"water the garden"}"#), ctx).status == .failed)
+    #expect(book.pending().count == 4)
+}
+
+@Test func allDoneTicksEverythingAndKeepsTheLines() async throws {
+    let (book, t) = try await filled()
+    #expect(try await t.run(args(#"{"action":"done","all":true}"#), ctx).status == .ok)
+    #expect(book.pending().isEmpty && read(book.folder + "/Trip.md").contains("book the tickets"))
+}
+
+@Test func theEveningReminderSpeaksOnceAfterNine() async throws {
+    let (book, _) = try await filled()
+    #expect(book.eveningMessage(now: when("2026-12-03T20:59"), calendar: utc()) == nil)
+    let said = try #require(book.eveningMessage(now: when("2026-12-03T22:10"), calendar: utc()))
+    #expect(said.contains("3") && said.contains("send the rent receipt") && !said.lowercased().contains("hey lara"))
+    book.eveningSaid(now: when("2026-12-03T22:10"), calendar: utc())
+    #expect(book.eveningMessage(now: when("2026-12-03T23:00"), calendar: utc()) == nil)
+    #expect(book.eveningMessage(now: when("2026-12-04T21:00"), calendar: utc()) != nil)
+}
+
+@Test func theReminderTimeCanBeChangedOrStoppedAndIsQuietWhenNothingIsPending() async throws {
+    let (book, t) = try await filled()
+    #expect(try await t.run(args(#"{"action":"evening","text":"20:00"}"#), ctx).status == .ok)
+    #expect(book.eveningMessage(now: when("2026-12-03T20:01"), calendar: utc()) != nil)
+    _ = try await t.run(args(#"{"action":"evening","text":"off"}"#), ctx)
+    #expect(book.eveningMessage(now: when("2026-12-03T23:00"), calendar: utc()) == nil)
+    _ = try await t.run(args(#"{"action":"evening","text":"on"}"#), ctx)
+    #expect(try await t.run(args(#"{"action":"evening","text":"25:90"}"#), ctx).status == .failed)
+    _ = try await t.run(args(#"{"action":"done","all":true}"#), ctx)
+    #expect(book.eveningMessage(now: when("2026-12-03T23:00"), calendar: utc()) == nil)
+}
+
+
+@Test func tickingEverythingSaysWhatWasTicked() async throws {
+    let (_, t) = try await filled()
+    let r = try await t.run(args(#"{"action":"done","all":true}"#), ctx).text
+    #expect(r.contains("3") && r.contains("send the rent receipt") && r.contains("book the tickets"))
+}
+
+// Someone who never used notes: nothing in Documents is opened unasked.
+@Test func beforeNotesAreEverUsedNothingIsReadOnItsOwn() throws {
+    let book = Notebook(home: try newHome())
+    try FileManager.default.createDirectory(atPath: book.folder, withIntermediateDirectories: true)
+    try "- [ ] water the plants\n".write(toFile: book.folder + "/Inbox.md", atomically: true, encoding: .utf8)
+    try "Keep it short.\n".write(toFile: book.folder + "/RULES.md", atomically: true, encoding: .utf8)
+    #expect(book.eveningMessage(now: when("2026-12-03T23:00"), calendar: utc()) == nil && book.ruleLines().isEmpty)
+    try book.prepare()
+    #expect(book.eveningMessage(now: when("2026-12-03T23:00"), calendar: utc()) != nil && !book.ruleLines().isEmpty)
+}

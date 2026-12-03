@@ -9,7 +9,7 @@ struct LaraApp: App {
 
     var body: some Scene {
         MenuBarExtra("Lara", systemImage: "circle.hexagongrid") {
-            Button("Talk to Lara  (tap Right Shift)") { delegate.model.coordinator.summon() }
+            Button("Talk to Lara  (tap Right Shift)") { delegate.model.wakeUp { $0.summon() } }
             Divider()
             SettingsLink { Text("Settings…") }
             Divider()

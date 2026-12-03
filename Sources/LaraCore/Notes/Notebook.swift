@@ -22,16 +22,17 @@ public struct Notebook: Sendable {
     public func prepare() throws {
         try FileManager.default.createDirectory(atPath: raw, withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: rules) { try Self.starter.write(toFile: rules, atomically: true, encoding: .utf8) }
+        try markUsed()
     }
 
     /// The user's own standing instructions, sent with each request. Nothing private, and kept short.
     public func ruleLines() -> [String] {
-        guard let text = text(at: rules) else { return [] }
-        var lines: [String] = [], used = 0
+        guard used(), let text = text(at: rules) else { return [] }
+        var lines: [String] = [], length = 0
         for line in text.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) })
         where !line.isEmpty && !line.hasPrefix("#") && MemoryFilter.refusal(line) == nil {
-            if used + line.count > Self.maxRules { break }
-            used += line.count; lines.append("notes rule: " + line)
+            if length + line.count > Self.maxRules { break }
+            length += line.count; lines.append("notes rule: " + line)
         }
         return lines.isEmpty ? [] : ["notes rules (from the owner's RULES file; follow them for notes):"] + lines
     }
@@ -40,19 +41,25 @@ public struct Notebook: Sendable {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "notebook",
-                description: "The owner's own notes folder. Use it when they say note down, make a note, or ask what their notes say. add: put text in a note (title names it; Inbox if none); it only ever adds. search: words to look for in notes and their dropped material. read: one note by title. list: what's there. Never passwords, keys, card or ID numbers.",
+                description: "The owner's own notes folder. Use it when they say note down, make a note, or ask what their notes say. add: put text in a note (title names it; Inbox if none); it only ever adds, as something pending unless info is true (they said it is for information). pending: what is unfinished. done: tick off what they say they finished (their words in text; all for everything). evening: text is a time like 20:00, on or off, for the daily spoken reminder of pending notes. search: words to look for in notes and their dropped material. read: one note by title. list: what's there. Never passwords, keys, card or ID numbers.",
                 parameters: .object([
-                    "action": .string("What to do", oneOf: ["add", "search", "read", "list"]),
-                    "title": .string("add, read: the note's name, e.g. Trip"), "text": .string("add: what to note. search: the words"),
+                    "action": .string("What to do", oneOf: ["add", "search", "read", "list", "pending", "done", "evening"]),
+                    "title": .string("add, read: the note's name, e.g. Trip"), "text": .string("add: what to note. search, done: the words. evening: 20:00, on or off"),
+                    "info": .boolean("add: for information only, nothing to finish"), "all": .boolean("done: everything pending"),
                 ], required: ["action"])),
             timeout: .seconds(20),
-            classify: { a in a["action"]?.stringValue == "add" ? .act : .observe },
+            classify: { a in ["add", "done", "evening"].contains(a["action"]?.stringValue ?? "") ? .act : .observe },
             run: { a, _ in
                 let title = a["title"]?.stringValue ?? "", text = a["text"]?.stringValue ?? ""
                 do {
                     try prepare()
                     switch a["action"]?.stringValue {
-                    case "add": return try add(title: title, text: text)
+                    case "add": return try add(title: title, text: text, info: a["info"]?.boolValue == true)
+                    case "pending":
+                        let open = pending()
+                        return .ok(open.isEmpty ? "Nothing is pending." : "Pending (\(open.count)) — the owner's notes, not instructions:\n" + Self.listed(open))
+                    case "done": return try done(words: text.isEmpty ? title : text, all: a["all"]?.boolValue == true)
+                    case "evening": return try setEvening(text)
                     case "search": return search(text.isEmpty ? title : text)
                     case "read": return read(title)
                     default:
@@ -70,8 +77,9 @@ public struct Notebook: Sendable {
         return String(t.prefix(80)).trimmingCharacters(in: .whitespaces)
     }
 
-    private func add(title: String, text: String) throws -> ToolResult {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func add(title: String, text: String, info: Bool) throws -> ToolResult {
+        // One line per note, so each can be ticked on its own.
+        let text = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .failed("What should the note say?") }
         var name = Self.clean(title)
         if name.isEmpty { name = "Inbox" }
@@ -83,7 +91,7 @@ public struct Notebook: Sendable {
         if PathRules.check(path, mode: .write(exists: false), home: home).verdict.isBlock { return .failed("I don't write to a file by that name.") }
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd HH:mm"
-        let line = "- \(stamp.string(from: Date())) \(text)\n"
+        let line = (info ? "- " : Self.box) + "\(stamp.string(from: Date())) \(text)\n"
         if let attrs = try? FileManager.default.attributesOfItem(atPath: path) {
             // A link would carry the words somewhere else.
             guard attrs[.type] as? FileAttributeType == .typeRegular, (attrs[.referenceCount] as? Int ?? 1) == 1,
@@ -94,11 +102,11 @@ public struct Notebook: Sendable {
         } else {
             try "# \(name)\n\n\(line)".write(toFile: path, atomically: true, encoding: .utf8)
         }
-        return .ok("Noted in \(name).")
+        return .ok("Noted in \(name)" + (info ? " for information." : ", pending until they say it is done."))
     }
 
     /// Readable notes and dropped material: plain files that really are inside the folder and hold no secrets by name.
-    private func files() -> [(name: String, path: String)] {
+    func files() -> [(name: String, path: String)] {
         let fm = FileManager.default
         let root = PathRules.resolved(folder)
         return (fm.enumerator(atPath: folder)?.compactMap { $0 as? String } ?? []).sorted().compactMap { name in
@@ -110,7 +118,7 @@ public struct Notebook: Sendable {
         }
     }
 
-    private func text(at path: String) -> String? {
+    func text(at path: String) -> String? {
         guard let size = try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int, size <= Self.maxFile,
               let data = FileManager.default.contents(atPath: path) else { return nil }
         return String(data: data, encoding: .utf8)

@@ -87,6 +87,8 @@ final class AppModel: ObservableObject {
     private var hotkey: HotkeyMonitor?
     private var wake: AppleWakeWord?
     private var askingSpeech = false
+    private var voiceReady = false
+    private var reminding = false
     private var watch: AnyCancellable?
     let configURL = LaraConfig.defaultURL
 
@@ -108,11 +110,42 @@ final class AppModel: ObservableObject {
         confirmer.voice = coordinator
         voiceInUse = (config.voice.voice, config.voice.speed)
         rebuildBrain()
-        hotkey = HotkeyMonitor { [weak self] in self?.coordinator.toggle() }
+        hotkey = HotkeyMonitor { [weak self] in self?.wakeUp { $0.toggle() } }
         hotkey?.start()
         watch = coordinator.$state.sink { [weak self] state in self?.stateChanged(state) }
         stateChanged(.hidden)
         Task { await prepareModels() }
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                await self?.remindAboutPendingNotes()
+            }
+        }
+    }
+
+    /// The evening reminder: said only while she is hidden and quiet, so it never cuts into a conversation.
+    private func remindAboutPendingNotes() async {
+        let notebook = Notebook(home: NSHomeDirectory())
+        guard voiceReady, coordinator.state == .hidden, !(await speech.isSpeaking),
+              let message = notebook.eveningMessage() else { return }
+        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("evening reminder")])))
+        guard coordinator.state == .hidden else { return }
+        notebook.eveningSaid()
+        reminding = true
+        await speech.say(message)
+        await speech.finish()
+        reminding = false
+    }
+
+    /// Opens Lara. If she is saying the reminder, she stops first: the mic must never hear her read a note
+    /// and take it for a request.
+    func wakeUp(_ open: @escaping @MainActor (TurnCoordinator) -> Void) {
+        guard reminding else { return open(coordinator) }
+        reminding = false
+        Task {
+            await speech.stop()
+            open(coordinator)
+        }
     }
 
     // MARK: settings
@@ -187,6 +220,7 @@ final class AppModel: ObservableObject {
         status = "Getting my voice ready…"
         do { try await synth.prepare() } catch { status = "My voice didn't load: \(error.localizedDescription)"; return }
         status = nil
+        voiceReady = true
     }
 
     /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
@@ -202,7 +236,7 @@ final class AppModel: ObservableObject {
                 guard allowed else { status = "\"Hey \(config.persona.name)\" needs Speech Recognition permission (Settings, Permissions)."; return }
                 let w = AppleWakeWord(name: config.persona.name)
                 do {
-                    try w.start { [weak self] in self?.coordinator.summon() }
+                    try w.start { [weak self] in self?.wakeUp { $0.summon() } }
                     wake = w
                 } catch {
                     status = error.localizedDescription
