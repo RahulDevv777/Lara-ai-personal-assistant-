@@ -380,3 +380,18 @@ made before any contact lookup, so a saved contact would not have changed it.
 **Owner, 2026-12-03:** no fix needed. The scheduled-messages feature, installed 21:29, also closes `reminders` to a
 timed send in code. Scheduled messaging may be added as a feature (ROADMAP, Later); it needs its
 own design first.
+
+## BUG-34 — She asks "yes or no?" for a scheduled message, then refuses after the yes — open (log, 2026-12-03 22:16)
+**Symptom:** two times in one request: asked, answered yes, "Not scheduled: the message must be in the owner's own
+words", then asked again.
+**Cause:** the question is put from the call's arguments before `run` checks the owner's words (and the number's
+owner, and the limit of 5). Which words she heard is not logged.
+**Fix:** none yet (needs the owner's OK): make every check before the question is asked.
+
+## BUG-35 — A spoken yes to the scheduled-message question is not taken; the card waits without end — open (owner and log, 2026-12-03 21:42, 21:44)
+**Symptom:** the long question was read out; no clear answer was taken; the card stayed up (30 minutes once).
+**Cause (partly):** `TurnCoordinator.ask` listens once after she finishes and leaves the card to decide; the card has no
+time limit. The question takes about 16 s to read, and an answer given while she is still talking is not heard.
+Whether the owner spoke then, or what was heard, is not logged. `TurnCoordinator` is mic-locked.
+**Fix:** none yet (needs the owner's OK): a much shorter question, and in `OverlayConfirmer` (not locked) ask once
+more and then give up as "no" after a limit.
