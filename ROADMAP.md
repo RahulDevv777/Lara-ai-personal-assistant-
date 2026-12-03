@@ -17,10 +17,9 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ### Next steps, in order
 1. **M4.3 lists and reminders: accepted by the owner.** Open from the log: BUG-23, BUG-24 (owner chose briefing first).
-2. **M4.4 morning briefing with Gmail and Apple Mail told apart: installed 12:23 (`d9ab7f2`), waiting for the
-   owner to add Gmail to Mail and check.** Don't start the next step
-   before the owner says this one is OK. Then: notes folder → task shortcuts and skills → background and scheduled
-   jobs → focus mode and long-conversation tidy-up. Then M5, M6.
+2. **M4.4 morning briefing (Gmail and Apple Mail apart): accepted by the owner.** Next: notes folder (design waiting
+   for the owner's OK). Then: task shortcuts and skills → background and scheduled jobs → focus mode and
+   long-conversation tidy-up. Then M5, M6.
 3. Check learning from real use at the start of the next session (BUG-18, 19, 21).
 
 ### Open source readiness (owner's goal, 2026-12-03; not started)
@@ -74,7 +73,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: morning briefing installed, waiting for the owner's check
+## M4 — Memory and doing things on her own — 🔶 NOW: briefing accepted; next the notes folder
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
