@@ -31,6 +31,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
    fixed, installed 21:09, watching. BUG-33 closed (owner: no fix).
    **Scheduled messages: accepted by the owner** (sent on the Mac 22:43; `docs/verification/m4.md`). BUG-34 fixed and
    accepted. Unseen: the second ask and 30 s close (BUG-35). BUG-36 watching.
+   Owner disliked keeping still for WhatsApp: 5-second pause with a warning installed 22:52, waiting for their check.
    Then: background helpers (own design) → focus mode and long-conversation tidy-up → skills as files.
    Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
