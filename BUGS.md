@@ -318,9 +318,11 @@ owner's account of what they saw.
 as well, which can be taken for Lara's spoken reminder. **Root cause:** the model treats "remind me" as both.
 **Fix:** none yet; needs the owner's OK (proposed: say in both tool descriptions that this one is `notebook` only).
 
-## BUG-27 — The spoken pending-notes reminder has not been seen to run on the Mac — OPEN, to confirm (log, 2026-12-03 14:00–14:07)
+## BUG-27 — The spoken pending-notes reminder has not been seen to run on the Mac — CLOSED, works (log, 2026-12-03 14:22)
 **Symptom:** the owner reports the checks passed, but the log holds no `evening reminder` notice, which is written
 just before she speaks it. The "tick one note" step also shows no `done` call at that point. **Root cause:** not
 known. Possible: she was not fully put away after the set time, or what was seen was the Apple alert (BUG-26).
 Not proven either way. **Fix:** none. **Verify:** add a note, set the time two minutes ahead, put her away, touch
 nothing, then look for the notice.
+**Result (2026-12-03):** the notice was logged at 14:22:39 and the owner heard her. Why the first try showed none
+is not known.
