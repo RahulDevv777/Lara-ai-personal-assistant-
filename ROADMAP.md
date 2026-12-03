@@ -13,7 +13,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
   check `memory.sqlite` and the log at the start of the next session. BUG-20 open.
 - BUG-16 fix installed 01:00; no new crash report since. Mic locked as git tag `mic-locked-v1`.
 - GitHub `RahulDevv777/Lara-ai-personal-assistant-` is **public**: no real names, numbers or keys in new files.
-  Learning improvements pushed 2026-12-03; push only when the owner asks.
+  Everything up to scheduled messages (with the 5-second pause) pushed 2026-12-03; push only when the owner asks.
 
 ### Next steps, in order
 1. **M4.3 lists and reminders: accepted by the owner.** Open from the log: BUG-23, BUG-24 (owner chose briefing first).
