@@ -18,9 +18,11 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ### Next steps, in order
 1. **M4.3 lists and reminders: accepted by the owner.** Open from the log: BUG-23, BUG-24 (owner chose briefing first).
 2. **M4.4 morning briefing (Gmail and Apple Mail apart): accepted by the owner.** 
-3. **M4.5 notes folder: accepted by the owner.** Open question: should a plain "make a note" go to Apple Notes
-   instead? Then: task shortcuts and skills → background and scheduled jobs → focus mode and long-conversation
-   tidy-up. Then M5, M6.
+3. **M4.5 notes folder: accepted by the owner.** A plain "make a note" stays in the Lara folder.
+   **M4.6 pending notes and the 9 pm spoken reminder: installed 2026-12-03 13:23, waiting for the owner's test**
+   (`docs/verification/m4.md`). BUG-25 (permission pop-ups during a file search) open.
+   Then: task shortcuts and skills → background and scheduled jobs → focus mode and long-conversation tidy-up.
+   Then M5, M6.
 4. Check learning from real use at the start of the next session (BUG-18, 19, 21).
 
 ### Open source readiness (owner's goal, 2026-12-03; not started)

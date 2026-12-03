@@ -306,3 +306,9 @@ lost, because delete asks. **Root cause:** not known: what was heard is not in t
 third, here a question. **Fix:** none yet; needs the owner's OK (proposed: never count questions that check on
 something just done, and word a habit from what the requests share).
 
+
+## BUG-25 — A file search right after install brought up Music and Desktop permission pop-ups and ended "Stopped" — OPEN, to confirm (log, 2026-12-03 13:24)
+**Symptom:** during one request, four `search_files` calls ran; macOS asked for Music library access, then Desktop
+folder access; all four ended "Stopped" after 7 s. **Root cause:** a wide search reaches those folders and macOS
+asks the first time. Who stopped the request is not known. The app's signature is unchanged. **Fix:** none; needs the
+owner's account of what they saw.
