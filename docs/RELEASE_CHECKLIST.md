@@ -74,6 +74,10 @@ Watch the orange mic dot at the top of the screen during each step.
       detail"). (a) Stay quiet → she says all of it, at most a brief pause. (b) Talk over her with a question → she
       stops and answers it. (c) Say "stop" over her → she stops and listens. (d) Tap Right Shift over her → dot OFF,
       nothing restarts. (e) Settings → turn "Let me interrupt her by talking" off → she behaves as before.
+- [ ] **M13 Skills.** "Learn a skill called morning check: open Calendar, then open Mail" → a file in Documents → Lara
+      Skills. "Do morning check": both happen. Edit the file, "do morning check": one question with the new steps; No
+      runs nothing, Yes runs it, and the next time nothing is asked. "Forget the skill morning check" asks, then the
+      file is in the Trash. The shortcuts still work.
 
 ## Record
 

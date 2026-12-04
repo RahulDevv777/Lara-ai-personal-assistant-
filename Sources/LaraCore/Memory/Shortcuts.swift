@@ -80,7 +80,7 @@ extension MemoryStore {
     }
 
     /// A turn that uses or teaches a shortcut: nothing else is learned from it.
-    public func isShortcut(turn: Int) -> Bool { fired(turn) != nil || Self.isTeaching(said[turn] ?? "") }
+    public func isShortcut(turn: Int) -> Bool { fired(turn) != nil || Self.isTeaching(said[turn] ?? "") || skillTurns.contains(turn) }
 
     /// For the `<state>` block of this turn only.
     public func shortcutLines(turn: Int) -> [String] {

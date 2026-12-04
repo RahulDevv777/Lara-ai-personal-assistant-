@@ -11,7 +11,8 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 - **M4 focus mode: ✅ accepted by the owner (5 Dec)**, with sterner lines and adding distractions by voice. Chrome
   website detection not verified. Checklist M12.
 - **M4 long-conversation tidy-up: ✅ restored and passed the owner's second try (5 Dec).**
-- **NEXT in M4: skills as files** (explain and get a yes first).
+- **M4 skill files: ✅ accepted by the owner (5 Dec)** (design approved; checklist M13). Teaching by voice already exists as shortcuts (M4.7);
+  the owner tried it again 5 Dec and reported all of it works. The owner then asked for files as well.
 - Mic and Right Shift locked on the installed version (see "Mic, delay, Right Shift" in `CLAUDE.md`).
 - Open: BUG-44 (main bubble unseen; its fix is not in the app), BUG-47 (delay, watching), BUG-53, BUG-51.
 - Commit numbers cited in older notes are on the owner's Mac (local `backup/*` branches).
@@ -115,7 +116,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: focus mode and tidy-up accepted; next skills as files
+## M4 — Memory and doing things on her own — 🔶 NOW: focus mode, tidy-up and skill files accepted; next M5 (explain first)
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.

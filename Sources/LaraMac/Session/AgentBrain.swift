@@ -36,6 +36,31 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     /// A look at the owner's words before any model sees them. Non-nil: handled in code, say that (it may be empty).
     public func setIntercept(_ f: (@Sendable (String) async -> String?)?) { lock.withLock { intercept = f } }
 
+    private var skills: (folder: SkillFolder, confirm: @Sendable (String) async -> Bool)?
+
+    /// The owner's skill files, and how to ask before using one that is new or changed.
+    public func setSkills(_ folder: SkillFolder, confirm: @escaping @Sendable (String) async -> Bool) {
+        lock.withLock { skills = (folder, confirm) }
+    }
+
+    /// The state line for a skill the owner just asked for, or what to say instead of asking the model.
+    private func skill(turn: Int) async -> (line: [String], instead: String?) {
+        guard let skills = lock.withLock({ skills }), let use = try? await memory?.skillAsked(turn: turn, in: skills.folder) else { return ([], nil) }
+        let name: String, steps: String
+        switch use {
+        case .unusable(let why): return ([], why)
+        case .ready(let n, let s): (name, steps) = (n, s)
+        case .needsYes(let n, let s):
+            (name, steps) = (n, s)
+            let shown = s.count > 200 ? s.prefix(200) + "…" : s[...]
+            guard await skills.confirm("Run the new or changed skill \(n)? It says: \(shown)") else { return ([], "Okay, I didn't run \(n).") }
+            await memory?.approveSkill(n, s, turn: turn)
+        }
+        // One line, with no "<", so nothing written in a file can end the state block.
+        let flat = steps.split(whereSeparator: \.isNewline).joined(separator: " / ").replacingOccurrences(of: "<", with: "‹")
+        return (["skill (the owner just asked for this skill of theirs: do these steps now with your tools, checking each) \(name): \(flat)"], nil)
+    }
+
     public func forget() { lock.withLock { history.removeAll(); older.removeAll(); notes.removeAll() } }
 
     /// Things that happened between the owner's messages, told to the model with the next one.
@@ -60,7 +85,12 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         }
         // The owner's own words, kept for this turn: the only thing a fact may be made from.
         await memory?.heard(text, turn: n)
-        let shortcut = await memory?.shortcutLines(turn: n) ?? []
+        let asked = await skill(turn: n)
+        if let line = asked.instead {
+            onEvent(.text(line))
+            return TurnOutcome(messages: [], finalText: line, status: .completed)
+        }
+        let shortcut = (await memory?.shortcutLines(turn: n) ?? []) + asked.line
         let howTo = await memory?.knowHowLines(turn: n) ?? []
         let remembered = (await memory?.stateLines() ?? []) + shortcut + howTo
         let learner = lock.withLock { self.learner }
@@ -94,7 +124,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
             copy.parts = copy.parts.map { part in
                 guard case .text(let t) = part, t.hasPrefix("<state>"), let end = t.range(of: "</state>") else { return part }
                 let state = t[..<end.lowerBound].split(separator: "\n", omittingEmptySubsequences: false)
-                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") && !$0.hasPrefix("shortcut ") && !$0.hasPrefix("know-how ") }.joined(separator: "\n")
+                    .filter { !$0.hasPrefix("memory ") && !$0.hasPrefix("notes rule") && !$0.hasPrefix("shortcut ") && !$0.hasPrefix("know-how ") && !$0.hasPrefix("skill ") }.joined(separator: "\n")
                 return .text(state + (state.hasSuffix("\n") ? "" : "\n") + t[end.lowerBound...])
             }
         }

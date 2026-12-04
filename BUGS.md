@@ -782,3 +782,26 @@ asked to run a command that opens the home folder; the question waited 2 minutes
   <distraction list>", repeated, are accepted. 241 + 287 tests, 3 passes; mic lock ok. Waiting for the owner's try; OPEN.
 - 2026-12-05: **BUG-54 FIXED** — the owner confirmed both names are listed after adding the second one by voice (build
   of 02:25). The older "Distractions" note she wrote before the fix is the owner's; left alone.
+
+## BUG-55 — Talking over her is slow or sometimes does nothing — OPEN, not diagnosed to a cause (reported 2026-12-05 ~02:40)
+- Mic, talk-over, speech and coordinator files are identical to the accepted 4 Dec version (5b4f8f4); lock ok.
+- Log 02:34-02:38: the talk-over mic opened for several answers and cut in three times (about 02:35:18, 02:35:26,
+  02:35:55), each time with only a fragment, which became a new request. One answer of about 19 s (02:36:49-02:37:08)
+  caught nothing; whether anyone spoke then is not known.
+- By design: no talk-over when under 60 characters are left to say, and the second mic opens only after the whole
+  answer is written.
+- Unmeasured: the owner's voice through the echo-cancelled mic against the bar (BUG-46). Input volume moved from 21 to
+  50 around 01:57. Next: a controlled try (checklist M11) lined up with the log. No change without the owner's OK.
+- 2026-12-05 02:41-02:45, the owner's try (input volume 68, speaker 50), from the log: cut-ins registered at about
+  02:43:36, 02:44:06, 02:45:13 and 02:45:25. The one at 02:45:13 arrived whole and she acted on it. The other three
+  were only a few opening words ending in a pause, each taken as a complete request.
+  Cause (code and log agree): the talk-over detector ends the owner's sentence after 1.0 s of quiet
+  (`CutInDetector`), while ordinary listening waits 1.6 s (`TurnCoordinator`); its loudness bar is also higher
+  (0.025 against 0.012). Same since M4.12, not a regression. How quickly she pauses is not in the log.
+  Proposed: wait 1.6 s after a cut-in too. Locked file: needs the owner's OK and a real-mic check.
+- 2026-12-05: the owner chose to leave it as it is. Nothing changed. Do not change the talk-back wait without a new OK.
+
+## BUG-56 — The activity log keeps a taught shortcut's steps — OPEN (found 2026-12-05 while building skill files)
+- The `shortcut` tool's `steps` argument is not one the log shortens, so it is written out in the local activity log.
+  Private-looking things are refused before saving; the log never leaves the Mac. Skill files do not do this (their
+  steps are logged as a length only). Not changed. Needs the owner's OK.

@@ -32,7 +32,7 @@ public actor Learner {
     /// Requests that hold a message, dictated text or something private teach nothing, and memory commands
     /// are already handled by the memory tool.
     static func mayLearn(words: String, tools: [String]) -> Bool {
-        if tools.contains("send_message") || tools.contains("memory") || tools.contains("notebook") || tools.contains("shortcut") || tools.contains("schedule") || tools.contains("scheduled_message") { return false }
+        if tools.contains("send_message") || tools.contains("memory") || tools.contains("notebook") || tools.contains("shortcut") || tools.contains("skill") || tools.contains("schedule") || tools.contains("scheduled_message") { return false }
         if isMessage(words) { return false }
         return MemoryFilter.words(words).count >= 4 && MemoryFilter.refusal(words) == nil
     }

@@ -472,9 +472,12 @@ final class AppModel: ObservableObject {
         stateChanged(coordinator.state)
     }
 
+    /// The owner's skills: text files they can open, edit and add.
+    nonisolated static let skillFolder = SkillFolder(URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents/Lara Skills"))
+
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
+        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
         let tools = memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base
         sender = base.first { $0.name == "send_message" }
         let mine = tools + (agents.map { [AgentTool.make($0)] } ?? [])
@@ -484,6 +487,8 @@ final class AppModel: ObservableObject {
                                           platform: MacTools.platform,
                                           voice: true)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
+        let ask = confirmer
+        brain.setSkills(Self.skillFolder) { await ask.confirm($0) }
         let router = self.router, log = self.log, memory = self.memory
         runJob = { what in
             // What she remembers (their town, say) goes with a job as it does with any request.

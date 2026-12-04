@@ -14,6 +14,8 @@ public actor MemoryStore {
     var said: [Int: String] = [:]
     /// Turns during which a send asks first, by the turn a shortcut was used.
     var askUntil: [Int: Int] = [:]
+    /// Turns that taught or ran a skill: nothing else is learned from them.
+    var skillTurns: Set<Int> = []
     /// The how-it-worked note given for a turn, so it can be dropped if it didn't hold.
     var hinted: [Int: HowNote] = [:]
     static let maxFacts = 30, maxLearnedShown = 10, maxChars = 1500, maxFactLength = 300, maxLearned = 100
@@ -36,6 +38,7 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS knowhow(key TEXT PRIMARY KEY, said TEXT NOT NULL, recipe TEXT NOT NULL, n INTEGER NOT NULL, at REAL NOT NULL, ready REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS helpers(id INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL, apps TEXT NOT NULL, words TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL, next REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS agents(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL, folder TEXT NOT NULL, state TEXT NOT NULL, line TEXT NOT NULL, at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS skills_ok(name TEXT PRIMARY KEY, hash TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
         """)
         // Files from the first version (told facts only) gain a column; their facts stay.
@@ -52,7 +55,7 @@ public actor MemoryStore {
         // Marked as the words arrive, so no send can run before it is known that a shortcut fired.
         if let s = fired(turn) { askSends(turn: turn, steps: s.steps) }
         // While teaching a sending one, too: a model may do the steps while saving them.
-        else if Self.isTeaching(words), Self.isSending(words) { askSends(turn: turn, steps: words) }
+        else if Self.isTeaching(words) || Self.isSkillTalk(words), Self.isSending(words) { askSends(turn: turn, steps: words) }
         // A message meant for later must not slip out now without a yes.
         else if OutgoingGuard.isTimedSend(words) { askSends(turn: turn, steps: words) }
         let command = #"^\W*((hey )?lara\W+)?(please )?(stop|start) learning( (on your own|by yourself|about me))?( (again|please))*\W*$"#

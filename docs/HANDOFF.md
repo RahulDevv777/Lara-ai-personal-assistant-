@@ -13,6 +13,10 @@ Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
   local branch.
 - **Mic and Right Shift are locked.** `scripts/check-mic-lock.sh` ok. Any change needs the owner's OK.
 
+- **Skill files: installed 5 Dec 03:08 and accepted by the owner** (checklist M13). 243 LaraMac, 298 LaraCore tests.
+  The tidy-up and focus mode are in this build too. BUG-55 (talk-back cuts in short): owner chose to leave it.
+  BUG-56 (log keeps shortcut steps): needs OK.
+
 ## GitHub
 - `main` is up to date. Local history before each push was combined into one commit; the originals stay in local
   `backup/*` branches. Never push those.
@@ -21,7 +25,7 @@ Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
 - Push only when asked, after `scripts/check-public.py`.
 
 ## Next
-- Roadmap: **skills as files**. Say in plain words what it does and get a yes before building.
+- Roadmap: **M5, show and talk**. Say in plain words what it does and get a yes before building.
 
 ## Open, only with the owner's OK
 - BUG-44: the main bubble can be 0 by 0, so she is on but unseen.
