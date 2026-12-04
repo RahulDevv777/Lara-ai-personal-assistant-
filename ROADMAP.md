@@ -5,25 +5,18 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-04)
+## ▶ WHERE WE STOPPED (2026-12-05)
 
 - **Start with `docs/HANDOFF.md`.**
-- **M4 focus mode: built, sterner lines added and accepted by the owner 5 Dec** (checklist M12; Chrome sites not
-  verified). After it: skills as files.
-- **5 Dec: the owner asked for the long-conversation tidy-up back.** Restored and installed over the 19:30 code.
-  Second, longer try passed (owner's report, 5 Dec ~01:02). Next in M4: focus mode, skills as files.
-  Open from the try: BUG-53 (opening Finder). The main-bubble fix is still not in the app.
-- **5 Dec: mic and Right Shift locked on the installed version.** Open: BUG-47 (delay, watching), BUG-44 (main
-  bubble can be 0 by 0). See the summary at the end of `BUGS.md` and "Mic, delay, Right Shift" in `CLAUDE.md`.
-- **Pushed history (5 Dec):** the work since the last push went to GitHub as one commit, the owner's quoted words
-  replaced by descriptions. Commit numbers cited in these notes are on the owner's Mac (`backup/pre-push-2026-12-05`).
-- **5 Dec ~00:25: the owner had the app taken back to 4 Dec 19:30** (code of 6bb9b21). The tidy-up below and the
-  main-bubble fix (da0f9f7) are not in the app. Installed 00:28; owner: reported that it works. BUG-44 (main bubble) and BUG-47 are open.
-- **M4 long-conversation tidy-up: built, waiting for the owner's try** (approach A, design approved). Plan:
-  `docs/superpowers/plans/2026-12-04-conversation-tidy.md`. Focus mode comes after (needs the owner's own words on
-  what it should do).
+- **M4 focus mode: ✅ accepted by the owner (5 Dec)**, with sterner lines and adding distractions by voice. Chrome
+  website detection not verified. Checklist M12.
+- **M4 long-conversation tidy-up: ✅ restored and passed the owner's second try (5 Dec).**
+- **NEXT in M4: skills as files** (explain and get a yes first).
+- Mic and Right Shift locked on the installed version (see "Mic, delay, Right Shift" in `CLAUDE.md`).
+- Open: BUG-44 (main bubble unseen; its fix is not in the app), BUG-47 (delay, watching), BUG-53, BUG-51.
+- Commit numbers cited in older notes are on the owner's Mac (local `backup/*` branches).
 - **M4.11 step 2, part 2 (maker): ✅ accepted by the owner (2026-12-04, about 19:29). M4.11 background agents is
-  complete.** NEXT in the order below: focus mode and long-conversation tidy-up (explain and get a yes first).
+  complete.**
   Open: BUG-51 (finding the finished document).
   Plan: `docs/superpowers/plans/2026-12-04-maker.md`.
 - **M4.11 step 2, part 3 (organizer) with part 1: ✅ accepted by the owner (2026-12-04, about 19:06; No and Yes both
@@ -122,7 +115,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: background agents accepted; next focus mode and tidy-up
+## M4 — Memory and doing things on her own — 🔶 NOW: focus mode and tidy-up accepted; next skills as files
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
