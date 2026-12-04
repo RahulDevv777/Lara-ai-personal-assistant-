@@ -18,7 +18,19 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public var voice = "af_heart"
     public var speed = 1.0
     public var wakeWord = true
+    /// The owner can cut in by talking while she speaks.
+    public var interrupt = true
     public init() {}
+
+    /// A saved file from before a setting existed keeps everything else.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = VoiceSettings()
+        voice = try c.decodeIfPresent(String.self, forKey: .voice) ?? d.voice
+        speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? d.speed
+        wakeWord = try c.decodeIfPresent(Bool.self, forKey: .wakeWord) ?? d.wakeWord
+        interrupt = try c.decodeIfPresent(Bool.self, forKey: .interrupt) ?? d.interrupt
+    }
 }
 
 /// Everything the owner can set, saved as JSON. Keys are never stored here (see `KeyStore`).

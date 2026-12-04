@@ -125,6 +125,11 @@ extension MemoryStore {
     }
 }
 
+/// Whether words say a time at all, anywhere in them.
+public enum TimeWords {
+    public static func present(_ words: String) -> Bool { JobWords.strip(words, extra: [#"\b(tomorrow|tonight|later)\b"#]).timed }
+}
+
 /// The owner's own sentence with the "when" taken out, to stand in for a job the model reworded.
 enum JobWords {
     private static let number = #"(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty[ -]?five|forty|sixty|half an|a few|a couple of)"#

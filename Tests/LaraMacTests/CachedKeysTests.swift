@@ -36,3 +36,34 @@ private final class Clock: @unchecked Sendable { var at = Date(timeIntervalSince
     try keys.delete(for: "nvidia")
     #expect(keys.key(for: "nvidia") == nil && store.reads == 2)
 }
+
+/// A Keychain whose read waits, as it does behind a password box.
+private final class Waiting: SavedKeys, @unchecked Sendable {
+    let gate = DispatchSemaphore(value: 0)
+    private let lock = NSLock(); private var n = 0
+    var reads: Int { lock.withLock { n } }
+    func key(for providerID: String) -> String? { lock.withLock { n += 1 }; _ = gate.wait(timeout: .now() + 5); return "k" }
+    func save(_ key: String, for providerID: String) throws {}
+    func delete(for providerID: String) throws {}
+}
+
+@Test func twoAskersOpenOnlyOneBox() async {
+    let store = Waiting(), keys = CachedKeys(store)
+    async let a = Task.detached { keys.key(for: "nvidia") }.value
+    async let b = Task.detached { keys.key(for: "nvidia") }.value
+    try? await Task.sleep(for: .milliseconds(200))
+    store.gate.signal(); store.gate.signal()
+    #expect(await [a, b] == ["k", "k"])
+    #expect(store.reads == 1)
+}
+
+@Test @MainActor func theLaunchCheckLeavesTheMainThreadFree() async {
+    let store = Waiting(), keys = CachedKeys(store)
+    let check = Task { @MainActor in await keys.noneSaved(["nvidia", "gemini"]) }
+    let began = Date()
+    try? await Task.sleep(for: .milliseconds(200))
+    // Reached while the read still waits: the main actor was not held.
+    #expect(Date().timeIntervalSince(began) < 3 && store.reads == 1)
+    store.gate.signal()
+    #expect(await check.value == false)
+}

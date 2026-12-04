@@ -4,7 +4,7 @@ import Foundation
 public struct SilenceDetector: Sendable {
     public enum Event: Equatable, Sendable { case speechStarted, utteranceEnded, gaveUp }
 
-    private let threshold: Float
+    var threshold: Float
     private let endSilenceSamples: Int
     private let noSpeechSamples: Int
     private let maxUtteranceSamples: Int

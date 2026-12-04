@@ -6,6 +6,10 @@ import LaraCore
 public protocol AppDriver: Sendable {
     func window(_ target: String) async throws -> (app: String, root: UINode)
     func bringToFront(_ app: String) async -> Bool
+    /// The app in front right now.
+    func frontApp() async -> String?
+    /// The element that has the keyboard in this app, when macOS reports one.
+    func focused(_ target: String) async -> UINode?
     func key(_ combo: String) async throws
     func type(_ text: String) async throws
     func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws
@@ -73,9 +77,26 @@ public struct StepRunner: Sendable {
         return try await driver.window(target)
     }
 
+    private func textField(_ app: String) async -> UINode? {
+        guard let n = await driver.focused(app), Self.fieldRoles.contains(n.role), n.subrole != "AXSecureTextField" else { return nil }
+        return n
+    }
+
+    /// How often the text appears, ignoring case (apps capitalise on their own).
+    static func times(_ text: String, in value: String?) -> Int {
+        let want = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !want.isEmpty, let value else { return 0 }
+        return value.lowercased().components(separatedBy: want).count - 1
+    }
+
+    static func opensNew(_ combo: String) -> Bool {
+        KeyCombo.parse(combo).map { $0.cmd && ["n", "t"].contains($0.key) } ?? false
+    }
+
     /// `approvedRisky`: the owner already said yes to risky clicks for this batch. Without it, a step whose
     /// actual target turns out to be risky (words "Now" landing on "Buy Now") is refused.
-    public func run(_ steps: [Step], target: String, approvedRisky: Bool = false, allowSend: Bool = false) async -> ToolResult {
+    /// `rules`: set for a helper working on its own; checked on the app really found, and on what comes forward.
+    public func run(_ steps: [Step], target: String, approvedRisky: Bool = false, allowSend: Bool = false, rules: HandRules? = nil) async -> ToolResult {
         var done: [String] = []
         var unverified = false
         var app = target
@@ -97,6 +118,7 @@ public struct StepRunner: Sendable {
             } catch let none as NoWindowError where step.kind == .key || step.kind == .wait {
                 // BUG-14: an app can open with no window; the key that makes one (or a pause) still runs.
                 app = none.app
+                if let why = rules?.refusal(step, app: app) { return await finish(.failed, why) }
                 if step.kind == .wait {
                     try? await Task.sleep(for: .seconds(min(max(step.seconds ?? 1, 0), 5)))
                     done.append("waited")
@@ -106,6 +128,7 @@ public struct StepRunner: Sendable {
                 if HandsTools.isWhatsApp(app: app, title: nil), HandsTools.sendsByHand(step) { return await finish(.failed, HandsTools.whatsAppReason) }
                 // Coming to the front re-checks that the app isn't off limits.
                 guard await driver.bringToFront(app) else { return await finish(.failed, "\(app) isn't in front, so I didn't type or click there.") }
+                if rules != nil, HandRules.presses(combo) { return await finish(.failed, "\(app) has no window, so I didn't press \(combo).") }
                 do { try await driver.key(combo) } catch { return await finish(.failed, error.localizedDescription) }
                 done.append("pressed \(combo)")
                 continue
@@ -113,6 +136,8 @@ public struct StepRunner: Sendable {
                 return await finish(.failed, error.localizedDescription)
             }
             app = window.app
+            if let why = rules?.refusal(step, app: app) { return await finish(.failed, why) }
+            if rules != nil, step.kind != .wait, !(await driver.bringToFront(app)) { return await finish(.failed, "\(app) isn't in front, so I didn't work in it.") }
             // Checked on the app actually found (the target may have been "front"): no chat is sent by hand (BUG-15).
             if HandsTools.isWhatsApp(app: app, title: window.root.title), HandsTools.sendsByHand(step) {
                 return await finish(.failed, HandsTools.whatsAppReason)
@@ -153,6 +178,7 @@ public struct StepRunner: Sendable {
                         return await finish(.failed, "I can't find a field called \"\(fieldWords)\" in \(app).")
                     }
                     if m.control.secure { return await finish(.failed, "That's a password field; type it yourself.") }
+                    if let why = rules?.typingRefusal(app: app, field: n, root: window.root) { return await finish(.failed, why) }
                     try? n.focus()
                     try n.setValue(text)
                     if (n.value ?? "") == text {
@@ -189,13 +215,45 @@ public struct StepRunner: Sendable {
                 case .key:
                     guard let combo = step.key, KeyCombo.parse(combo) != nil else { return await finish(.failed, "I don't know the key \"\(step.key ?? "")\".") }
                     if let why = await needFront() { return await finish(.failed, why) }
+                    // On its own, Return or Space only into text: anywhere else they press a button.
+                    if rules != nil, HandRules.presses(combo), await textField(app) == nil {
+                        return await finish(.failed, "The cursor isn't in a text box, so \(combo) could press a button. Click the text first, or click the button by its words.")
+                    }
                     try await driver.key(combo)
+                    // A new document or tab takes a moment to get the cursor; typing at once can hit the old one.
+                    if Self.opensNew(combo) { try await Task.sleep(for: .milliseconds(700)) }
                     done.append("pressed \(combo)")
                 case .type:
                     guard let text = step.text else { return await finish(.failed, "type needs text.") }
                     if let why = await needFront() { return await finish(.failed, why) }
+                    // BUG-37: a fresh TextEdit shows its Open window, with nowhere to type.
+                    // shortcut: English names; another language falls through to "couldn't see them arrive".
+                    var field = await textField(app)
+                    if field == nil, window.root.title == "Open",
+                       let new = found.controls.first(where: { $0.0.role == "AXButton" && $0.0.text == "New Document" })?.1 {
+                        try new.press()
+                        done.append("pressed \"New Document\" in the Open window")
+                    }
+                    // A new window may still be coming; then check the words really landed.
+                    for _ in 0..<5 where field == nil {
+                        try await Task.sleep(for: .milliseconds(200))
+                        field = await textField(app)
+                    }
+                    if let rules, let why = rules.typingRefusal(app: app, field: await driver.focused(app), root: window.root) { return await finish(.failed, why) }
+                    let had = Self.times(text, in: field?.value)
                     try await driver.type(text)
-                    done.append("typed \(text.count) characters")
+                    var landed = false
+                    for _ in 0..<5 where field != nil && !landed {
+                        landed = Self.times(text, in: await textField(app)?.value) > had
+                        if !landed { try await Task.sleep(for: .milliseconds(200)) }
+                    }
+                    if landed {
+                        done.append("typed \(text.count) characters, and they are in the field")
+                    } else {
+                        unverified = true
+                        done.append("sent \(text.count) typed characters but couldn't see them arrive"
+                            + (field == nil ? " (no text field has the cursor in \"\(window.root.title ?? app)\"; for a new document press cmd+n first, or click into the text)" : ""))
+                    }
                 case .clickAt:
                     guard let x = step.x, let y = step.y else { return await finish(.failed, "click_at needs x and y.") }
                     if let why = await needFront() { return await finish(.failed, why) }
@@ -207,6 +265,11 @@ public struct StepRunner: Sendable {
                 }
             } catch {
                 return await finish(.failed, error.localizedDescription)
+            }
+            // A click or key can bring another app forward: a helper stops there.
+            if let rules, step.kind != .wait {
+                let front = await driver.frontApp()
+                if !rules.allows(front) { return await finish(.failed, "\(front ?? "Another app") came to the front, which the owner didn't name, so I stopped there.") }
             }
         }
         return await finish(unverified ? .unverified : .ok, nil)

@@ -8,6 +8,9 @@ public final class AudioPlayer: NSObject, AudioOut, AVAudioPlayerDelegate, @unch
     /// Clips are numbered, so a timer or a cancel only ever ends its own (BUG-29). A player's memory address
     /// can't tell them apart: a new one often gets the address of the one just released.
     private var made = 0, playing = 0
+    /// Paused because the owner may be cutting in.
+    private var held = false
+    private var endBy = Date.distantFuture
 
     public override init() {}
 
@@ -17,24 +20,52 @@ public final class AudioPlayer: NSObject, AudioOut, AVAudioPlayerDelegate, @unch
         let clip = lock.withLock { made += 1; return made }
         await withTaskCancellationHandler {
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-                lock.withLock { finishLocked(); player = p; waiting = c; playing = clip }
-                if !p.play() { NSLog("[lara] clip failed to start"); lock.withLock { finishLocked() }; return }
+                // Started under the lock, so a pause can't slip in between the check and the start.
+                let started: Bool = lock.withLock {
+                    finishLocked(); player = p; waiting = c; playing = clip
+                    endBy = Date().addingTimeInterval(p.duration + 1)
+                    if held || p.play() { return true }
+                    finishLocked(); return false
+                }
+                guard started else { NSLog("[lara] clip failed to start"); return }
                 NSLog("[lara] clip start %.1fs", p.duration)
                 // If the clip never reports its end (an audio device change), give up after its length.
-                let limit = p.duration + 1
-                DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in
-                    MainActor.assumeIsolated {
-                        guard let self else { return }
-                        if self.end(clip) { NSLog("[lara] clip TIMED OUT") }
-                    }
-                }
+                watch(clip, after: p.duration + 1)
             }
         } onCancel: {
             DispatchQueue.main.async { MainActor.assumeIsolated { _ = self.end(clip) } }
         }
     }
 
-    public func stop() async { NSLog("[lara] speech stopped"); lock.withLock { finishLocked() } }
+    public func stop() async { NSLog("[lara] speech stopped"); lock.withLock { held = false; finishLocked() } }
+
+    public func pause() async { lock.withLock { held = true; player?.pause() } }
+
+    public func resume() async {
+        lock.withLock {
+            guard held else { return }
+            held = false
+            guard let player else { return }
+            endBy = Date().addingTimeInterval(player.duration - player.currentTime + 1)
+            if !player.play() { NSLog("[lara] clip failed to resume"); finishLocked() }
+        }
+    }
+
+    /// Ends a clip that has had its time and not said so. Time spent paused doesn't count.
+    private func watch(_ clip: Int, after seconds: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let wait: TimeInterval? = self.lock.withLock {
+                    guard self.playing == clip, self.player != nil else { return nil }
+                    return self.held ? 1 : max(0, self.endBy.timeIntervalSinceNow)
+                }
+                guard let wait else { return }
+                if wait > 0.01 { return self.watch(clip, after: wait) }
+                if self.end(clip) { NSLog("[lara] clip TIMED OUT") }
+            }
+        }
+    }
 
     public func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
         NSLog("[lara] clip decode error")

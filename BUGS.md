@@ -171,6 +171,8 @@ shell/AppleScript hangs. Fixes: PathRules by name, bundle-id blocks, shell allow
 (use `/usr/bin/log`); flaky timing tests blocked an install (fix the test's timing, never skip the check).
 Added 2026-12-02 (night): the mic was re-patched many times instead of going back to the version the owner liked;
 the roadmap marked M2 "Done" with no on-Mac record. Both are covered by N5, N7 and N14.
+Added 2026-12-04: `observeCallsRunConcurrentlyActsInOrder` failed in three full runs (1.1 s against a 0.9 s limit)
+and passed alone. It now checks that both calls started before either finished, with no stopwatch.
 
 ## BUG-13 — Password apps can be opened and looked at — OPEN (found 2026-12-02 in the log, M2 #12)
 
@@ -316,7 +318,7 @@ owner's account of what they saw.
 ## BUG-26 — Asking for the pending-notes reminder also made an Apple reminder — FIXED, accepted by the owner (log, 2026-12-03 14:01)
 **Symptom:** one request ran `notebook` evening and then `reminders` add. At that time the Mac shows a Reminders alert
 as well, which can be taken for Lara's spoken reminder. **Root cause:** the model treats "remind me" as both.
-**Fix (owner: "Yes, fix it"):** the `reminders` tool refuses, in code, to add a reminder whose title is about pending
+**Fix (owner: agreed to the fix):** the `reminders` tool refuses, in code, to add a reminder whose title is about pending
 notes, and both tool descriptions say this reminder is `notebook` only. Other reminders, evening ones too, are added
 as before. **Verify:** the tests in `AppleToolsTests`, then the owner's checks in `docs/verification/m4.md`.
 **Result (2026-12-03):** owner: passed; ordinary reminders confirmed in the log. In the notes-reminder check she listed
@@ -407,3 +409,319 @@ a pause over 1.6 s inside a long number ends the utterance, or the digits are he
 mic-locked.
 **Owner, 22:45:** it worked once the number was said slowly. The cause is still not proven (fast digits being heard
 wrongly fits). **Fix:** none; reopen if it happens with a slowly said number.
+
+## BUG-37 — Typing a line in TextEdit: she types again and again, then asks to run a script — fixed, accepted by the owner (2026-12-04) (owner and log, 2026-12-03 23:39)
+**Symptom:** during the helper step 1 test the owner reported a failure. Log: two requests ("type a line"; "type, wait,
+type") each led to many `operate` calls reporting ok, repeated typing, clicks at bare points, `look`, then a question
+asking to run an `osascript` command that writes the text (once answered no; once still unanswered when read).
+**Owner:** the first time it typed "hello" once into an old TextEdit window that was already open; on later tries
+nothing appeared, and command N didn't make a new document.
+**Cause:** not proven. It fits the log that typing worked while a document window existed and failed after she had
+closed it and quit TextEdit (turn 2), when a fresh start may show no document. Screen results are not logged. The
+step 1 counter only counts and posts nothing. No fix yet; retest with a document made by hand.
+**Retest (owner, 23:52):** with their own empty document open she pressed command N anyway (the sentence did not ask),
+so there were two documents and it was unclear which she typed in.
+**Owner (2026-12-04):** a spoken request to open a new TextEdit page and write a greeting opens TextEdit but doesn't type. Log (00:26,
+00:28): `type` reported ok, then command N + type ok, a look, type again ok.
+**Proven (code):** `StepRunner` reported `type` as ok without checking anything, so the model was told it worked, saw it
+hadn't, and retried; the same false ok also let such a try be learned as know-how.
+**Not proven:** why the words don't land (suspected: TextEdit shows no document or its Open window, or command N's new
+document hasn't the cursor yet).
+**Fix 1 (2026-12-04):** before typing she waits up to 1 s for a text field to have the cursor; after typing she reads it
+back and says `unverified` when the words aren't there, naming the window and suggesting command N; after command N or T
+she waits 0.7 s. Unverified results are already left out of know-how. Tests: `TypingTests.swift`.
+**Cause, seen on screen (Claude, 2026-12-04, TextEdit freshly launched):** TextEdit opens on its iCloud **Open** window
+(only a "New Document" button), with no document and no text area. Typed words had nowhere to go. Pressing New
+Document gives an "Untitled" window with a text area.
+**Fix 2 (2026-12-04):** if no text field has the cursor and the window is that Open window, she presses New Document
+before typing. English names only.
+**NEVER AGAIN:** an input step is only `ok` when its effect was read back.
+**Owner (2026-12-04 00:53):** the first request typed; the next opened TextEdit, didn't type and asked to run a script.
+Log: command A, then every `type` came back `unverified` with an empty text area (New Document had been pressed: fix 2
+worked).
+**Main cause, reproduced inside Lara (temporary launch check):** after command N the system's modifier state went from
+none to Command held and stayed. `MacDriver.key` sent the key release still carrying the modifiers, and typed events
+inherited them, so words acted as shortcuts. Before: all three typing steps after the shortcut left the page empty.
+**Fix 3 (2026-12-04):** key releases, typed text, clicks and scrolls carry no modifiers. Same check after: state stays
+clear and all three typing steps land. Tests: `HeldKeyTests.swift`.
+**NEVER AGAIN:** every posted event sets its own flags; a release never carries modifiers.
+
+## BUG-38 — Take over: apps picked from ordinary words; Return or Space could press a button — FIXED (2026-12-04, found in review, not by the owner)
+
+**Cause (read in code):** any installed app name anywhere in the sentence was allowed ("find my notes in TextEdit"
+allowed Find My and Notes; "settings" read as System Settings). Return, Enter and Space were free keys, so with a
+button focused they pressed it without the risky-word check.
+**Fix:** an app counts only when the words make it the place to work (starts the task, follows "in/open/using/to/with",
+or joined to one that does); "settings" alias dropped. During a take over, Return, Enter and Space go only into a
+text box. Tests: `ordinaryWordsDoNotNameApps`, `returnAndSpaceNeverPressAButton`.
+**NEVER AGAIN:** a permission read from speech takes only what the words clearly ask for.
+
+## BUG-39 — "Take over" ran as an ordinary request: no start line, no "you took over" — FIXED (2026-12-04); the owner's check of the ask-again line pending
+
+**Owner:** the scrolling worked, but she never said she was taking the mouse and keyboard, nor that the owner took over.
+**Evidence (log):** the owner's tries (about 02:19–02:25) have no "helper" notices; they ran as ordinary numbered turns.
+The saved request wording for one has more words than "take over …" asks for.
+**Cause (likely; the exact sentence isn't logged):** `HelperPlan.opening` matched only when the words began with
+"take over". Small talk or an earlier sentence sent it to the model, which just scrolled. Both of Claude's earlier
+runs skipped this entry (they called the helper reply directly).
+**Fix:** "take over" counts at the start of any sentence, after small talk ("all right", "sure", "so", "I want you to" …),
+also heard as "takeover" or "take-over". "Don't take over" and mid-sentence mentions don't start it. A miss now logs
+"helper not recognised in a request" (no words). Tests: `takeOverStartsAfterSmallTalk`, `aMissedTakeOverIsNoticed`.
+**Checked on the Mac:** through the same entry a spoken request uses, "All right. Take over, and …" started the helper.
+**NEVER AGAIN:** test a spoken feature through the entry speech really takes.
+**Owner (2026-12-04):** both lines were heard. Log: at 12:18:33 a first try still ran as an ordinary request ("not recognised",
+wording not saved) and she scrolled without taking over; at 12:20:43 the start line played, the helper started and
+at 12:20:47 it stopped. **Still open:** a request that mentions taking over but isn't recognised runs silently.
+**Fix for the remaining miss (2026-12-04, owner: agreed to the fix):** a request that speaks of taking over and isn't a
+clear take over now does nothing and says to ask again; "don't take over" gets the same answer. Messages, notes,
+reminders and searches that only mention it go through as before, as do questions that name no app. A request left to
+the model logs "helper take over mentioned, left to the model". Test: `anUnsureTakeOverDoesNothingAndAsksAgain`.
+**Owner's decision (2026-12-04, replaces "ask again"):** one spoken command should be enough, and a scheduled one should run at its time after a warning. **Now:** one command is enough wherever "take over" sits ("open Safari and take over and …").
+Still no start: "don't take over"; sentences about someone else ("Sam will take over", "the takeover"); messages,
+notes, reminders, searches; no app named (she asks which). This is wanted behaviour, not a bug. Tests:
+`oneCommandStartsHoweverItIsWorded`, `whatIsNotAnOrderDoesNotStart`.
+
+## BUG-40 — A Keychain password box appears each time Lara starts, and she waits on it — FIXED for restarts (2026-12-04); a new build still asks once
+
+**Evidence (system log):** `securityd` "displaying keychain prompt for /Applications/Lara.app" at launches (many on
+2026-12-03 and 12-04), with "ACL partition mismatch". While it waits, the main thread sits in `SecItemCopyMatching`
+(called from the first-run key check in `LaraApp.swift`). With the owner away it waited for over an hour.
+**Cause (likely):** the saved keys are tied to one build's code hash; the "Lara Dev" certificate has no team id.
+**Wrong check:** install checks counted "Keychain read for" lines and reported 0; that never showed the box.
+**Fix:** none yet; changing how keys are stored needs the owner's OK.
+**Cause confirmed (2026-12-04, system log and the key's access list; no key read):** two things. (1) The key's list of
+allowed apps remembers Lara by each build's code hash (no team id), so every new build is asked once. (2) The box was
+nearly always answered "Allow", which grants one read and remembers nothing, so plain restarts asked again too.
+**Fixed in code:** the startup key check no longer runs on the main thread, so Right Shift and timers keep working
+while a box waits; two readers of one key share one read. Tests: `theLaunchCheckLeavesTheMainThreadFree`,
+`twoAskersOpenOnlyOneBox`. The Keychain item and how keys are stored are unchanged.
+**Check from now on:** count `securityd` "displaying keychain prompt for /Applications/Lara.app" lines since the
+install started, and read which button the log says was chosen.
+**Shown on the Mac (13:14–13:16):** the owner chose "Always Allow" (system log), the key's access list then held the
+running build, and the next restart showed no box. A new build will ask once; choose "Always Allow" again. Ending that
+too would need a signing certificate with a team id (untested, not decided).
+
+## BUG-41 — A take over worded with a time could start at once; "cancel" could remove every one — FIXED (2026-12-04, found in review of new code)
+
+**Cause (read in code):** only "at <number>" and "in <number> minutes" counted as a time, so "in about 5 minutes",
+"half past six" or "by 6 pm" started now or went to the model. Cancel took any word containing "all" as "all".
+**Fix:** a wide "sounds timed" check, used only to hold back; "all" must be a whole word. Tests:
+`anyWordingThatSoundsTimedNeitherStartsNorReachesTheModel`, `onlyTheWholeWordAllCancelsEverything`.
+**Changed behaviour:** a take over whose task mentions a time ("write meet at 3") no longer starts; she asks for the
+time to be said first.
+**NEVER AGAIN:** when unsure whether the owner meant later, don't act now.
+**Changed on the owner's decision (2026-12-04, see BUG-39):** a readable time anywhere in the command now schedules the
+take over (read back, one yes), also when the time was meant as content ("write call mom at ten"): say no and reword.
+A time that can't be read ("half past six", "later") still gets the example line and never starts now. Test:
+`aTimeInsideTheTaskIsAskedAboutNeverStarted`.
+
+## BUG-42 — A "take over in 2 minutes" command scrolled at once — WATCHING (owner: reported a failure, 2026-12-04 13:39; the next try worked)
+
+**Log:** 13:37:50–13:37:58 the first command worked (helper started, opened Safari, scrolled, ended). At 13:39:23 the
+next one ran as an ordinary request: open Safari, scroll, no helper notice, nothing scheduled.
+**What is known:** neither "take over mentioned, left to the model" nor "not started" was logged, so the words she
+received did not contain "take over". The saved request words (reworked by the learner, not the full sentence) name
+Safari, scrolling and a minute, and not "take over". Heard words aren't logged, so whether the ears misheard or the
+sentence was worded differently is **not known**.
+**Fix:** none yet; first capture the words (screen, or a log of heard words if the owner allows it).
+**Capture (owner: agreed to saving them, 2026-12-04):** TEMPORARY. `AppModel.helperReply` writes each request's heard words
+to the local activity log ("helper heard, temporary"), leaving out private-looking ones. **Remove it, and delete
+nothing without asking, once this bug is closed.** Never copy those words into the repository.
+**Next try (13:49):** the words were heard with "take over" and the delay, the take over was set, warned and ran on
+time (13:49:38 set, 13:51:50 warned, 13:52:05 ended). The failure was not reproduced. Likely, not proven: the ears
+missed "take over" the first time. The temporary log stays until a miss is caught or the owner says to remove it.
+
+## BUG-43 — "Forget everything" keeps waiting take overs — OPEN (2026-12-04, found by reading the code; not fixed)
+
+**Cause (read in code):** `MemoryStore.forgetAll` does not delete the `helpers` table, so a take over set for later
+still runs, and its words stay in `memory.sqlite`, after "forget everything".
+**Fix:** none yet; waiting for the owner's OK.
+
+## BUG-44 — The agents' corner panel came up 0 by 0 — FIXED (2026-12-04, found in Claude's own test of new code)
+
+**Seen:** during the test run the window list showed Lara's corner window on screen with width and height 0.
+**Cause (reproduced in a small script):** a panel whose view is sized with `preferredContentSize` measures as 0 by 0
+after being off screen; with `intrinsicContentSize` it measures correctly.
+**Fix:** the corner panel uses the intrinsic size; the main overlay is unchanged. Check: RELEASE_CHECKLIST M10.
+**Not yet seen** in the installed app.
+
+**Seen in the installed app, on the main bubble (5 Dec ~00:11–00:15):** owner said Right Shift was not working. Window
+list: the main overlay on screen at bottom right, width and height 0, while the mic restarted every 8 s (she was on and
+listening, unseen). Likely cause: the same measuring fault. Not yet checked by tapping. No change yet.
+
+**Two-tap test (owner tapped, 5 Dec 00:18):** the main overlay went off and on screen and the mic requests stopped and
+started with it, so Right Shift reaches her. Every time it was on screen it was 0 by 0. She was left off. No change yet;
+the owner has been asked about a fix.
+
+**Fix for the main bubble (5 Dec ~00:25, owner said yes):** reproduced in a small program: the bubble panel measured 0 by 0
+on every showing. Changing the sizing alone was not enough (it stayed at its first height when an answer arrived), so
+every overlay panel now uses the intrinsic size and the main bubble also resizes with its content, bottom-right fixed.
+The same program with the app's own panel code: 410x100 on showing, 410x246 with an answer, back again, three rounds.
+No automated test (app target has none); check: RELEASE_CHECKLIST M10. Not FIXED until the owner is satisfied.
+
+**Whole app taken back to 4 Dec 19:30 (owner, 5 Dec ~00:23):** `Sources` and `Tests` restored to commit 6bb9b21 and
+installed. This takes back the conversation tidy-up (767c627) and the main-bubble fix (da0f9f7, committed, never
+installed), so BUG-44 is open again for the main bubble. Mic and Right Shift code are unchanged by this. Both stay in git.
+
+## BUG-45 — A finished researcher was told late, long, and twice — FIXED, owner satisfied (2026-12-04)
+
+**Owner:** the research worked, but it took a long time to be told, and then it was said again.
+**Log:** finished 14:27:56. Lara stayed on screen listening (mic restarting every 8 s), and an unasked line is said only
+when she is hidden. At 14:29:16 the owner spoke, the model read the result (agent list, result) and said it. After she
+was closed, the waiting announcement, up to 600 characters of findings, was played (14:30:33–14:31:14).
+**Fix:** the announcement is one short line without the findings; it is checked every 5 s (was 20 s); it is dropped once
+the result has been read or its card closed; while she is on screen it is written in her bubble. Tests:
+`theAnnouncementIsShortAndDoesNotReadTheFindings`, `whatTheOwnerAlreadyHasIsNotSaidAgain`,
+`theAgentToolStartsListsReadsAndStops`.
+**Not changed:** she still doesn't speak up while listening. That would turn the mic off and on again by itself, which
+needs the owner's OK.
+**NEVER AGAIN:** something the owner already has is not said to them again.
+
+## BUG-12 note — timing tests under a very busy Mac (2026-12-04 14:40)
+
+An install stopped in the tests with the load average at 27: `cancelDuringToolReturnsQuickly`, `aTurnHasATimeLimit`,
+`aBusyModelIsNotCutOff` (all older) and the new `theLoopHoldsBeforeEachStepAndThatTimeIsNotCounted` ran past their
+time limits. The new test's limits were too tight and are widened; the older three are unchanged.
+
+## BUG-45 follow-up — the owner changed the behaviour: answers come back aloud, and she can be talked over (2026-12-04)
+
+The owner asked for the research to be spoken back and to be able to cut in while she says it (design
+`docs/superpowers/specs/2026-12-04-talk-over-design.md`). With their OK the locked mic code changed: she now tells a
+result while listening too (if nobody is mid-sentence), with the findings instead of a one-line notice.
+Rewritten test, because the behaviour changed: `theAnnouncementIsShortAndDoesNotReadTheFindings` is now
+`theFindingsComeBackWithoutTheTalkAboutFiles`. "Never said twice" stays.
+
+## BUG-46 — In a noisy room the talk-over mic would have paused her again and again — fixed before install (2026-12-04)
+
+Found by driving the real mics from a temporary, never-committed build; the unit tests with fake mics passed.
+**Seen:** with a steady room noise (echo-cancelled mic median about 0.017–0.022, peaks 0.056; the fixed bar was 0.025)
+she was paused for 15–30 s at a time with nobody talking, and one false cut-in dropped the rest of an answer.
+**Cause:** the bar was fixed, set from a measurement taken when the room was quieter.
+**Fix:** `CutInDetector`: the bar is the higher of 0.025 and twice the room's recent level; a pause is capped at 15 s;
+each pause for nothing raises the bar, and after three she stops listening for that answer. A told result followed
+only by noise now lets her go after one listen.
+**Re-run on the real mics:** three long answers, two short false pauses (1.6 s and 3.2 s, both resumed), no false cut-in.
+Right Shift closed both mics and nothing reopened. The ordinary mic heard 16 of 16 words both before and right after
+the echo-cancelled mic, three times.
+**Not measured:** the owner's own voice through the echo-cancelled mic, headphones, other Macs.
+**NEVER AGAIN:** a mic change is run against the real mics before it is installed.
+
+## BUG-47 — In a noisy room ordinary listening waits up to 30 s for silence — watching, no change (2026-12-04)
+
+Measured while testing BUG-46: with nothing playing, the ordinary mic read a median of about 0.023–0.025 in the room,
+above its fixed speech line of 0.012. Listening then "hears speech" at once and ends only at the 30 s cap. This is the
+locked, older behaviour, not changed by M4.12. Also: while that lasts, a finished result waits until she is closed.
+Not fixed; tell the owner first.
+
+**Owner hit it (2026-12-04 about 22:25, the mic seemed broken, Right Shift seemed to do nothing):** log since the 21:27
+start: four of five transcriptions ran the full 30 s, and the notes show she heard loud music around then. The words did
+arrive after the 30 s, so the mic and key reach her; no crash; mic permission and Accessibility allowed; mic lock ok.
+Mic files unchanged. **To confirm:** the same request with all sound off ends about 1.6 s after speaking. Any change
+to the locked mic needs the owner's OK first.
+
+**Quiet-room try (owner: no faster, 2026-12-04 22:32):** every ordinary transcription from 22:29 to 22:32 ran the
+full 30.00 s, short sentences included. By `SilenceDetector`'s own rules that means the mic never read 1.6 s below
+0.012 in any of them. Why it reads that high tonight is not known (level not measured; whether all sound was off is not
+confirmed). Notes around 19:29 the same day came about 10 s apart, so listening was probably ending sooner then.
+Proposed to the owner: judge the end of speech against the room's own level. Waiting for the OK; nothing built.
+
+**Owner's OK for the mic change (2026-12-04, described):** she should answer quickly whether the room is quiet or loud (answering the proposal to judge quiet against the room's own level).
+**Reproduced on the real mic:** room alone read min 0.0126, median 0.0177, peaks 0.031; no moment under 0.012.
+**Fix (written, NOT YET INSTALLED):** `SilenceDetector(followsRoom:)`, used only by the ordinary mic's default in
+`TurnCoordinator` (listening and yes/no answers). Bar = higher of 0.012 and twice the quietest 0.3 s heard in this
+listen; that value only goes down, and what was heard earlier is judged again, so instant speech is not lost
+(BUG-01 #7). Quiet room: as before. The talk-over mic is unchanged. Tests: `SilenceRoomTests`,
+`herOwnDetectorEndsSpeechInANoisyRoom`; whole suite passed once.
+**Real mic, old and new side by side, test voice through the speakers, two rounds:** old never ended. New: room alone
+gave up at 8 s; short questions ended 1.6-1.7 s after speech; a long sentence started at once ended 1.5 s and 3.9 s
+after it.
+**Not measured:** the owner's own voice, music or TV playing. Limits: a room that gets much louder in the middle of a
+listen, or swings more than twofold (music), can still reach the 30 s cap; a very soft voice in a loud room may be missed.
+**Install:** Claude Code's permission check refused the install with the lock override; it needs the owner to run
+`MIC_CHANGE_APPROVED=1 scripts/install.sh`. Do not move `mic-locked-v1` until the owner says the new one is good.
+
+**Taken back (owner, 2026-12-04 about 23:50):** restore only the mic code as it was at 8:10-8:30 PM, change nothing else.
+The room-aware listening above was never installed; its code and tests are removed again (kept in commit `eb1b6a9`).
+The installed app is still the 19:43 build, so its mic code is that version. BUG-47 stays open, watching.
+
+**Owner, 5 Dec ~00:00:** full sentences are still answered only after a long wait; asked to go back to the mic code as at 11:59.
+Checked, nothing changed or installed: the mic code at 11:59 on 4 Dec (and 23:59 on 3 Dec) is `mic-locked-v1-before-talk-over`.
+It ends ordinary listening by the same rule (level 0.012, 30 s cap), so going back is not expected to help, and it removes
+talk-over. The installed app is still the 19:43 build, which answered quickly around 19:30, so the likelier change is the
+sound reaching the mic (input volume read 50; not yet tried lower). Waiting for the owner.
+
+**After the owner lowered input volume (5 Dec ~00:09, read 21):** the owner's own sentences were recorded for 4–16 s,
+not 30 s, and an empty listen gave up every 8 s. Waiting for the owner's own judgement; stays open.
+
+**Owner (5 Dec ~00:30), after the 19:30 code was installed (00:28) with input volume 21:** reported that it works. Whether the
+main bubble is visible was not said. Left open, watching: the code that ends listening is the same as when it was slow.
+
+## BUG-48 — Right Shift after speaking seemed not to respond — CLOSED, not a fault (2026-12-04)
+
+**Owner (described):** a Right Shift tap after speaking should hide her and fetch the answer, and she should then come back and say it
+**Claude's reading, to be confirmed with the owner:** speak, tap Right Shift → the orb goes away but the work goes on;
+she then says the whole answer aloud, and afterwards comes back and listens so the talk can go on.
+**Today's code:** a tap while she is on screen calls `TurnCoordinator.dismiss()`: the turn is cancelled and nothing
+is said. That is what checklist M4 and BUG-07 ("off means off") ask for, so this is a change of behaviour in the
+locked mic, not a plain defect. Not reproduced as a key that fails to register; check the log first for that too.
+**To settle before building:** how the owner then turns everything off (a second tap? "stop"?).
+
+**Closed 2026-12-04, about 16:55:** the owner says the key was their own mistake; it responds, and no change in what
+a tap does is wanted. Nothing was built.
+
+## BUG-49 — Lara's own handoff note came out wrong — open, seen in the log (2026-12-04 16:32)
+
+While the owner was asking for a handoff, Lara (still listening) also acted: it wrote `handoff.md` to the Desktop.
+The note holds misheard words and out-of-date next steps. It is not the project handoff (`docs/HANDOFF.md`); the file
+was left in place. A write to BUGS.md was attempted with missing text and failed; BUGS.md was not changed by it.
+Again at 16:53 (log): it wrote `bug.md` and `cloud.md` to the Desktop. The project's files are `BUGS.md` and
+`CLAUDE.md` in the repo; the Desktop ones are Lara's and were left alone.
+
+## Owner's verdict on M4.12 (2026-12-04, about 16:55)
+
+The owner: talking over her works, listening cuts off properly, Right Shift responds, satisfied.
+BUG-45 and BUG-46 closed with it. BUG-47: the owner does not see it now and asked for no bug work on it. For the
+record: the log shows listens ending at the 30 s cap between 16:30 and 16:35; from 16:42 to 16:53 they mostly ended
+after 3 to 15 s (two longer: 22 s and 50 s). The room's measured noise also fell during that period. No code changed.
+If it returns: ordinary listening uses a fixed silence line (0.012); judging against the room's own noise is the
+likely fix, and needs the owner's OK first.
+
+## BUG-50 — The organizer refused a folder because of a capital letter — FIXED, owner satisfied (2026-12-04; opened on reported a failure)
+
+**Log (17:28:04):** the model gave the folder in lower case; refused as "a system, app, project or Lara folder". It tried
+again with the folder's real capitals 3 s later and that run worked.
+**Cause (reproduced with realpath):** the Mac finds the folder either way, but `realpath` answers with the name as it is
+on disk; `Organizer.folder` compares the two exactly, so a difference in capitals looks like a link.
+**Fix:** none yet; waiting for the owner's OK.
+
+## M4.11 organizer: what the log shows of the owner's try (2026-12-04 17:28–18:54)
+
+- 17:28 first run: looked, asked, the owner's click was taken as yes, 7 files moved, MOVES.md right, finished, told.
+- 17:29 asked again: no helper started. Then a follow-up asking to repeat the file task: she only listed the folders.
+  What she said back is not in the log.
+- 18:51: only the start of the sentence was heard (music playing); the model filled in a folder; refused, as it should.
+- 18:53: ran; every file was already in a subfolder, so "moved nothing" and no question. So **No** is still untried.
+- No new crash report.
+
+**BUG-50, 2026-12-04 evening (owner: agreed to the fix and reset):** fixed: a folder that differs from its name on disk only
+in capitals now goes by the disk name. Test `otherCapitalsAreTheSameFolder` failed before with the logged refusal and
+passes now. The practice folder was put back unsorted. Not marked FIXED until the owner is satisfied.
+
+**BUG-50, 2026-12-04 19:06 (owner: both tries worked):** installed log: the folder was given in lower case and accepted
+first time, twice.
+
+## BUG-51 — The owner couldn't find the maker's finished document — OPEN (2026-12-04 19:26, seen in the log)
+
+**Heard after maker 10 finished (described):** they had opened the folders and could not find the summary; they wanted
+it opened and shown on screen. Lara read it, then needed several steps and one failed click before it was on screen.
+At the end they said they had got it.
+**Cause:** the card's button opens the agent's folder, which also holds BRIEF.md and RESULT.md; nothing opens the
+document itself, and she doesn't read it out. This is how it was built, not a crash.
+**Fix:** none yet. Suggested: an "Open document" button on a finished maker's card. Needs the owner's OK.
+
+## BUG-52 — "Forget everything" leaves the current conversation — OPEN (2026-12-04, found by reading the code)
+
+**Cause:** `memory` action `forget_all` clears the saved facts; nothing calls `AgentBrain.forget()`, so what was said
+stays in the conversation until Lara is quit. Older than this; the tidy-up makes it last longer (up to 30 older
+exchanges on top of the recent ones).
+**Fix:** none yet. Suggested: clear the conversation too on "forget everything". Needs the owner's OK.

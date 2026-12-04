@@ -75,7 +75,24 @@ final class AppModel: ObservableObject {
     /// What a finished job found, waiting for a quiet moment.
     private var sender: ToolSpec?
     private var warned: [Int64: Date] = [:]
+    /// The screen helper: at most one, running outside any request.
+    private var helper: Task<Void, Never>?
+    private var helperStop: Helper.Stop?
+    private var helperStopped = Date.distantPast
+    private var announcing = false
+    private var lastHelper: String?
+    private let touch = TouchWatch()
+    private var runHelper: (@Sendable (HelperPlan, Helper.Stop) async -> String)?
+    private var timed: TimedHelperRunner?
     private var jobNews: [String] = []
+    /// Background agents (not the take over, which is called the helper here).
+    @Published var agentItems: [BackgroundAgents.Item] = []
+    /// Finished agents the owner hasn't heard about: said when she is hidden, written while she is on screen.
+    @Published private(set) var agentNews = AgentNews()
+    private var agents: BackgroundAgents?
+    /// Their own router, so their rate limits never put the owner's model to rest.
+    private let agentRouter: Router
+    private var runAgent: (@Sendable (AgentRun, @escaping @Sendable (String) -> Void) async -> AgentWorker.Report)?
     private var runJob: (@Sendable (String) async -> JobRunner.Report)?
     private var watch: AnyCancellable?
     let configURL = LaraConfig.defaultURL
@@ -86,6 +103,7 @@ final class AppModel: ObservableObject {
         let config = (try? LaraConfig.load(from: LaraConfig.defaultURL)) ?? .defaults
         self.config = config
         router = Router(config: config.routing)
+        agentRouter = Router(config: config.routing)
         log = try? ActivityLog(url: LaraConfig.defaultURL.deletingLastPathComponent().appendingPathComponent("activity.sqlite"))
         memory = try? MemoryStore(url: LaraConfig.defaultURL.deletingLastPathComponent().appendingPathComponent("memory.sqlite"))
         synth = SwitchableSynth(KokoroSynthesizer(voice: config.voice.voice, speed: Float(config.voice.speed)))
@@ -94,12 +112,18 @@ final class AppModel: ObservableObject {
                                            gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
                            system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen, memory: memory,
                            notebook: Notebook(home: NSHomeDirectory()))
-        coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain)
+        coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain, ear: EchoCancelledMic(), leastToInterrupt: 60)
         confirmer.voice = coordinator
+        coordinator.mayInterrupt = { [weak self] in self?.config.voice.interrupt ?? false }
         voiceInUse = (config.voice.voice, config.voice.speed)
+        agents = memory.map { BackgroundAgents(store: $0, home: NSHomeDirectory(), world: agentWorld()) }
+        Task { [memory] in await memory?.stopUnfinishedAgents() }
         rebuildBrain()
         hotkey = HotkeyMonitor { [weak self] in self?.wakeUp { $0.toggle() } }
         hotkey?.start()
+        touch.start()
+        brain.setIntercept { [weak self] words in await self?.helperReply(words) }
+        timed = memory.map { TimedHelperRunner(store: $0, world: timedWorld()) }
         watch = coordinator.$state.sink { [weak self] state in self?.stateChanged(state) }
         stateChanged(.hidden)
         Task { await prepareModels() }
@@ -117,11 +141,18 @@ final class AppModel: ObservableObject {
 
     /// Things nobody just asked for: a finished job, the evening reminder, a job now due. One at a time.
     private func messageMoment() async {
-        if coordinator.state == .hidden { await sendDueMessage() }
+        await timed?.tick()
+        // Looked at every 5 s: a result comes back as soon as she isn't busy and nobody is mid-sentence.
+        if voiceReady, helper == nil, !unprompted, let news = agentNews.next, !(await speech.isSpeaking), coordinator.tell(news.line) {
+            brain.note(news.note)
+            agentNews.told(news.id)
+            try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("agent told"), "agent": .number(Double(news.id))])))
+        }
+        if helper == nil, coordinator.state == .hidden { await sendDueMessage() }
     }
 
     private func quietMoment() async {
-        guard voiceReady else { return }
+        guard voiceReady, helper == nil else { return }
         if let news = jobNews.first {
             if await sayUnprompted(news) { jobNews.removeFirst() }
             return
@@ -189,6 +220,16 @@ final class AppModel: ObservableObject {
     /// Opens Lara. If she is saying something unprompted, she stops first: the mic must never hear her read a note
     /// or a web result and take it for a request.
     func wakeUp(_ open: @escaping @MainActor (TurnCoordinator) -> Void) {
+        // Right Shift or "Hey Lara" while she works on her own only stops her.
+        if helper != nil { return stopHelper("you took over") }
+        // …and while she warns that a timed one is about to start, it skips that one.
+        if timed?.skip() == true {
+            unprompted = false
+            Task { await speech.stop() }
+            return
+        }
+        // The same Right Shift tap whose touch already stopped her must not also open her.
+        if Date().timeIntervalSince(helperStopped) < 1 { return }
         guard unprompted else { return open(coordinator) }
         unprompted = false
         Task {
@@ -197,13 +238,176 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: background agents
+
+    private func agentWorld() -> BackgroundAgents.World {
+        .init(work: { [weak self] run, step in
+                  guard let go = await self?.runAgent else { return .init(done: false, line: "I wasn't ready to run it.", files: []) }
+                  return await go(run, step)
+              },
+              ready: { [weak self] in await self?.agentsMayWork() ?? false },
+              changed: { [weak self] items in await self?.showAgents(items) },
+              finished: { [weak self] run in await self?.agentFinished(run) },
+              note: { [log] what, id in
+                  try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("agent \(what)"), "agent": .number(Double(id))])))
+              },
+              read: { [weak self] id in await self?.agentTold(id) })
+    }
+
+    /// Not while the owner's own request is being answered, during a take over, or while the main model rests.
+    private func agentsMayWork() async -> Bool {
+        guard coordinator.state != .thinking, coordinator.state != .speaking, helper == nil else { return false }
+        if let main = await router.candidates(for: .main).first, await router.isResting(main) { return false }
+        return true
+    }
+
+    private func showAgents(_ items: [BackgroundAgents.Item]) { agentItems = items }
+
+    private func agentFinished(_ run: AgentRun) { agentNews.add(run) }
+
+    private func agentTold(_ id: Int64) { agentNews.told(id) }
+
+    func stopAgent(_ id: Int64) { Task { await agents?.stop(id) } }
+    /// Yes or No on an agent's card. A Yes counts only from the owner's own mouse.
+    func answerAgent(_ id: Int64, question: Int, yes: Bool) {
+        if yes {
+            let event = NSApp.currentEvent
+            guard OwnerClick.isOwners(isMouseUp: event?.type == .leftMouseUp,
+                                      sourcePID: event?.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID),
+                                      ownPID: Int64(ProcessInfo.processInfo.processIdentifier)) else {
+                // So a Yes that does nothing can be explained from the log.
+                Task { [log] in
+                    try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice,
+                                                         data: .object(["note": .string("agent yes refused, not the owner's mouse"), "agent": .number(Double(id))])))
+                }
+                return
+            }
+        }
+        Task { await agents?.answer(id, question: question, yes: yes) }
+    }
+    private func askOnCard(_ id: Int64, _ question: String) async -> Bool { await agents?.ask(id, question) ?? false }
+    func closeAgent(_ id: Int64) { agentTold(id); Task { await agents?.dismiss(id) } }
+
+    // MARK: screen helper
+
+    /// "Take over …" and "what did the helper do", decided in code from the owner's words. nil: a normal request.
+    private func helperReply(_ words: String) async -> String? {
+        // TEMPORARY (BUG-42, the owner's yes 2026-12-04): what she heard, on this Mac only, so a missed command can be
+        // explained. Anything private-looking is left out. Remove once BUG-42 is closed.
+        if MemoryFilter.refusal(words) == nil { await helperNote("heard, temporary", heard: String(words.prefix(300))) }
+        if Helper.asksWhatItDid(words) { return lastHelper ?? "I haven't done a take over yet." }
+        let off = "Actions are off. Turn on \"Let Lara act\" in Settings."
+        switch HelperRequest.read(words, installed: HelperPlan.installedApps(), now: Date(), calendar: .current) {
+        case nil:
+            // A trace without words, in case another wording slips through.
+            if HelperPlan.mentions(words) { await helperNote("take over mentioned, left to the model") }
+            return nil
+        case .say(let line)?:
+            // No words in the log: just that she heard of a take over and didn't start one.
+            await helperNote("not started, asked again")
+            return line
+        case .now(let plan)?:
+            guard helper == nil else { return "I'm already working on one." }
+            guard config.safety.actionsEnabled else { return off }
+            startHelper(plan)
+            return ""
+        case .at(let plan, let time)?:
+            guard config.safety.actionsEnabled else { return off }
+            guard let memory else { return "I can't save that: my memory file isn't open." }
+            // Put straight to the owner: no setting can skip this question.
+            let confirmer = self.confirmer
+            let line = await HelperRequest.schedule(plan, time, store: memory, now: Date(), calendar: .current) { await confirmer.confirm($0) }
+            let set = line.hasPrefix("Set.")
+            await helperNote(set ? "timed set" : "timed not set")
+            guard set else { return line }
+            // The request ends here: she says so and puts herself away, leaving the Mac to the owner.
+            Task {
+                coordinator.dismiss()
+                try? await Task.sleep(for: .milliseconds(500))
+                if !(await sayUnprompted(line)) { jobNews.append(line) }
+            }
+            return ""
+        case .list?:
+            guard let memory else { return "No take overs are waiting." }
+            return await HelperRequest.listLine(store: memory, calendar: .current)
+        case .cancel(let said)?:
+            guard let memory else { return "No take overs are waiting." }
+            return await HelperRequest.cancel(said, store: memory, calendar: .current)
+        }
+    }
+
+    private func timedWorld() -> TimedHelperRunner.World {
+        .init(now: { Date() }, busy: ScheduledSend.screenBusy,
+              free: { [weak self] in self.map { $0.helper == nil && $0.runHelper != nil && $0.coordinator.state == .hidden } ?? false },
+              warn: { [weak self] line in
+                  guard let self, self.voiceReady, await self.sayUnprompted(line) else { return false }
+                  await self.helperNote("timed warned")
+                  return true
+              },
+              pause: { try? await Task.sleep(for: .seconds(5)) },
+              installed: { HelperPlan.installedApps() },
+              actionsOn: { [weak self] in self?.config.safety.actionsEnabled ?? false },
+              start: { [weak self] plan in self?.startHelper(plan, unasked: true) },
+              tell: { [weak self] line in self?.jobNews.append("From your schedule. " + line) },
+              note: { [weak self] what in await self?.helperNote("timed \(what)") })
+    }
+
+    /// `unasked`: a timed one. The owner didn't just speak, so their touch counts from the first word.
+    private func startHelper(_ plan: HelperPlan, unasked: Bool = false) {
+        guard let run = runHelper else { return }
+        let stop = Helper.Stop()
+        helperStop = stop
+        helper = Task {
+            // The request ends here: she puts herself away and the mic closes.
+            coordinator.dismiss()
+            try? await Task.sleep(for: .milliseconds(500))
+            let stopOnTouch: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.stopHelper("you took over") } }
+            if unasked { touch.arm(stopOnTouch) }
+            if !Task.isCancelled {
+                announcing = true
+                await speech.say(Helper.announcement)
+                await speech.finish()
+                announcing = false
+                await helperNote("start line finished")
+            }
+            // A moment for hands to come off, and for a trackpad to stop gliding.
+            try? await Task.sleep(for: .seconds(1))
+            var line = "I stopped because you took over."
+            if !Task.isCancelled {
+                await helperNote("started")
+                touch.arm(stopOnTouch)
+                line = await run(plan, stop)
+                touch.disarm()
+            }
+            await helperNote(stop.why == nil ? "ended" : "stopped")
+            lastHelper = line
+            helper = nil; helperStop = nil
+            if !(await sayUnprompted(line)) { jobNews.append(line) }
+        }
+    }
+
+    private func stopHelper(_ why: String) {
+        guard let helper, helperStop?.why == nil else { return }
+        helperStop?.stop(why)
+        helperStopped = Date()
+        touch.disarm()
+        helper.cancel()
+        if announcing { Task { await speech.stop() } }
+    }
+
+    private func helperNote(_ what: String, heard: String? = nil) async {
+        var data: [String: JSONValue] = ["note": .string("helper \(what)")]
+        if let heard { data["heard"] = .string(heard) }
+        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(data)))
+    }
+
     // MARK: settings
 
     private var voiceInUse: (String, Double)?
 
     func save() {
         try? config.save(to: configURL)
-        Task { await router.update(config.routing) }
+        Task { await router.update(config.routing); await agentRouter.update(config.routing) }
         rebuildBrain()
         let v = (config.voice.voice, config.voice.speed)
         if let old = voiceInUse, old != v {
@@ -218,8 +422,9 @@ final class AppModel: ObservableObject {
         let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
         let tools = memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base
         sender = base.first { $0.name == "send_message" }
+        let mine = tools + (agents.map { [AgentTool.make($0)] } ?? [])
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
-                             registry: ToolRegistry(tools), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
+                             registry: ToolRegistry(mine), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
                                           platform: MacTools.platform,
                                           voice: true)
@@ -230,6 +435,26 @@ final class AppModel: ObservableObject {
             let facts = await memory?.stateLines() ?? []
             return await JobRunner.run(what, router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
                                 tools: tools, settings: safety, system: system, facts: facts, log: log)
+        }
+        let agentRouter = self.agentRouter
+        let quiet: @Sendable () async -> Bool = { [weak self] in await self?.agentsMayWork() ?? true }
+        let events = self.log
+        runAgent = { [weak self] run, step in
+            await AgentWorker.work(run, router: agentRouter, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
+                                   tools: tools, settings: safety, system: system, home: NSHomeDirectory(),
+                                   hold: {
+                                       while !Task.isCancelled, !(await quiet()) { try? await Task.sleep(for: .seconds(2)) }
+                                   }, step: step, trace: { tool, status, why in
+                                       var data: [String: JSONValue] = ["note": .string("agent tool"), "agent": .number(Double(run.id)),
+                                                                        "tool": .string(tool), "status": .string(status.rawValue)]
+                                       if !why.isEmpty { data["why"] = .string(why) }
+                                       let event = ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(data))
+                                       Task { try? await events?.record(event) }
+                                   }, ask: { [weak self] in await self?.askOnCard(run.id, $0) ?? false })
+        }
+        runHelper = { plan, stop in
+            await Helper.run(plan, router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
+                             tools: base, settings: safety, system: system, log: log, stop: stop)
         }
         brain.setLearner(memory.map { Learner(store: $0, router: router,
                                               client: { Clients.make($0, config: cfg, keys: keys, transport: transport) }, log: log) })

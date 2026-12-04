@@ -11,6 +11,14 @@ public protocol Synthesizer: Sendable {
 public protocol AudioOut: Sendable {
     func play(_ wav: Data) async throws
     func stop() async
+    /// Holds the clip where it is (and any clip that follows) until `resume`.
+    func pause() async
+    func resume() async
+}
+
+extension AudioOut {
+    public func pause() async {}
+    public func resume() async {}
 }
 
 /// Speaks sentences in order as they arrive. The next sentence is made while the current one plays,
@@ -22,6 +30,13 @@ public actor SpeechQueue {
     private var worker: Task<Void, Never>?
     private var generation = 0
     public private(set) var isSpeaking = false
+    /// The words she is saying now, or said last.
+    public private(set) var saying = ""
+    /// Characters still to be said, the clip playing now included.
+    public private(set) var unsaid = 0
+
+    public func pause() async { await out.pause() }
+    public func resume() async { await out.resume() }
 
     public init(synth: Synthesizer, out: AudioOut) { self.synth = synth; self.out = out }
 
@@ -29,6 +44,7 @@ public actor SpeechQueue {
         let text = SpeechText.clean(sentence)
         guard !text.isEmpty else { return }
         pending.append(text)
+        unsaid += text.count
         if worker == nil {
             isSpeaking = true
             let g = generation
@@ -44,6 +60,7 @@ public actor SpeechQueue {
     public func stop() async {
         generation += 1
         pending.removeAll()
+        unsaid = 0
         worker?.cancel()
         worker = nil
         isSpeaking = false
@@ -59,26 +76,32 @@ public actor SpeechQueue {
 
     private func drain(_ g: Int) async {
         var next: Task<Data?, Never>?
+        var nextText = ""
         while g == generation, !Task.isCancelled {
             let audio: Data?
+            let text: String
             if let n = next {
+                text = nextText
                 audio = await n.value; next = nil
             } else if !pending.isEmpty {
                 let s = takeChunk()
+                text = s
                 do { audio = try await synth.audio(for: s) } catch { NSLog("[lara] voice failed for %d chars: %@", s.count, "\(error)"); audio = nil }
             } else {
                 break
             }
             if g == generation, !pending.isEmpty {
                 let s = takeChunk(), synth = self.synth
+                nextText = s
                 next = Task {
                     do { return try await synth.audio(for: s) } catch { NSLog("[lara] voice failed for %d chars: %@", s.count, "\(error)"); return nil }
                 }
             }
-            if let audio, g == generation, !Task.isCancelled { try? await out.play(audio) }
+            if let audio, g == generation, !Task.isCancelled { saying = text; try? await out.play(audio) }
+            if g == generation { unsaid = max(0, unsaid - text.count) }
             if next == nil, pending.isEmpty { break }
         }
         next?.cancel()
-        if g == generation { worker = nil; isSpeaking = false }
+        if g == generation { worker = nil; isSpeaking = false; unsaid = 0 }
     }
 }

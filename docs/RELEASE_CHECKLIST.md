@@ -25,15 +25,29 @@ M7 does not pass in the locked mic version (BUG-01, BUG-06).
 - [ ] **R7 No new crash (BUG-16).** `find ~/Library/Logs/DiagnosticReports -name 'Lara*' -newermt "<install time>"`
       → nothing, right after the install and again before the next one.
 
+## M-agents — Questions from an agent (from the first version with an agent that asks)
+
+- [ ] The question shows whole on the card; a real mouse click on **Yes** is taken (check the log: "agent said yes");
+      **No** and **Stop** leave things undone.
+
+- [ ] "Organize the <made-up folder>": card shows the moves; **Yes** moves them and MOVES.md lists them; a second run
+      answered **No** moves nothing.
+
+- [ ] "Read the <made-up folder> and write a summary": card lists the files; **No** writes nothing; **Yes** writes a
+      document holding the facts, including one only in the PDF.
+
+- [ ] After a long session (a few busy requests in between), "What did I ask you about at the start?" is answered.
+
 ## M — On the owner's Mac (can't be automated; do them or ask the owner, and record the result)
 
 Watch the orange mic dot at the top of the screen during each step.
 
 - [ ] **M1 Right Shift on (BUG-01).** Tap Right Shift → orb appears and mic dot ON within 1 s.
 - [ ] **M2 One request (BUG-01, BUG-10).** Say "What time is it?" → when you stop talking the dot goes OFF,
-      she answers out loud in full sentences, then the dot comes back ON.
+      she answers out loud in full sentences, then the dot comes back ON. (With "Let me interrupt her" on, in a longer
+      answer the dot is also on while she speaks.)
 - [ ] **M3 Ten in a row (BUG-01).** Ten different short requests, back to back. Every one answered; the dot
-      goes OFF while she works and ON while she waits, every time.
+      goes OFF while she works and ON while she waits (and during longer answers, see M2), every time.
 - [ ] **M4 Off means off (BUG-07).** Tap Right Shift while she is (a) listening, (b) thinking, (c) speaking →
       everything stops within 1 s, dot OFF, nothing restarts by itself for 30 s.
 - [ ] **M5 Silence (BUG-01).** Tap Right Shift, say nothing for 60 s → dot stays ON, steady, no blinking.
@@ -45,6 +59,15 @@ Watch the orange mic dot at the top of the screen during each step.
       no question. Email → she shows address and text and waits for yes.
 - [ ] **M9 After reinstall.** Quit Lara, open it again → M1 and M2 pass with no permission prompt and no
       "getting my ears ready" longer than a few seconds.
+- [ ] **M10 Background agent.** "Research quiet keyboards in the background and write me a report" → one short answer,
+      a panel at the top right showing it working, later a spoken "your researcher is done", and report.md in
+      Documents → Lara Agents. The panel must have a visible size (it once came up 0 by 0).
+- [ ] **M10a Her bubble (BUG-44).** Tap Right Shift → the bubble is visible at the bottom right; ask for a long answer →
+      it grows to show it and shrinks again; a second tap hides it.
+- [ ] **M11 Talking over her (BUG-46).** Ask for a long answer ("tell me three things about quiet keyboards, in
+      detail"). (a) Stay quiet → she says all of it, at most a brief pause. (b) Talk over her with a question → she
+      stops and answers it. (c) Say "stop" over her → she stops and listens. (d) Tap Right Shift over her → dot OFF,
+      nothing restarts. (e) Settings → turn "Let me interrupt her by talking" off → she behaves as before.
 
 ## Record
 

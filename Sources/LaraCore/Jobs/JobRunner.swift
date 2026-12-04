@@ -56,7 +56,7 @@ public enum JobRunner {
     }
 
     /// What may be said aloud: never her own wake words (she must not call herself), and not at great length.
-    static func spoken(_ text: String) -> String {
+    public static func spoken(_ text: String) -> String {
         let t = text.replacingOccurrences(of: #"(?i)\b(hey[ ,]*)?lara\b[,]?"#, with: "", options: .regularExpression)
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return t.count > maxSpoken ? String(t.prefix(maxSpoken)) + "… and more." : t

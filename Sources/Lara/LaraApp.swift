@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var model = AppModel()
     private var panel: OverlayPanel?
     private var watch: AnyCancellable?
+    private var corner: OverlayPanel?
+    private var cornerWatch: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let m = model
@@ -40,11 +42,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 panel.orderFrontRegardless()
             }
         }
+        // Intrinsic size, so it can be measured after being off screen (it came up 0 by 0 otherwise).
+        let corner = OverlayPanel(content: AgentCornerView(model: m), sizing: .intrinsicContentSize)
+        self.corner = corner
+        // After the change has been drawn, so the panel is sized to what is in it now.
+        cornerWatch = m.$agentItems.receive(on: DispatchQueue.main).sink { [weak corner] items in
+            guard let corner else { return }
+            if items.isEmpty { return corner.orderOut(nil) }
+            DispatchQueue.main.async {
+                corner.placeTop()
+                corner.orderFrontRegardless()
+            }
+        }
         // First run: ask for the microphone and point to Settings if there is no key yet.
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
             AVCaptureDevice.requestAccess(for: .audio) { _ in }
         }
-        if m.keys.key(for: "nvidia") == nil && m.keys.key(for: "gemini") == nil {
+        Task { @MainActor in
+            guard await m.keys.noneSaved(["nvidia", "gemini"]) else { return }
             NSApp.activate(ignoringOtherApps: true)
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }

@@ -41,6 +41,10 @@ public struct MacDriver: AppDriver {
         return (a.localizedName ?? target, AXNode(w as! AXUIElement))
     }
 
+    public func frontApp() async -> String? {
+        await MainActor.run { NSWorkspace.shared.frontmostApplication?.localizedName }
+    }
+
     public func bringToFront(_ name: String) async -> Bool {
         guard let a = try? await app(name) else { return false }
         await MainActor.run { _ = a.activate() }
@@ -50,6 +54,15 @@ public struct MacDriver: AppDriver {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return false
+    }
+
+    public func focused(_ target: String) async -> UINode? {
+        guard let a = try? await app(target) else { return nil }
+        let el = AXUIElementCreateApplication(a.processIdentifier)
+        AXUIElementSetMessagingTimeout(el, 0.5)
+        var f: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, kAXFocusedUIElementAttribute as CFString, &f) == .success, let f else { return nil }
+        return AXNode(f as! AXUIElement)
     }
 
     static let keyCodes: [String: CGKeyCode] = [
@@ -74,12 +87,29 @@ public struct MacDriver: AppDriver {
         if k.shift { flags.insert(.maskShift) }
         if k.option { flags.insert(.maskAlternate) }
         if k.ctrl { flags.insert(.maskControl) }
-        for down in [true, false] {
-            guard let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else { continue }
-            e.flags = flags
-            e.post(tap: .cghidEventTap)
-        }
+        try Task.checkCancellation()
+        for e in Self.keyEvents(code, flags) { e.post(tap: .cghidEventTap) }
         try await Task.sleep(for: .milliseconds(60))
+    }
+
+    /// Down with the modifiers, up without: a release that still carries them leaves the Mac believing they're held,
+    /// and every later word becomes a shortcut (BUG-37).
+    static func keyEvents(_ code: CGKeyCode, _ flags: CGEventFlags) -> [CGEvent] {
+        [true, false].compactMap { down in
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+            e?.flags = down ? flags : []
+            return e
+        }
+    }
+
+    /// Text never carries modifiers, whatever the Mac thinks is held.
+    static func textEvents(_ utf16: [UInt16]) -> [CGEvent] {
+        [true, false].compactMap { down in
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            e?.flags = []
+            e?.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
+            return e
+        }
     }
 
     /// Main thread only: macOS stops the app if the layout is read anywhere else (BUG-16).
@@ -93,13 +123,10 @@ public struct MacDriver: AppDriver {
     public func type(_ text: String) async throws {
         var rest = Substring(text)
         while !rest.isEmpty {
+            try Task.checkCancellation()
             let piece = Array(rest.prefix(20).utf16)
             rest = rest.dropFirst(20)
-            for down in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
-                e.keyboardSetUnicodeString(stringLength: piece.count, unicodeString: piece)
-                e.post(tap: .cghidEventTap)
-            }
+            for e in Self.textEvents(piece) { e.post(tap: .cghidEventTap) }
             try await Task.sleep(for: .milliseconds(15))
         }
     }
@@ -115,6 +142,7 @@ public struct MacDriver: AppDriver {
         // Posted at the window's centre without moving the owner's pointer.
         if let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) {
             if let f = frame { e.location = CGPoint(x: f.midX, y: f.midY) }
+            e.flags = []
             e.post(tap: .cghidEventTap)
         }
         try await Task.sleep(for: .milliseconds(150))
@@ -122,7 +150,9 @@ public struct MacDriver: AppDriver {
 
     public func click(at point: CGPoint) async throws {
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+            e?.flags = []
+            e?.post(tap: .cghidEventTap)
         }
         try await Task.sleep(for: .milliseconds(100))
     }

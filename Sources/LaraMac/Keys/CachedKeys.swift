@@ -16,11 +16,24 @@ public final class CachedKeys: SavedKeys, @unchecked Sendable {
     private let lock = NSLock()
     private var cache: [String: String] = [:]
     private var failed: [String: Date] = [:]
+    private var reading: [String: NSLock] = [:]
     private let now: @Sendable () -> Date
     static let retryAfter: TimeInterval = 30
     public init(_ store: SavedKeys, now: @escaping @Sendable () -> Date = { Date() }) { self.store = store; self.now = now }
 
+    /// Off the caller's thread: a read can wait on a password box for as long as the owner is away (BUG-40).
+    public func noneSaved(_ providerIDs: [String]) async -> Bool {
+        await Task.detached { providerIDs.allSatisfy { self.key(for: $0) == nil } }.value
+    }
+
     public func key(for providerID: String) -> String? {
+        if let hit = lock.withLock({ cache[providerID] }) { return hit }
+        // One read at a time per key: whoever comes second waits for that answer instead of opening a second box.
+        let one = lock.withLock { () -> NSLock in
+            if let l = reading[providerID] { return l }
+            let l = NSLock(); reading[providerID] = l; return l
+        }
+        one.lock(); defer { one.unlock() }
         let t = now()
         let (hit, last) = lock.withLock { (cache[providerID], failed[providerID]) }
         if let hit { return hit }

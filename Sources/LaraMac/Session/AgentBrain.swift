@@ -13,6 +13,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     private var learner: Learner?
     private let notebook: Notebook?
     private var history: [ChatMessage] = []
+    private var intercept: (@Sendable (String) async -> String?)?
     private var turn = 0
     private let maxHistory = 40
 
@@ -29,9 +30,26 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     /// Learning on her own. It runs after the answer and never changes it.
     public func setLearner(_ l: Learner?) { lock.withLock { learner = l } }
 
-    public func forget() { lock.withLock { history.removeAll() } }
+    /// A look at the owner's words before any model sees them. Non-nil: handled in code, say that (it may be empty).
+    public func setIntercept(_ f: (@Sendable (String) async -> String?)?) { lock.withLock { intercept = f } }
+
+    public func forget() { lock.withLock { history.removeAll(); notes.removeAll() } }
+
+    /// Things that happened between the owner's messages, told to the model with the next one.
+    private var notes: [String] = []
+
+    public func cutIn(during saying: String) {
+        guard !saying.isEmpty else { return }
+        note("interrupted: they cut in while you were saying «\(saying.prefix(300))» and didn't hear the rest. Answer what they say now; if they ask, compare it with that.")
+    }
+
+    public func note(_ line: String) { lock.withLock { notes = (notes + [line]).suffix(4) } }
 
     public func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
+        if let line = await lock.withLock({ intercept })?(text) {
+            if !line.isEmpty { onEvent(.text(line)) }
+            return TurnOutcome(messages: [], finalText: line, status: .completed)
+        }
         let front = await screen.frontApp()
         let (loop, system, acts, past, n): (AgentLoop, String, Bool, [ChatMessage], Int) = lock.withLock {
             turn += 1
@@ -45,7 +63,8 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let learner = lock.withLock { self.learner }
         await learner?.turnStarted()
         if !howTo.isEmpty { await learner?.noteKnowHow("used", turn: n) }
-        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []))
+        let since: [String] = lock.withLock { defer { notes = [] }; return notes }
+        let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []) + since)
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let memory = self.memory
         let out = await loop.run(system: system, history: past, user: user, turn: n,

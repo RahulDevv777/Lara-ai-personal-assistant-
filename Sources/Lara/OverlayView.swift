@@ -13,6 +13,7 @@ struct OverlayView: View {
         HStack(alignment: .bottom, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 if let s = model.status { Text(s).font(.caption).foregroundStyle(.secondary) }
+                if let n = model.agentNews.notice { Text(n).font(.caption.weight(.semibold)) }
                 if lara.state == .listening && lara.reply.isEmpty {
                     Text("I'm listening. Tap Right Shift to turn me off.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -69,7 +70,8 @@ struct OverlayView: View {
 
 /// A floating panel above every app and Space, never in screenshots.
 final class OverlayPanel: NSPanel {
-    init(content: some View) {
+    /// `sizing`: how the content tells the panel its size.
+    init(content: some View, sizing: NSHostingSizingOptions = .preferredContentSize) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true
@@ -81,11 +83,18 @@ final class OverlayPanel: NSPanel {
         sharingType = .none
         hidesOnDeactivate = false
         let host = NSHostingView(rootView: content)
-        host.sizingOptions = [.preferredContentSize]
+        host.sizingOptions = sizing
         contentView = host
     }
 
     override var canBecomeKey: Bool { true }
+
+    /// Top-right of the main screen, for the agents' corner.
+    func placeTop() {
+        guard let f = (NSScreen.screens.first ?? NSScreen.main)?.visibleFrame else { return }
+        let size = contentView?.fittingSize ?? frame.size
+        setFrame(NSRect(x: f.maxX - size.width - 12, y: f.maxY - size.height - 12, width: size.width, height: size.height), display: true)
+    }
 
     /// Bottom-right of the screen the mouse is on.
     func place() {

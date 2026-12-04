@@ -4,7 +4,7 @@ Lara is a macOS voice assistant (Swift 6, SPM). The owner is non-technical and j
 on their Mac. Regressions are the worst possible outcome.
 
 ## Start of every session
-1. Read, in this order: `ROADMAP.md` (WHERE WE STOPPED), `BUGS.md` (NEVER AGAIN rules first), `docs/PRD.md`,
+1. Read, in this order: `docs/HANDOFF.md`, `ROADMAP.md` (WHERE WE STOPPED), `BUGS.md` (NEVER AGAIN rules first), `docs/PRD.md`,
    `docs/RELEASE_CHECKLIST.md`, and the current milestone's file in `docs/verification/`.
 2. Run `git status`, `git log --oneline -5` and `scripts/check-mic-lock.sh`.
 3. Tell the owner in a few lines: current milestone, where we stopped, next step. Then wait or do the task.
@@ -12,11 +12,13 @@ on their Mac. Regressions are the worst possible outcome.
 
 ## THE MIC IS LOCKED
 - Locked: `Sources/LaraMac/Session/TurnCoordinator.swift`, `Sources/LaraMac/Audio/`, `Sources/LaraMac/Hotkey/`
-  (git tag `mic-locked-v1`, accepted by the owner 2026-12-02).
+  (git tag `mic-locked-v1`; first accepted 2026-12-02, moved 2026-12-04 when the owner accepted talking over her.
+  The earlier version is tag `mic-locked-v1-before-talk-over`).
 - Don't edit, refactor or "improve" them. Its known quirks (BUGS.md BUG-01) stay unless the owner asks.
 - A change needs the owner's clear OK on the new behaviour, in words, first. Only then:
   `MIC_CHANGE_APPROVED=1 scripts/install.sh`, and move the tag only after they say the new one is good.
 - Never set `MIC_CHANGE_APPROVED` or move the tag without that OK.
+- A mic change is also run against the real mics before install (BUG-46): fakes passed while the real room failed.
 
 ## Roadmap
 - Work only on the current milestone in `ROADMAP.md`. Don't start the next until the owner says this one is OK.

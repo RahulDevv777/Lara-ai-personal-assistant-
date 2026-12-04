@@ -39,6 +39,8 @@ public struct LoopLimits: Sendable {
     public var turnBudget: Duration = .seconds(90)
     /// Steps in a row where everything failed before Lara stops and says what's in the way.
     public var maxFailStreak = 3
+    /// False for a background agent: its question may wait a long while for the owner, and that isn't its work.
+    public var answerTimeCounts = true
     public init() {}
 }
 
@@ -61,6 +63,7 @@ public struct AgentLoop: Sendable {
 
     public func run(system: String, history: [ChatMessage], user: ChatMessage, slot: Slot = .main, turn: Int,
                     sendsAsk: @escaping @Sendable () async -> Bool = { false },
+                    beforeStep: @escaping @Sendable () async -> Void = {},
                     onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
         var new: [ChatMessage] = [user]
         let candidates = await router.candidates(for: slot)
@@ -72,7 +75,8 @@ public struct AgentLoop: Sendable {
         var held: Set<String>?
         var failStreak = 0
         let clock = ContinuousClock(), started = clock.now
-        func overTime() -> Bool { clock.now - started > limits.turnBudget }
+        var waited = Duration.zero   // time spent waiting before steps, which the budget doesn't count
+        func overTime() -> Bool { clock.now - started - waited > limits.turnBudget }
         func end(_ status: TurnOutcome.Status, _ text: String) -> TurnOutcome {
             var o = TurnOutcome(messages: new, finalText: text, status: status); o.asked = asked.isSet; return o
         }
@@ -80,6 +84,10 @@ public struct AgentLoop: Sendable {
         func failed(_ why: String) -> TurnOutcome { end(.failed(why), why) }
 
         for _ in 0..<limits.maxSteps {
+            let waitedFrom = clock.now
+            await beforeStep()
+            waited += clock.now - waitedFrom
+            if Task.isCancelled { return stopped("Stopped.") }
             // One model step. A model that fails before saying anything hands over to the next one.
             var text = "", calls: [ToolCall] = []
             while true {
@@ -171,7 +179,8 @@ public struct AgentLoop: Sendable {
             totalCalls += calls.count
             if totalCalls > limits.maxToolCalls { return stopBeforeRunning("That took too many steps, so I stopped. Here's where I got to.") }
 
-            let (results, declined) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, asked: asked, held: held, onEvent: onEvent)
+            let (results, declined, answering) = await runCalls(calls, turn: turn, sendsAsk: sendsAsk, asked: asked, held: held, onEvent: onEvent)
+            if !limits.answerTimeCounts { waited += answering }
             for r in results { if let only = r.only { held = Set(only) } }
             if declined { ownerSaidNo = true }
             // Never loop on without answering (BUGS #23): stop when stuck or when it's taking too long.
@@ -212,10 +221,11 @@ public struct AgentLoop: Sendable {
     /// Runs a step's calls. Neighbouring read-only calls run together; anything that changes things runs
     /// alone, in the order the model gave. Results come back in call order.
     private func runCalls(_ calls: [ToolCall], turn: Int, sendsAsk: @escaping @Sendable () async -> Bool, asked: Flag, held: Set<String>?,
-                          onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool) {
+                          onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> ([ToolResult], declined: Bool, answering: Duration) {
         let prepared = calls.map(prepare)
         var results = [ToolResult?](repeating: nil, count: calls.count)
         var declined = false
+        var answering = Duration.zero
         var held = held
         func isHeld(_ c: ToolCall) -> Bool { held.map { !$0.contains(c.name) } ?? false }
         let notRun = ToolResult.failed("Not run: it wasn't scheduled, so don't do the task now. Tell them it isn't scheduled and why.")
@@ -280,7 +290,9 @@ public struct AgentLoop: Sendable {
                     var logged = question
                     if case .outward(.scheduledSend, _) = risk { logged = "set up a scheduled message" }   // never its text or person
                     try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["asked": .string(logged)])))
+                    let clock = ContinuousClock(), askedAt = clock.now
                     let yes = await confirmer.confirm(question)
+                    answering += clock.now - askedAt
                     try? await log?.record(ActivityEvent(at: Date(), turn: turn, kind: .notice, data: .object(["answer": .string(yes ? "yes" : "no")])))
                     if Task.isCancelled {
                         results[idx] = .failed("Not run: stopped.")
@@ -295,7 +307,7 @@ public struct AgentLoop: Sendable {
             if let only = results[idx]?.only { held = Set(only) }
             idx += 1
         }
-        return (results.map { $0 ?? .failed("Not run.") }, declined)
+        return (results.map { $0 ?? .failed("Not run.") }, declined, answering)
     }
 
     /// A call that was refused before running still leaves a line in the log (BUG-17): the tool and why, no arguments.

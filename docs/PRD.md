@@ -15,6 +15,9 @@ and she turns off.
 The owner chose the 5:24 PM listening version and called it exactly the version they need.
 It is saved as git tag **`mic-locked-v1`**. Nobody changes it without the owner's clear OK.
 
+Since 2026-12-04 the locked version also includes talking over her (owner accepted): during longer answers a second,
+echo-cancelled mic is on, so the dot shows while she speaks. A setting turns that off.
+
 1. Right Shift → orb appears, mic on (orange dot at the top of the screen).
 2. Owner speaks. Short pauses don't cut them off.
 3. They stop → mic off (dot goes away). That is how they know she heard them.
@@ -68,4 +71,8 @@ in `docs/verification/`. Passing tests alone is not done.
 
 ## 8. Not in scope for now
 
-Windows/Linux, talking over her while she speaks, Gemini voices, MCP connections.
+Windows/Linux, talking over her while she thinks or works, Gemini voices, MCP connections.
+
+Talking over her **while she speaks** moved into scope on 2026-12-04 (owner; design
+`superpowers/specs/2026-12-04-talk-over-design.md`). §2 describes the ordinary mic, which is unchanged; a second,
+echo-cancelled mic is on only while she speaks, and a setting turns it off.

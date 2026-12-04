@@ -34,6 +34,8 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS outgoing(id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL, subject TEXT NOT NULL, text TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL, next REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS results(what TEXT NOT NULL, result TEXT NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS knowhow(key TEXT PRIMARY KEY, said TEXT NOT NULL, recipe TEXT NOT NULL, n INTEGER NOT NULL, at REAL NOT NULL, ready REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS helpers(id INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL, apps TEXT NOT NULL, words TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL, next REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS agents(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL, folder TEXT NOT NULL, state TEXT NOT NULL, line TEXT NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
         """)
         // Files from the first version (told facts only) gain a column; their facts stay.
@@ -179,7 +181,7 @@ public actor MemoryStore {
     @discardableResult
     public func forgetAll() throws -> Int {
         let n = try facts().count
-        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow; DELETE FROM jobs; DELETE FROM missed; DELETE FROM results; DELETE FROM outgoing;")
+        try db.exec("DELETE FROM facts; DELETE FROM requests; DELETE FROM forgotten; DELETE FROM shortcuts; DELETE FROM knowhow; DELETE FROM jobs; DELETE FROM missed; DELETE FROM results; DELETE FROM outgoing; DELETE FROM agents;")
         return n
     }
 

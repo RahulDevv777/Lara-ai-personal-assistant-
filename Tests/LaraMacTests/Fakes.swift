@@ -12,7 +12,10 @@ struct FakeSynth: Synthesizer {
 final class FakeOut: AudioOut, @unchecked Sendable {
     private let lock = NSLock()
     private var log: [String] = []
-    private var busy = false
+    private var busy = false, held = false
+    private(set) var paused = 0, resumed = 0
+    func pause() async { lock.withLock { held = true; paused += 1 } }
+    func resume() async { lock.withLock { if held { resumed += 1 }; held = false } }
     let clip: Duration
     init(clip: Duration = .milliseconds(50)) { self.clip = clip }
 
@@ -22,10 +25,14 @@ final class FakeOut: AudioOut, @unchecked Sendable {
     func play(_ wav: Data) async throws {
         lock.withLock { log.append(String(decoding: wav, as: UTF8.self)); busy = true }
         defer { lock.withLock { busy = false } }
-        try await Task.sleep(for: clip)
+        var left = clip
+        while left > .zero {
+            try await Task.sleep(for: .milliseconds(5))
+            lock.withLock { if !held { left -= .milliseconds(5) } }
+        }
     }
 
-    func stop() async { lock.withLock { busy = false } }
+    func stop() async { lock.withLock { busy = false; held = false } }
 }
 
 /// Each start plays one scripted utterance (speech then quiet) if any are left, else quiet.
@@ -103,6 +110,9 @@ final class FakeBrain: Brain, @unchecked Sendable {
     }
 
     var asked: [String] { lock.withLock { inputs } }
+    private var cuts: [String] = []
+    var cutOff: [String] { lock.withLock { cuts } }
+    func cutIn(during saying: String) { lock.withLock { cuts.append(saying) } }
 
     func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
         lock.withLock { inputs.append(text) }
@@ -155,6 +165,11 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
     var windowError: Error?
     var visionPoint: CGPoint?
     var visionText = "Subscribe"
+    /// What has the keyboard; typing lands here. nil: nothing reports focus.
+    var focus: FakeNode? = FakeNode("AXTextArea")
+    /// What the app actually takes of the typed text.
+    var onType: (String) -> String = { $0 }
+    func focused(_ target: String) async -> UINode? { focus }
     private(set) var keys: [String] = [], typed: [String] = [], clicks: [CGPoint] = []
     private var served = 0
     init(_ trees: [FakeNode]) { self.trees = trees }
@@ -165,9 +180,11 @@ final class FakeDriver: AppDriver, @unchecked Sendable {
         if let windowTitle { t.title = windowTitle }
         return (appName, t)
     }
+    var frontName: String?
+    func frontApp() async -> String? { frontName ?? appName }
     func bringToFront(_ app: String) async -> Bool { front }
     func key(_ combo: String) async throws { keys.append(combo) }
-    func type(_ text: String) async throws { typed.append(text) }
+    func type(_ text: String) async throws { typed.append(text); focus?.value = (focus?.value ?? "") + onType(text) }
     func scroll(_ direction: String, amount: Int, in frame: CGRect?) async throws {}
     func click(at point: CGPoint) async throws { clicks.append(point) }
     func findTextOnScreen(_ words: String, app: String) async throws -> (point: CGPoint, text: String)? { visionPoint.map { ($0, visionText) } }

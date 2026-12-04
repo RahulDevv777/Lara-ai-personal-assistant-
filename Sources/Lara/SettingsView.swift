@@ -107,6 +107,9 @@ private struct VoiceTab: View {
             }
             Button("Hear it") { model.speakSample() }
             Toggle("Wake up when I say \"Hey \(model.config.persona.name)\"", isOn: Binding(get: { model.config.voice.wakeWord }, set: { model.config.voice.wakeWord = $0; model.save() }))
+            Toggle("Let me interrupt her by talking", isOn: Binding(get: { model.config.voice.interrupt }, set: { model.config.voice.interrupt = $0; model.save() }))
+            Text("While she speaks an answer the mic stays on, with her own voice taken out of it.")
+                .font(.caption).foregroundStyle(.secondary)
             Text("Lara's voice runs on this Mac (Kokoro). Hearing \"Hey \(model.config.persona.name)\" uses your Mac's on-device speech recognition; nothing is sent anywhere.")
                 .font(.caption).foregroundStyle(.secondary)
         }

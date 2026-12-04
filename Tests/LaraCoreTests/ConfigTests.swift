@@ -36,3 +36,9 @@ import Testing
     let t = FakeTransport(lines: [#"{"models":[{"name":"models/gemini-x","supportedGenerationMethods":["generateContent"]},{"name":"models/embed","supportedGenerationMethods":["embedContent"]}]}"#])
     #expect(try await ModelCatalog.list(LaraConfig.defaults.providers[0], key: "k", transport: t) == ["gemini-x"])
 }
+
+@Test func aConfigSavedBeforeTheInterruptSettingKeepsItsVoice() throws {
+    let old = #"{"voice":{"voice":"bf_emma","speed":1.2,"wakeWord":false}}"#
+    let c = try JSONDecoder().decode(LaraConfig.self, from: Data(old.utf8))
+    #expect(c.voice.voice == "bf_emma" && c.voice.speed == 1.2 && !c.voice.wakeWord && c.voice.interrupt)
+}

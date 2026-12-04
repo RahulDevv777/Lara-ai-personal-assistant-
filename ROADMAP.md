@@ -5,8 +5,35 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-03)
+## ▶ WHERE WE STOPPED (2026-12-04)
 
+- **Start with `docs/HANDOFF.md`.**
+- **Pushed history (5 Dec):** the work since the last push went to GitHub as one commit, the owner's quoted words
+  replaced by descriptions. Commit numbers cited in these notes are on the owner's Mac (`backup/pre-push-2026-12-05`).
+- **5 Dec ~00:25: the owner had the app taken back to 4 Dec 19:30** (code of 6bb9b21). The tidy-up below and the
+  main-bubble fix (da0f9f7) are not in the app. Installed 00:28; owner: reported that it works. BUG-44 (main bubble) and BUG-47 are open.
+- **M4 long-conversation tidy-up: built, waiting for the owner's try** (approach A, design approved). Plan:
+  `docs/superpowers/plans/2026-12-04-conversation-tidy.md`. Focus mode comes after (needs the owner's own words on
+  what it should do).
+- **M4.11 step 2, part 2 (maker): ✅ accepted by the owner (2026-12-04, about 19:29). M4.11 background agents is
+  complete.** NEXT in the order below: focus mode and long-conversation tidy-up (explain and get a yes first).
+  Open: BUG-51 (finding the finished document).
+  Plan: `docs/superpowers/plans/2026-12-04-maker.md`.
+- **M4.11 step 2, part 3 (organizer) with part 1: ✅ accepted by the owner (2026-12-04, about 19:06; No and Yes both
+  tried).** Plan: `docs/superpowers/plans/2026-12-04-organizer.md`. The maker followed (above).
+- **M4.11 step 2, part 1 (Yes/No questions from an agent): built and tested in code, not installed** (owner: agreed to start). No agent asks yet; the owner tries it with the organizer. Plan:
+  `docs/superpowers/plans/2026-12-04-agent-questions.md`. The organizer was built next (below), before the maker.
+- **M4.12 talking over her, research answers spoken back: ✅ accepted by the owner (2026-12-04, about 16:55).**
+  `mic-locked-v1` now marks this version. Record: docs/verification/m4.md.
+- **M4.11 background agents, step 1 (researcher): ✅ accepted with it** (BUG-45 closed). The corner panel (BUG-44) is
+  fixed and was measured in the installed app.
+- **NEXT, in a new session (the owner: agreed to move on): M4.11 step 2** — ask-backs, then maker and
+  organizer. Design and plan: `docs/superpowers/{specs,plans}/2026-12-04-background-agents*`. Say in plain words what
+  step 2 will do, and get their yes, before building.
+- Open, not asked for: BUG-43 (needs OK), BUG-47 (watching), BUG-49 (Lara's own notes on the Desktop).
+- **M4.10 screen helper: all three steps accepted by the owner (2026-12-04).** "Take over …" now or at a set time;
+  the owner's own timed run is in the log (set 12:51, ran 12:55). Not yet seen on the Mac: the ten-minute skip, Right
+  Shift during a warning, list and cancel by voice. BUG-39: one command now starts or schedules, both seen working on the Mac (13:37, 13:52). BUG-42 watching; a temporary local log of heard words is on. BUG-40 fixed for restarts (a new build asks once). BUG-37, 38, 41 fixed. Record: docs/verification/m4.md. Not pushed.
 - **M4.1 (told facts): accepted by the owner.**
 - **Learning stays (owner: "it has to remember on its own"); improved and installed** (`Memory/Habits.swift`; design
   §0b). BUG-18, BUG-19, BUG-21 changed, not yet seen in real use. The owner wants no more test sheets for it:
@@ -88,7 +115,7 @@ Files, shell, web, Calendar, Reminders, Contacts, Notes, Mail, Messages, WhatsAp
 Done when: the "reply to Priya" scenario works and WhatsApp/Slack sends are checked.
 Record: `docs/verification/m3.md`.
 
-## M4 — Memory and doing things on her own — 🔶 NOW: scheduled messages accepted; next background helpers (not started)
+## M4 — Memory and doing things on her own — 🔶 NOW: background agents accepted; next focus mode and tidy-up
 
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
