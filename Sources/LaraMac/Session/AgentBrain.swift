@@ -2,7 +2,8 @@ import Foundation
 import LaraCore
 
 /// The real brain: the M0 agent loop with Lara's persona, a fresh `<state>` block each message, and the
-/// conversation so far. Old screenshots are dropped from the history to keep requests small.
+/// conversation so far. Old screenshots are dropped from the history, and older requests are slimmed to
+/// words and answers, to keep requests small.
 public final class AgentBrain: Brain, @unchecked Sendable {
     private let lock = NSLock()
     private var loop: AgentLoop
@@ -13,9 +14,11 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     private var learner: Learner?
     private let notebook: Notebook?
     private var history: [ChatMessage] = []
+    /// Requests too old to keep whole: only the owner's words and her answer.
+    private var older: [ChatMessage] = []
     private var intercept: (@Sendable (String) async -> String?)?
     private var turn = 0
-    private let maxHistory = 40
+    private let maxHistory = 40, olderKept = 30
 
     public init(loop: AgentLoop, system: String, actionsEnabled: Bool, screen: ScreenSource, memory: MemoryStore? = nil, notebook: Notebook? = nil) {
         self.loop = loop; self.system = system; self.actionsEnabled = actionsEnabled; self.screen = screen; self.memory = memory
@@ -33,7 +36,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
     /// A look at the owner's words before any model sees them. Non-nil: handled in code, say that (it may be empty).
     public func setIntercept(_ f: (@Sendable (String) async -> String?)?) { lock.withLock { intercept = f } }
 
-    public func forget() { lock.withLock { history.removeAll(); notes.removeAll() } }
+    public func forget() { lock.withLock { history.removeAll(); older.removeAll(); notes.removeAll() } }
 
     /// Things that happened between the owner's messages, told to the model with the next one.
     private var notes: [String] = []
@@ -53,7 +56,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let front = await screen.frontApp()
         let (loop, system, acts, past, n): (AgentLoop, String, Bool, [ChatMessage], Int) = lock.withLock {
             turn += 1
-            return (self.loop, self.system, actionsEnabled, history, turn)
+            return (self.loop, self.system, actionsEnabled, older + history, turn)
         }
         // The owner's own words, kept for this turn: the only thing a fact may be made from.
         await memory?.heard(text, turn: n)
@@ -70,8 +73,7 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let out = await loop.run(system: system, history: past, user: user, turn: n,
                                  sendsAsk: { await memory?.sendsMustAsk(turn: n) ?? false }, onEvent: onEvent)
         lock.withLock {
-            history += out.messages.map(Self.forHistory)
-            history = Self.trimmed(history, max: maxHistory)
+            (older, history) = Self.tidied(older: older, recent: history + out.messages.map(Self.forHistory), max: maxHistory, keep: olderKept)
         }
         // The owner's words and the tools' names only: never results or pictures.
         // How it worked, from the calls and whether they succeeded: never what they returned.
@@ -105,6 +107,31 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         guard m.role == .tool, copy.text.count > limit else { return copy }
         copy.parts = [.text(String(copy.text.prefix(limit)) + " …[cut; ask again to re-read]")]
         return copy
+    }
+
+    /// The newest requests stay whole; those that no longer fit are slimmed, and the newest `keep` of them stay.
+    static func tidied(older: [ChatMessage], recent: [ChatMessage], max: Int, keep: Int) -> (older: [ChatMessage], recent: [ChatMessage]) {
+        let whole = trimmed(recent, max: max)
+        let all = older + slimmed(Array(recent.dropLast(whole.count)))
+        return (Array(all.suffix(keep * 2)), whole)
+    }
+
+    /// Each request as two messages: the owner's words and her answer. No state block, tool calls, results or
+    /// pictures, and nothing an AI rewrote.
+    static func slimmed(_ messages: [ChatMessage]) -> [ChatMessage] {
+        var requests: [[ChatMessage]] = []
+        for m in messages {
+            if m.role == .user || requests.isEmpty { requests.append([m]) } else { requests[requests.count - 1].append(m) }
+        }
+        func cut(_ s: String, _ n: Int) -> String { s.count > n ? String(s.prefix(n)) + " …" : s }
+        return requests.flatMap { r -> [ChatMessage] in
+            guard let asked = r.first, asked.role == .user else { return [] }
+            var words = asked.text
+            // The last closing line: what the block carries may mention the tag itself.
+            if words.hasPrefix("<state>"), let end = words.range(of: "\n</state>\n", options: .backwards) { words = String(words[end.upperBound...]) }
+            let last = r.last.flatMap { $0.role == .assistant && $0.toolCalls.isEmpty && !$0.text.isEmpty ? $0.text : nil }
+            return [.user(cut(words, 300)), .assistant(cut(last ?? "(I didn't finish an answer to that.)", 500))]
+        }
     }
 
     static func withoutImages(_ m: ChatMessage) -> ChatMessage {

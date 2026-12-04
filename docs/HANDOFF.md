@@ -3,6 +3,14 @@
 Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
 
 ## Where we are
+- **5 Dec ~01:39: focus mode built and installed.** The owner's first try passed (about 02:05, their report). Then, at
+  their wish, commanding lines that get sterner and the BUG-54 wording fix: installed 02:12; the owner confirmed she gets much sterner.
+- **5 Dec: tidy-up restored and passed the owner's second try.** New: BUG-53 (opening Finder), needs OK.
+- **At the next push the owner asks for:** GitHub's `mic-locked-v1` tag is old (2 Dec), so a fresh copy would fail
+  the lock. Updating it is a forced tag push of that one tag: ask first. Never `git push --tags` (`local-*` tags hold
+  the owner's own words).
+- **5 Dec, later:** pushed to GitHub as one commit. Then the mic and Right Shift lock was renewed on the installed
+  version; summary of that night's bugs at the end of `BUGS.md`.
 - **5 Dec ~00:25, newer than the rest of this file:** the owner had the app taken back to 4 Dec 19:30 (code of
   6bb9b21). Tidy-up (767c627) and main-bubble fix (da0f9f7) are in git, not in the app. See BUGS.md BUG-44, BUG-47.
 - **M4.11 background agents is complete and accepted:** researcher, Yes/No questions, organizer, maker. M4.12 (talk

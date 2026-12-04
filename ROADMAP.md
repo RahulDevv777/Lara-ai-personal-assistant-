@@ -8,6 +8,13 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 ## ▶ WHERE WE STOPPED (2026-12-04)
 
 - **Start with `docs/HANDOFF.md`.**
+- **M4 focus mode: built, sterner lines added and accepted by the owner 5 Dec** (checklist M12; Chrome sites not
+  verified). After it: skills as files.
+- **5 Dec: the owner asked for the long-conversation tidy-up back.** Restored and installed over the 19:30 code.
+  Second, longer try passed (owner's report, 5 Dec ~01:02). Next in M4: focus mode, skills as files.
+  Open from the try: BUG-53 (opening Finder). The main-bubble fix is still not in the app.
+- **5 Dec: mic and Right Shift locked on the installed version.** Open: BUG-47 (delay, watching), BUG-44 (main
+  bubble can be 0 by 0). See the summary at the end of `BUGS.md` and "Mic, delay, Right Shift" in `CLAUDE.md`.
 - **Pushed history (5 Dec):** the work since the last push went to GitHub as one commit, the owner's quoted words
   replaced by descriptions. Commit numbers cited in these notes are on the owner's Mac (`backup/pre-push-2026-12-05`).
 - **5 Dec ~00:25: the owner had the app taken back to 4 Dec 19:30** (code of 6bb9b21). The tidy-up below and the

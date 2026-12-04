@@ -89,6 +89,12 @@ final class AppModel: ObservableObject {
     @Published var agentItems: [BackgroundAgents.Item] = []
     /// Finished agents the owner hasn't heard about: said when she is hidden, written while she is on screen.
     @Published private(set) var agentNews = AgentNews()
+    /// Focus mode: off unless the owner starts it, and gone when she quits.
+    private var focus = FocusMode(file: LaraConfig.defaultURL.deletingLastPathComponent().appendingPathComponent("focus.json"))
+    /// Finished jobs' results, kept back while focusing.
+    private var heldJobNews: [String] = []
+    /// A take over ran during focus: whatever it left in front is not the owner drifting.
+    private var helperLeftSomething = false
     private var agents: BackgroundAgents?
     /// Their own router, so their rate limits never put the owner's model to rest.
     private let agentRouter: Router
@@ -122,7 +128,10 @@ final class AppModel: ObservableObject {
         hotkey = HotkeyMonitor { [weak self] in self?.wakeUp { $0.toggle() } }
         hotkey?.start()
         touch.start()
-        brain.setIntercept { [weak self] words in await self?.helperReply(words) }
+        brain.setIntercept { [weak self] words in
+            if let line = await self?.helperReply(words) { return line }
+            return await self?.focusReply(words)
+        }
         timed = memory.map { TimedHelperRunner(store: $0, world: timedWorld()) }
         watch = coordinator.$state.sink { [weak self] state in self?.stateChanged(state) }
         stateChanged(.hidden)
@@ -142,8 +151,9 @@ final class AppModel: ObservableObject {
     /// Things nobody just asked for: a finished job, the evening reminder, a job now due. One at a time.
     private func messageMoment() async {
         await timed?.tick()
+        if focus.active { await focusMoment() }
         // Looked at every 5 s: a result comes back as soon as she isn't busy and nobody is mid-sentence.
-        if voiceReady, helper == nil, !unprompted, let news = agentNews.next, !(await speech.isSpeaking), coordinator.tell(news.line) {
+        if voiceReady, helper == nil, !focus.active, !unprompted, let news = agentNews.next, !(await speech.isSpeaking), coordinator.tell(news.line) {
             brain.note(news.note)
             agentNews.told(news.id)
             try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("agent told"), "agent": .number(Double(news.id))])))
@@ -199,7 +209,8 @@ final class AppModel: ObservableObject {
         await jobNote(report.blocked ? "blocked" : report.completed ? "ran" : "failed", job.id)
         let text = report.completed && !report.spoken.isEmpty ? report.spoken : "I couldn't finish your scheduled job. \(report.spoken)"
         await memory.keepResult(what: job.what, result: text)
-        jobNews.append("From your schedule. " + text)
+        let news = "From your schedule. " + text
+        if focus.active { heldJobNews.append(news) } else { jobNews.append(news) }
     }
 
     /// The log gets the job's number and what happened, never its words.
@@ -287,6 +298,49 @@ final class AppModel: ObservableObject {
     }
     private func askOnCard(_ id: Int64, _ question: String) async -> Bool { await agents?.ask(id, question) ?? false }
     func closeAgent(_ id: Int64) { agentTold(id); Task { await agents?.dismiss(id) } }
+
+    // MARK: focus mode
+
+    /// "Focus for 25 minutes" and the rest, decided in code from the owner's words. nil: a normal request.
+    private func focusReply(_ words: String) async -> String? {
+        guard let request = FocusRequest.read(words) else { return nil }
+        let was = focus.active
+        let line = focus.handle(request, now: Date())
+        if case .start = request, focus.active { await focusNote("started") }
+        if was, !focus.active { focusOver(); await focusNote("ended") }
+        return line
+    }
+
+    /// On the 5 s tick, only while focusing.
+    private func focusMoment() async {
+        guard voiceReady, helper == nil else { return }
+        let front = await FrontPage.read()
+        if helperLeftSomething { helperLeftSomething = false; focus.forgive(front) }
+        guard let event = focus.look(front, now: Date()), await focusSay(FocusMode.line(event)) else { return }
+        focus.said(event, now: Date())
+        if case .ended(let drifts) = event { focusOver(); await focusNote("ended", drifts: drifts) } else { await focusNote("nudge") }
+    }
+
+    /// Put away: said without any mic. On screen and listening: told like a research result, which never cuts across
+    /// the owner. Otherwise not now.
+    private func focusSay(_ line: String) async -> Bool {
+        guard confirmer.question == nil, !unprompted else { return false }
+        if coordinator.state == .hidden { return await sayUnprompted(line) }
+        return coordinator.state == .listening && coordinator.tell(line)
+    }
+
+    private func focusOver() {
+        jobNews += heldJobNews
+        heldJobNews = []
+        helperLeftSomething = false
+    }
+
+    /// That it happened and a count: never an app, a site or the owner's words.
+    private func focusNote(_ what: String, drifts: Int? = nil) async {
+        var data: [String: JSONValue] = ["note": .string("focus \(what)")]
+        if let drifts { data["drifts"] = .number(Double(drifts)) }
+        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(data)))
+    }
 
     // MARK: screen helper
 
@@ -382,6 +436,7 @@ final class AppModel: ObservableObject {
             await helperNote(stop.why == nil ? "ended" : "stopped")
             lastHelper = line
             helper = nil; helperStop = nil
+            if focus.active { helperLeftSomething = true }
             if !(await sayUnprompted(line)) { jobNews.append(line) }
         }
     }

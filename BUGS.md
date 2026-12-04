@@ -23,6 +23,9 @@ Status: **OPEN** (not fixed), **FIXED-NOT-INSTALLED** (in git, not on the owner'
 | N8 | Leave her stuck "thinking", looping on an old command, or silent | Every request ends with a spoken answer; the newest command matters |
 | N9 | Ask permission to type, search, press Return or send a chat message | Only email, delete, pay/buy, overwrite and risky commands ask |
 | N10 | Reset permissions with an update without warning | Warn first; fix BUG-02 |
+| N11 | Change or roll back code for a slow mic or "dead" Right Shift before checking the Mac | First: lock check, input volume, recording lengths, bubble window size (CLAUDE.md "Mic, delay, Right Shift") |
+| N12 | Call Right Shift broken because nothing appears | Check whether her bubble has a size and whether the mic is on: she may be listening unseen (BUG-44) |
+| N13 | Treat a version as the cure when its mic and key files are identical | Compare the files first and say so plainly |
 | N11 | Burn time and credits re-reading everything or looping on tests | Read the five project files, then only what the task needs |
 | N12 | Answer with long or technical text | Short: what I changed / what I updated / what to do now, click by click |
 | N13 | Delete or rewrite bug history | Only add; change a status with a date and the evidence |
@@ -725,3 +728,57 @@ document itself, and she doesn't read it out. This is how it was built, not a cr
 stays in the conversation until Lara is quit. Older than this; the tidy-up makes it last longer (up to 30 older
 exchanges on top of the recent ones).
 **Fix:** none yet. Suggested: clear the conversation too on "forget everything". Needs the owner's OK.
+
+## Mic, delay and Right Shift, evening of 4–5 Dec 2026 — summary
+
+| Bug | What the owner saw | Evidence | State |
+|---|---|---|---|
+| BUG-47 delay | Answers came only after a long wait | Recordings ran the full 30 s (about 22:25–22:37). Room measured about 22:35: never under the fixed 0.012 silence line. After input volume was lowered from 50 to 21 (about 00:09) recordings lasted 4–16 s | **OPEN, watching.** Code unchanged; it can return with a louder room or higher input volume |
+| BUG-44 main bubble | Right Shift seemed dead, mic seemed broken | Two-tap test 00:18: the key switched her on and off; her window was 0 by 0 whenever she was on. Reproduced in a small program | **OPEN.** A fix was written and tried in that program (commit da0f9f7, local backup branch), then taken back with the 19:30 restore. Not installed |
+| Whole app restored | Owner asked for the 19:30 version | Mic and Right Shift files were the same before and after | Installed 00:28; the owner reported that it works |
+
+**Not proven:** that BUG-44 was behind the 22:25 report (no window data from then); what made the room read louder;
+whether the main bubble is visible in the installed build (its sizing code is the one that measured 0 by 0).
+**Tried and not installed:** ending listening against the room's own noise (commit eb1b6a9, local backup branch;
+tested with a computer voice only). Any return to it needs the owner's OK in words.
+
+**Locked (owner, 5 Dec):** the mic and Right Shift version now installed. `scripts/check-mic-lock.sh` covers the
+coordinator, `Audio/`, `Hotkey/` and, new, the line in `AppModel` that connects the Right Shift tap to her.
+The lock stops code changes from being installed. It does not stop BUG-47 or BUG-44, which are still open.
+
+## BUG-12 note — one talk-over test failed once (2026-12-05 ~00:39)
+`aResultToldCanBeTalkedOver` failed once (its 10 s wait ran out) in a full run with no source change since the 00:28
+install, which had passed three runs; three further full runs passed (234 and 273). Treated as the timing fault of
+BUG-12, not proven. If it fails again, look before installing; the test was not changed.
+
+## Tidy-up restored (2026-12-05, owner's request)
+The long-conversation tidy-up (AgentBrain and its 6 tests) is back on top of the 19:30 code. Mic and Right Shift files
+unchanged (lock ok). BUG-52 matters more with it: older words stay in the conversation longer, also after "forget
+everything", until Lara is quit. BUG-44 (main bubble) and BUG-47 stay open.
+
+## BUG-53 — "Open Finder" fails: she can't find the app — OPEN (2026-12-05 00:57, seen in the log)
+**Seen:** twice, `open` with target Finder failed with "can't find an app, file or website". The first time she then
+asked to run a command that opens the home folder; the question waited 2 minutes and was counted as no.
+**Cause (read in code):** `MacScreen.findApp` searches the Applications folders only; Finder is in
+`/System/Library/CoreServices`.
+**Fix:** none yet; needs the owner's OK.
+
+## BUG-54 — Focus mode ignores natural ways of adding a distraction — OPEN (found 2026-12-05, owner's first try)
+- Seen: "add <name> as my distraction" (not "... to my distractions") was not read as a focus command. It went to the
+  model, which saved a note titled "Distractions" with the notebook tool. Asking with a leading word ("then what is on
+  ...") also went to the model, which read that note back, so it sounded as if the site was listed. `focus.json` was
+  never created: focus mode's own list stayed empty.
+- Cause: `FocusRequest.read` accepts only "add X to ... distractions", and strips only hey/hi/ok/okay/so in front.
+- Also in the same try: with input volume 21 nothing she heard counted as speech; after it was at 50 she heard.
+  Voice level at 21 was not measured.
+- Not fixed. Needs the owner's OK.
+- 2026-12-05: "add <name> as a/my distraction" and a leading "then/and/now" are now read (test
+  `otherWaysOfAddingADistraction`). Waiting for the owner's try; stays OPEN until they confirm.
+- 2026-12-05 02:18, owner's try, from the log: BUG-54 NOT fixed. A doubled ending ("add <name> as my distraction in
+  distraction list") was not read; it went to the model, which added to the "Distractions" note again. `focus.json`
+  unchanged. Asking "what's on my distraction list" was read by focus mode (no tool call). Same log: a 3-minute focus
+  gave three nudges and ended with 3 slips, as designed.
+- 2026-12-05 02:25: second attempt installed (with the owner's OK). "as/to <distractions> [list]" and "in/into/on
+  <distraction list>", repeated, are accepted. 241 + 287 tests, 3 passes; mic lock ok. Waiting for the owner's try; OPEN.
+- 2026-12-05: **BUG-54 FIXED** — the owner confirmed both names are listed after adding the second one by voice (build
+  of 02:25). The older "Distractions" note she wrote before the fix is the owner's; left alone.

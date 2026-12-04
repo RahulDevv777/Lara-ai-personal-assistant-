@@ -50,6 +50,9 @@ Watch the orange mic dot at the top of the screen during each step.
       goes OFF while she works and ON while she waits (and during longer answers, see M2), every time.
 - [ ] **M4 Off means off (BUG-07).** Tap Right Shift while she is (a) listening, (b) thinking, (c) speaking →
       everything stops within 1 s, dot OFF, nothing restarts by itself for 30 s.
+- [ ] **M1a Seen (BUG-44).** After that tap her bubble is visible at the bottom right (window not 0 by 0).
+- [ ] **M1b Quick (BUG-47).** Say one sentence and stop: the answer starts within a few seconds, not after 30 s.
+      Note the input volume.
 - [ ] **M5 Silence (BUG-01).** Tap Right Shift, say nothing for 60 s → dot stays ON, steady, no blinking.
       Then ask something → heard in full and answered.
 - [ ] **M6 Long job (BUG-05).** "Open Safari, go to Alibaba and search ladies' dresses" → done or a spoken reason within 90 s.
@@ -64,6 +67,9 @@ Watch the orange mic dot at the top of the screen during each step.
       Documents → Lara Agents. The panel must have a visible size (it once came up 0 by 0).
 - [ ] **M10a Her bubble (BUG-44).** Tap Right Shift → the bubble is visible at the bottom right; ask for a long answer →
       it grows to show it and shrinks again; a second tap hides it.
+- [ ] **M12 Focus.** (Each nudge in one focus is sterner; "add <a site> as my distraction" works too.) "Add <a video site> to my distractions" → "focus for 2 minutes". Open Notes: silent. Open that site
+      in Safari: one line after about 10–15 s; also with an app added to the list. Try once with her put away and once
+      listening. "Stop focus" ends it; at time up she says one line. The activity log holds no names or addresses.
 - [ ] **M11 Talking over her (BUG-46).** Ask for a long answer ("tell me three things about quiet keyboards, in
       detail"). (a) Stay quiet → she says all of it, at most a brief pause. (b) Talk over her with a question → she
       stops and answers it. (c) Say "stop" over her → she stops and listens. (d) Tap Right Shift over her → dot OFF,

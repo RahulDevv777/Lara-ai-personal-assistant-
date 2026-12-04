@@ -13,12 +13,29 @@ on their Mac. Regressions are the worst possible outcome.
 ## THE MIC IS LOCKED
 - Locked: `Sources/LaraMac/Session/TurnCoordinator.swift`, `Sources/LaraMac/Audio/`, `Sources/LaraMac/Hotkey/`
   (git tag `mic-locked-v1`; first accepted 2026-12-02, moved 2026-12-04 when the owner accepted talking over her.
-  The earlier version is tag `mic-locked-v1-before-talk-over`).
+  The earlier version is tag `mic-locked-v1-before-talk-over`. Locked again by the owner 2026-12-05 on the same files,
+  the installed version.)
 - Don't edit, refactor or "improve" them. Its known quirks (BUGS.md BUG-01) stay unless the owner asks.
 - A change needs the owner's clear OK on the new behaviour, in words, first. Only then:
   `MIC_CHANGE_APPROVED=1 scripts/install.sh`, and move the tag only after they say the new one is good.
 - Never set `MIC_CHANGE_APPROVED` or move the tag without that OK.
 - A mic change is also run against the real mics before install (BUG-46): fakes passed while the real room failed.
+- **Right Shift is locked too** (owner, 2026-12-05): `Hotkey/`, the coordinator's `toggle()`, and the line in
+  `Sources/Lara/AppModel.swift` that connects the tap to it and the line that starts the watch.
+  `scripts/check-mic-lock.sh` checks these. It does not check `AppModel.wakeUp`: don't change that without the OK either.
+- Never push `backup/*` branches or `local-*` tags: they hold history with the owner's own words.
+
+## Mic, delay, Right Shift: check the Mac before the code (added 2026-12-05, BUGS.md summary of that night)
+When the report is a dead mic, slow answers or a dead Right Shift, in this order, and tell the owner what you see:
+1. `scripts/check-mic-lock.sh`. If it says ok, going back to another version with the same files changes nothing.
+2. Input volume: `osascript -e 'input volume of (get volume settings)'`. On the owner's Mac listening was slow at 50
+   and quick at 21 (BUG-47). Offer the slider in System Settings → Sound → Input first.
+3. Recording lengths, read at once (these log lines vanish within hours): `/usr/bin/log show --info --last 10m
+   --predicate 'subsystem == "ai.lara.app"'`, lines `Decoding 0.00s - N`. 30.00 means she never heard silence.
+4. Her bubble: list Lara's on-screen windows (`CGWindowListCopyWindowInfo`). Width and height 0 means she is on but
+   unseen, and a tap then closes her (BUG-44, open). The mic restarting about every 8 s means she is listening.
+5. Right Shift: ask for two taps and watch that window go off and on.
+Code changes to the locked files still need the owner's OK in words.
 
 ## Roadmap
 - Work only on the current milestone in `ROADMAP.md`. Don't start the next until the owner says this one is OK.
