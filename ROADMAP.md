@@ -14,7 +14,7 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 - **M4 skill files: ✅ accepted by the owner (5 Dec)** (design approved; checklist M13). Teaching by voice already exists as shortcuts (M4.7);
   the owner tried it again 5 Dec and reported all of it works. The owner then asked for files as well.
 - Mic and Right Shift locked on the installed version (see "Mic, delay, Right Shift" in `CLAUDE.md`).
-- Open: BUG-44 (main bubble unseen; its fix is not in the app), BUG-47 (delay, watching), BUG-53, BUG-51.
+- Open: BUG-47 (delay, watching), BUG-53, BUG-51.
 - Commit numbers cited in older notes are on the owner's Mac (local `backup/*` branches).
 - **M4.11 step 2, part 2 (maker): ✅ accepted by the owner (2026-12-04, about 19:29). M4.11 background agents is
   complete.**
@@ -121,7 +121,7 @@ Record: `docs/verification/m3.md`.
 Remembers facts and forgets on request; lists, reminders with snooze, morning briefing; second-brain notes;
 scheduled jobs and background helpers; skills; focus mode.
 
-## M5 — Show and talk — ⬜ Not started
+## M5 — Show and talk — 🔶 Started: bubble fix done (5 Dec). Order: point and circle (one ring done and accepted, 5 Dec), drawn cards (five kinds installed; four seen drawing, bars open as BUG-57), looks and voices, MCP, live call
 
 Point and circle on screen; drawn cards; live call mode; other voices; orb looks; MCP connections.
 

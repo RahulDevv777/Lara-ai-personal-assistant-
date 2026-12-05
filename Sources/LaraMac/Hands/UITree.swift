@@ -22,27 +22,31 @@ public enum UITree {
 
     /// The controls with the nodes they came from (for acting on them).
     /// Stops after `maxNodes` elements or `maxSeconds`, whichever comes first (huge web pages, hung apps).
-    static func collect(from root: UINode, maxControls: Int = 400, maxDepth: Int = 30, maxNodes: Int = 3000, maxSeconds: Double = 3) -> (controls: [(UIControl, UINode)], text: [String], truncated: Bool) {
+    /// With `inView`, only controls whose middle lies inside the window and every scroll area around them are kept.
+    static func collect(from root: UINode, maxControls: Int = 400, maxDepth: Int = 30, maxNodes: Int = 3000, maxSeconds: Double = 3, inView: Bool = false) -> (controls: [(UIControl, UINode)], text: [String], truncated: Bool) {
         var controls: [(UIControl, UINode)] = [], text: [String] = [], truncated = false
         var visited = 0
         let deadline = Date().addingTimeInterval(maxSeconds)
-        func visit(_ n: UINode, _ depth: Int) {
+        func visit(_ n: UINode, _ depth: Int, _ clip: CGRect?) {
             guard depth <= maxDepth, !truncated else { return }
             visited += 1
             if visited > maxNodes || Task.isCancelled || (visited % 100 == 0 && Date() > deadline) { truncated = true; return }
             if let f = n.frame, f.width <= 0 || f.height <= 0 { return }
+            var clip = clip
+            if inView, n.role == "AXWindow" || n.role == "AXScrollArea", let f = n.frame { clip = clip.map { $0.intersection(f) } ?? f }
+            let seen = !inView || n.frame.map { f in clip?.contains(CGPoint(x: f.midX, y: f.midY)) ?? true } == true
             if n.role == "AXStaticText" {
                 let w = words(n)
                 if !w.isEmpty { text.append(w) }
-            } else if interactive.contains(n.role) {
+            } else if interactive.contains(n.role), seen {
                 if controls.count >= maxControls { truncated = true; return }
                 let secure = n.subrole == "AXSecureTextField"
                 controls.append((UIControl(id: controls.count + 1, role: n.role, text: words(n),
                                            value: secure ? nil : n.value.map { String($0.prefix(300)) }, enabled: n.enabled, frame: n.frame, secure: secure), n))
             }
-            for c in n.children { visit(c, depth + 1) }
+            for c in n.children { visit(c, depth + 1, clip) }
         }
-        visit(root, 0)
+        visit(root, 0, nil)
         return (controls, text, truncated)
     }
 

@@ -9,16 +9,22 @@ Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
   voice (BUG-54 fixed). Not verified: website detection in Chrome (Safari was).
 - **Long-conversation tidy-up:** restored; passed the owner's second try.
 - **M4.11 background agents:** complete and accepted. M4.12 talk over her: accepted.
-- Not in the app: the main-bubble fix (BUG-44), taken out when the owner had the app set back to 4 Dec 19:30; it is on a
-  local branch.
+- **5 Dec 03:31: the main-bubble fix (BUG-44) is back and installed** (first step of M5); the owner confirmed the bubble shows.
+- M5 order the owner agreed: bubble fix, point and circle, drawn cards, orb looks and voices, MCP, live call mode last.
 - **Mic and Right Shift are locked.** `scripts/check-mic-lock.sh` ok. Any change needs the owner's OK.
 
 - **Skill files: installed 5 Dec 03:08 and accepted by the owner** (checklist M13). 243 LaraMac, 298 LaraCore tests.
   The tidy-up and focus mode are in this build too. BUG-55 (talk-back cuts in short): owner chose to leave it.
   BUG-56 (log keeps shortcut steps): needs OK.
 
+- **Point and circle, one ring: installed 5 Dec 10:59 and accepted by the owner** (second screen not reported) (spec `2026-12-05-point-ring-design.md`,
+  checklist M14). 254 LaraMac and 298 LaraCore tests.
+
+- **Drawn cards (table, bars, timeline, parts, simple maths): installed; table, timeline, parts and sums drawn on the owner's Mac (5 Dec)**, bars not yet (BUG-57 part 2) (spec
+  `2026-12-05-drawn-cards-design.md`, checklist M15). 254 LaraMac and 308 LaraCore tests.
+
 ## GitHub
-- `main` is up to date. Local history before each push was combined into one commit; the originals stay in local
+- `main` is up to date (bubble fix, pointing ring and cards pushed 5 Dec). Local history before each push was combined into one commit; the originals stay in local
   `backup/*` branches. Never push those.
 - GitHub still has an old `mic-locked-v1` tag (2 Dec), so a fresh copy would fail the lock check. The owner chose on
   5 Dec not to push any tag. Do not push the local tag: it sits on old local commits and would upload them.
@@ -28,7 +34,6 @@ Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
 - Roadmap: **M5, show and talk**. Say in plain words what it does and get a yes before building.
 
 ## Open, only with the owner's OK
-- BUG-44: the main bubble can be 0 by 0, so she is on but unseen.
 - BUG-47 (watching): in a noisy room ordinary listening can run to 30 s. At mic input 21 a quiet voice may not count.
 - BUG-53: "Open Finder" fails (owner: not now).
 - BUG-51: finding the maker's document (an "Open document" button was offered).

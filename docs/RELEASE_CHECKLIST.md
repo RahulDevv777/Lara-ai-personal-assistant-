@@ -78,6 +78,14 @@ Watch the orange mic dot at the top of the screen during each step.
       Skills. "Do morning check": both happen. Edit the file, "do morning check": one question with the new steps; No
       runs nothing, Yes runs it, and the next time nothing is asked. "Forget the skill morning check" asks, then the
       file is in the Trash. The shortcuts still work.
+- [x] **M14 Pointing ring.** (owner, 5 Dec; second screen not reported) With Mail or Safari in front: "show me where the <button> button is" → one red ring round
+      the right button, one spoken line, gone after about 8 seconds. A click goes through the ring. Same in a second
+      app (and on a second screen if there is one). Something that isn't there: she says so and draws nothing.
+- [ ] **M15 Drawn cards.** With another app in front, ask for each: "compare tea and coffee in a table", "chart
+      3 meetings Monday, 1 Tuesday, 5 Wednesday", "show a timeline: 9 call, 1 lunch, 5 gym", "break down a budget:
+      rent 12000, food 6000, other 6000", "work out 18 percent tip on 2400 on a card". Each card appears beside the
+      bubble, numbers right, one short spoken line. Typing still goes to the app in front. ✕ closes it; a new
+      request replaces it; turning her off closes it. The bubble behaves as before.
 
 ## Record
 

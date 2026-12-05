@@ -805,3 +805,33 @@ asked to run a command that opens the home folder; the question waited 2 minutes
 - The `shortcut` tool's `steps` argument is not one the log shortens, so it is written out in the local activity log.
   Private-looking things are refused before saving; the log never leaves the Mac. Skill files do not do this (their
   steps are logged as a length only). Not changed. Needs the owner's OK.
+
+## BUG-44 — main bubble fix restored (5 Dec, owner's yes: the first step of M5)
+- Reproduced again in the small program with the installed panel code: 0 by 0 on every showing.
+- The saved fix (the `Sources` part of da0f9f7, on a local branch) applied cleanly. Same program with it: 410x100 on
+  showing, 410x246 with an answer, back, three rounds. 243 + 298 tests, mic lock ok. Not installed yet. Not FIXED
+  until the owner is satisfied (checklist M1a, M10).
+- Installed 5 Dec 03:31 (3 passes by the install script); she started. Waiting for the owner's look.
+- 2026-12-05: **BUG-44 FIXED** (main bubble) — the owner confirmed the bubble shows (build of 03:31).
+
+## BUG-12 note — the same talk-over test failed once again (2026-12-05 ~21:40)
+`aResultToldCanBeTalkedOver` failed once (10 s wait ran out) in the first full run after the drawn-cards code was
+added. That code touches no talk-over or mic file (lock ok). Alone it passed 6 of 6; three further full runs passed.
+Cause not proven. The test was not changed.
+
+## BUG-57 — A requested table or chart doesn't come out as asked — (1) FIXED, (2) OPEN (2026-12-05 ~23:00, owner's first try of cards)
+- Seen in the activity log: (1) a request for a comparison table, made in the same breath as words about opening
+  Notes, led to `open`, `inspect` and `operate`: she typed it into Notes and never called `card`. (2) A request to
+  chart three amounts: the first hearing got a word wrong and drew nothing; on the retry she drew a card of
+  kind `table`, not `bars`.
+- Timeline, sums and parts each called `card` with the right kind and succeeded.
+- Likely cause (read in code, not proven): the `card` description never says that "chart" or "graph" means bars, or
+  that a table asked for goes on a card and is not typed into an app. The model chooses.
+- Not fixed. Needs the owner's OK. The mic is not part of this.
+- 2026-12-05: the owner OK'd fixing (1) only, the table typed into Notes. The `card` description now says a table or
+  comparison asked for goes on a card even when an app is also named, and is written into an app only when they say
+  so. A test holds the wording; what the model does can only be seen on the owner's try. (2), chart drawn as a
+  table, was left as is.
+- 2026-12-05 23:06: the fix for (1) is installed. Waiting for the owner's try.
+- 2026-12-05 23:11: (1) FIXED. The owner asked for the comparison table and a card appeared; the log shows `card`,
+  kind table, ok, and no app tool. This try named no app, so the original mix with "open Notes" was not tried again.

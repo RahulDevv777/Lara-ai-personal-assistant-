@@ -57,6 +57,8 @@ final class AppModel: ObservableObject {
     let confirmer = OverlayConfirmer()
     let coordinator: TurnCoordinator
     let screen = MacScreen()
+    private let ring = RingPanel()
+    let cards = CardPanel()
     private let transport = URLSessionTransport()
     private let router: Router
     private let brain: AgentBrain
@@ -129,6 +131,8 @@ final class AppModel: ObservableObject {
         hotkey?.start()
         touch.start()
         brain.setIntercept { [weak self] words in
+            await self?.ring.hide()
+            await self?.cards.hide()
             if let line = await self?.helperReply(words) { return line }
             return await self?.focusReply(words)
         }
@@ -478,7 +482,7 @@ final class AppModel: ObservableObject {
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
         let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
-        let tools = memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base
+        let tools = (memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base) + [PointTool.make(driver: MacDriver(), ring: ring), CardTool.make(cards)]
         sender = base.first { $0.name == "send_message" }
         let mine = tools + (agents.map { [AgentTool.make($0)] } ?? [])
         let loop = AgentLoop(router: router, client: { Clients.make($0, config: cfg, keys: keys, transport: transport) },
@@ -568,6 +572,7 @@ final class AppModel: ObservableObject {
 
     /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
     private func stateChanged(_ state: LaraState) {
+        if state == .hidden { ring.hide(); cards.hide() }
         let want = (state == .hidden || state == .idle) && config.voice.wakeWord
         if want, wake == nil, !askingSpeech {
             askingSpeech = true

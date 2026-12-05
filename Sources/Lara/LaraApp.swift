@@ -31,8 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let m = model
-        let panel = OverlayPanel(content: OverlayView(model: m, lara: m.coordinator, confirmer: m.confirmer))
+        let panel = OverlayPanel(content: OverlayView(model: m, lara: m.coordinator, confirmer: m.confirmer), growsUp: true)
         self.panel = panel
+        m.cards.bubble = panel
         watch = m.coordinator.$state.combineLatest(m.confirmer.$question).sink { [weak panel] state, question in
             guard let panel else { return }
             if state == .hidden && question == nil {
@@ -42,8 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 panel.orderFrontRegardless()
             }
         }
-        // Intrinsic size, so it can be measured after being off screen (it came up 0 by 0 otherwise).
-        let corner = OverlayPanel(content: AgentCornerView(model: m), sizing: .intrinsicContentSize)
+        let corner = OverlayPanel(content: AgentCornerView(model: m))
         self.corner = corner
         // After the change has been drawn, so the panel is sized to what is in it now.
         cornerWatch = m.$agentItems.receive(on: DispatchQueue.main).sink { [weak corner] items in

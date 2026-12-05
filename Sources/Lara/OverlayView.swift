@@ -68,10 +68,21 @@ struct OverlayView: View {
     }
 }
 
+/// Says when its content wants another size.
+private final class ResizingHost<Content: View>: NSHostingView<Content> {
+    var resized: (@MainActor () -> Void)?
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        // After the layout that is under way, so the new size can be measured.
+        DispatchQueue.main.async { [weak self] in self?.resized?() }
+    }
+}
+
 /// A floating panel above every app and Space, never in screenshots.
 final class OverlayPanel: NSPanel {
-    /// `sizing`: how the content tells the panel its size.
-    init(content: some View, sizing: NSHostingSizingOptions = .preferredContentSize) {
+    /// Only the intrinsic size measures after being off screen; with `preferredContentSize` it is 0 by 0 (BUG-44).
+    /// `growsUp`: the panel follows its content's size, keeping its bottom-right corner where it is.
+    init(content: some View, growsUp: Bool = false) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true
@@ -82,9 +93,15 @@ final class OverlayPanel: NSPanel {
         hasShadow = false
         sharingType = .none
         hidesOnDeactivate = false
-        let host = NSHostingView(rootView: content)
-        host.sizingOptions = sizing
+        let host = ResizingHost(rootView: content)
+        host.sizingOptions = .intrinsicContentSize
+        if growsUp { host.resized = { [weak self] in self?.refit() } }
         contentView = host
+    }
+
+    private func refit() {
+        guard let size = contentView?.fittingSize, size != frame.size else { return }
+        setFrame(NSRect(x: frame.maxX - size.width, y: frame.minY, width: size.width, height: size.height), display: true)
     }
 
     override var canBecomeKey: Bool { true }
