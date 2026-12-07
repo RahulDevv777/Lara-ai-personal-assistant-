@@ -559,3 +559,38 @@ h2 { margin-bottom: 16px; }
 .hero .pill.xl { padding: clamp(12px, 2.2svh, 18px) 30px; font-size: clamp(16px, 2.2svh, 18px); }
 .hero .tiny { margin-top: clamp(8px, 1.6svh, 14px); }
 .hero::after { height: clamp(24px, 5svh, 56px); }
+
+/* ===== Hero, redesigned: a huge name behind a glowing orb ===== */
+.hero { display: block; padding: 0; height: 100svh; min-height: 560px; text-align: center; background: radial-gradient(120% 90% at 50% 38%, #120d2a 0%, #07060f 62%); --mx: 0; --my: 0; }
+.hero::before, .hero::after { display: none; }
+.hero-glow { position: absolute; inset: -10%; pointer-events: none;
+  background: radial-gradient(40% 38% at 50% 44%, rgba(126,92,255,.38), transparent 70%), radial-gradient(30% 28% at 62% 52%, rgba(255,92,170,.22), transparent 72%), radial-gradient(26% 26% at 36% 40%, rgba(70,170,255,.2), transparent 72%);
+  filter: blur(30px); animation: glowin 2.4s var(--ease) both, breathe 9s ease-in-out 2.4s infinite; }
+.hero .mega { position: absolute; left: 50%; top: 45%; margin: 0; z-index: 1; white-space: nowrap; font-weight: 200; line-height: .8; letter-spacing: -.07em;
+  font-size: min(36vw, 64svh); transform: translate(calc(-50% + var(--mx) * -22px), calc(-50% + var(--my) * -12px)); transition: transform .5s var(--ease); background: none; color: inherit; }
+.hero .mega span { display: inline-block; background: linear-gradient(180deg, #ffffff 8%, rgba(190,178,255,.55) 70%, rgba(120,100,220,.1) 118%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: letterin 1.5s var(--ease) both; }
+.hero .mega span:nth-child(2) { animation-delay: .12s; } .hero .mega span:nth-child(3) { animation-delay: .24s; } .hero .mega span:nth-child(4) { animation-delay: .36s; }
+.hero .hero-orb { position: absolute; z-index: 2; left: 50%; top: 45%; width: min(60svh, 78vw); margin: 0; transform: translate(calc(-50% + var(--mx) * 12px), calc(-50% + var(--my) * 8px)); transition: transform .5s var(--ease); animation: orbin 1.8s var(--ease) .2s both; }
+.hero .orbit { position: absolute; inset: -9%; width: 118%; height: 118%; overflow: visible; fill: none; pointer-events: none; }
+.hero .orbit ellipse { stroke: rgba(255,255,255,.16); stroke-width: .25; }
+.hero .orbit circle { fill: #fff; filter: drop-shadow(0 0 3px #b9a8ff); }
+.hero .o1 { animation: spin 28s linear infinite; } .hero .o2 { inset: -22%; width: 144%; height: 144%; animation: spin 46s linear infinite reverse; opacity: .7; }
+.hero-foot { position: absolute; z-index: 3; left: 0; right: 0; bottom: clamp(22px, 6svh, 56px); display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.4svh, 20px); animation: fadeup 1.2s var(--ease) 1s both; }
+.hero .tag { margin: 0; font-size: clamp(17px, 2.6svh, 22px); font-weight: 300; letter-spacing: .01em; color: var(--soft); }
+@keyframes letterin { from { opacity: 0; transform: translateY(38%) scale(.96); filter: blur(14px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes orbin { from { opacity: 0; scale: .62; filter: blur(18px); } to { opacity: 1; scale: 1; filter: blur(0); } }
+@keyframes glowin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes fadeup { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 700px) { .hero .mega { font-size: 46vw; top: 40%; } .hero .hero-orb { width: 74vw; top: 42%; } }
+@media (prefers-reduced-motion: reduce) { .hero *, .hero-glow { animation: none !important; transition: none !important; } }
+/* name sits lower so the orb floats over its top edge and every letter stays readable */
+.hero .mega { top: 63%; font-size: min(38vw, 47svh); }
+.hero .hero-orb { top: 37%; width: min(50svh, 70vw); }
+@media (max-width: 700px) { .hero .mega { font-size: 50vw; top: 60%; } .hero .hero-orb { width: 68vw; top: 33%; } }
+.hero .mega { top: 57%; font-size: min(38vw, 43svh); }
+.hero .hero-orb { top: 33%; width: min(46svh, 68vw); }
+.hero-foot { bottom: clamp(18px, 4.5svh, 44px); }
+@media (max-width: 700px) { .hero .mega { font-size: 48vw; top: 56%; } .hero .hero-orb { width: 66vw; top: 31%; } }

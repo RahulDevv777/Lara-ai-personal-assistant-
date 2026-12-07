@@ -66,6 +66,15 @@
   }
 
   var heroOrb = make($('#heroOrb'));
+  // The name and the orb drift a little against the mouse.
+  (function () {
+    var hero = $('#top'); if (!hero || reduce) return;
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      hero.style.setProperty('--mx', ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
+      hero.style.setProperty('--my', ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
+    }, { passive: true });
+  })();
   var filmOrb = make($('#filmOrb'), null, false);
   if (window.LaraFilm) window.LaraFilm.start(filmOrb, reduce);
 
