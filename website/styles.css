@@ -549,3 +549,13 @@ h2 { margin-bottom: 16px; }
 
 .try { display: none; }
 .look h3 { margin-bottom: 0; }
+
+/* Hero: everything scales with the window height so the whole first screen fits */
+.hero { padding: clamp(72px, 11svh, 100px) 24px clamp(20px, 4svh, 40px); }
+.hero-orb { width: min(520px, 80vw, 33svh); margin-bottom: 0; }
+.hero .eyebrow { margin: clamp(4px, 1.6svh, 14px) 0 clamp(6px, 1.8svh, 16px); }
+.hero h1 { font-size: min(clamp(56px, 11vw, 148px), 15.5svh); }
+.hero .sub { margin: clamp(10px, 2.4svh, 22px) 0 clamp(14px, 3.4svh, 30px); font-size: min(clamp(17px, 2.3vw, 24px), 3.3svh); }
+.hero .pill.xl { padding: clamp(12px, 2.2svh, 18px) 30px; font-size: clamp(16px, 2.2svh, 18px); }
+.hero .tiny { margin-top: clamp(8px, 1.6svh, 14px); }
+.hero::after { height: clamp(24px, 5svh, 56px); }
