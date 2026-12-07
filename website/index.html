@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lara. A voice assistant that lives on your Mac.</title>
+<meta name="description" content="Tap Right Shift, say what you need, and Lara does it on your Mac, then tells you out loud.">
+<meta name="theme-color" content="#050508">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<!-- Floating pill bar -->
+<header class="bar" id="bar">
+  <a class="mark" href="#top" aria-label="Lara, back to the top"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><use href="#honey"/></svg><span>Lara</span></a>
+  <nav aria-label="Main">
+    <a href="#film">Watch</a>
+    <a href="#how">How</a>
+    <a href="#can">Abilities</a>
+    <a href="#looks">Looks</a>
+    <a href="#safe">Safety</a>
+    <a href="#setup">Setup</a>
+  </nav>
+  <a class="pill solid" href="#download">Download</a>
+</header>
+
+<main id="main">
+
+<!-- 00 Hero -->
+<section class="hero" id="top">
+  <div class="hero-orb"><canvas id="heroOrb" width="560" height="560" role="img" aria-label="Lara's orb. Her eyes follow your mouse."></canvas></div>
+  <p class="eyebrow">A voice assistant for your Mac</p>
+  <h1>Meet Lara.</h1>
+  <p class="sub">Tap <kbd>Right Shift</kbd>. Say what you need.<br>She does it, then tells you.</p>
+  <div class="actions">
+    <a class="pill solid lg" href="#download"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for Mac</a>
+    <a class="link" href="#film">Watch her work <span aria-hidden="true">&rarr;</span></a>
+  </div>
+  <p class="tiny">Free &nbsp;&middot;&nbsp; macOS 14 or later</p>
+  <a class="scroll" href="#says" aria-label="Scroll down"><span></span></a>
+</section>
+
+<!-- 01 Statement: words light up as you scroll -->
+<section class="says" id="says">
+  <p class="statement" id="statement" aria-label="She listens. She does it. She tells you.">
+    <span class="w">She</span> <span class="w">listens.</span>
+    <span class="w">She</span> <span class="w">does</span> <span class="w">it.</span>
+    <span class="w">She</span> <span class="w">tells</span> <span class="w">you.</span>
+  </p>
+</section>
+
+<!-- 02 Film -->
+<section class="film" id="film">
+  <div class="wrap">
+    <p class="label"><span>01</span> Watch her work</p>
+    <h2>Ask for it. Watch it happen.</h2>
+    <p class="lede">Ten things people ask her. Pick one and watch.</p>
+  </div>
+  <ol class="stages" id="stages" aria-hidden="true">
+    <li><b>1</b><span>You speak</span></li><li><b>2</b><span>She understands</span></li><li><b>3</b><span>She does it</span></li><li><b>4</b><span>She tells you</span></li>
+  </ol>
+
+  <div class="stage-wrap">
+    <div class="mac" id="mac" aria-label="An illustrated demo of Lara on a Mac desktop">
+      <div class="menubar" aria-hidden="true">
+        <span class="apple"></span><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span class="sp"></span>
+        <span class="micdot" id="micdot"></span><svg viewBox="0 0 48 48" width="14" height="14"><use href="#honey"/></svg><span id="clock">9:41</span>
+      </div>
+      <div class="desk" id="desk"></div>
+      <div class="bubbles" aria-live="polite">
+        <div class="bub you" id="bubYou" hidden></div>
+        <div class="bub her" id="bubHer" hidden></div>
+      </div>
+      <div class="orbbox"><canvas id="filmOrb" width="300" height="300" aria-hidden="true"></canvas></div>
+    </div>
+
+    <p class="narr" id="narr" aria-live="polite">Pick a demo below.</p>
+    <div class="rail" role="tablist" aria-label="Choose a demo">
+      <button role="tab" class="ch on" data-i="0" aria-selected="true"><i></i><span>Play music</span></button>
+      <button role="tab" class="ch" data-i="1" aria-selected="false"><i></i><span>Send a message</span></button>
+      <button role="tab" class="ch" data-i="2" aria-selected="false"><i></i><span>Plan my day</span></button>
+      <button role="tab" class="ch" data-i="3" aria-selected="false"><i></i><span>Compare</span></button>
+      <button role="tab" class="ch" data-i="4" aria-selected="false"><i></i><span>Take over</span></button>
+      <button role="tab" class="ch" data-i="5" aria-selected="false"><i></i><span>Read my screen</span></button>
+      <button role="tab" class="ch" data-i="6" aria-selected="false"><i></i><span>Research</span></button>
+      <button role="tab" class="ch" data-i="7" aria-selected="false"><i></i><span>Focus</span></button>
+      <button role="tab" class="ch" data-i="8" aria-selected="false"><i></i><span>Email</span></button>
+      <button role="tab" class="ch" data-i="9" aria-selected="false"><i></i><span>Remember</span></button>
+      <button class="playbtn" id="playbtn" aria-label="Pause the demo"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path id="playicon" d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+    <p class="tiny center">Illustrated demos, not screen recordings.</p>
+  </div>
+</section>
+
+<!-- 03 How -->
+<section class="how" id="how">
+  <div class="wrap how2">
+    <p class="label"><span>02</span> How it works</p>
+    <h2>Four steps. One key.</h2>
+    <div class="how-orb"><canvas id="howOrb" width="420" height="420" role="img" aria-label="Lara's orb, showing what she does at each step"></canvas>
+      <p class="cap" id="howCap" aria-live="polite">Listening</p></div>
+    <ol class="steps4" id="steps4">
+      <li class="step" data-act="listening" data-wake data-cap="Listening"><i></i><b>1</b><h3>Tap Right Shift</h3><p>Her orb appears. Just talk.</p></li>
+      <li class="step" data-act="thinking" data-cap="Thinking"><i></i><b>2</b><h3>She understands</h3><p>Your voice becomes words. Her brain decides.</p></li>
+      <li class="step" data-act="speaking" data-cap="Answering"><i></i><b>3</b><h3>She does it</h3><p>Opens, clicks, types, sends. Then tells you.</p></li>
+      <li class="step" data-act="idle" data-cap="Ready"><i></i><b>4</b><h3>Ask again, or stop</h3><p>Talk over her. Tap Right Shift to stop.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 04 Abilities -->
+<section class="can" id="can">
+  <div class="wrap">
+    <p class="label"><span>03</span> What she does</p>
+    <h2>Ask in your own words.</h2>
+    <div class="bento">
+      <article class="tile s3"><div class="vis v-see" aria-hidden="true"><div class="mini"><i class="d"></i><i class="d"></i><i class="d"></i><b>Settings</b></div><div class="rows"><span></span><span class="hit">Wi-Fi<u></u></span><span></span></div><em class="tag">Wi-Fi switch</em></div>
+        <h3>See and point</h3><p>She reads your screen and circles what you ask about.</p></article>
+      <article class="tile s3"><div class="vis v-use" aria-hidden="true"><div class="form"><label>To</label><div class="fld"><span class="typ">Maya</span></div><div class="btnrow"><span class="go">Send</span></div></div><svg class="cur" viewBox="0 0 24 24" width="22" height="22"><path d="M5 3l14 8-6 2-3 6z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+        <h3>Works any app</h3><p>Clicks, types and scrolls, like a person would.</p></article>
+      <article class="tile s2"><div class="vis v-msg" aria-hidden="true"><span class="them">Where are you?</span><span class="me">I'll be late.</span><span class="ask">Send it?</span></div>
+        <h3>Messages and mail</h3><p>She reads it back and asks before sending.</p></article>
+      <article class="tile s2"><div class="vis v-cal" aria-hidden="true"><span><b>10:00</b>Team call</span><span><b>12:30</b>Lunch</span><span class="new"><b>18:00</b>Run</span></div>
+        <h3>Calendar and reminders</h3><p>Adds events and keeps your lists.</p></article>
+      <article class="tile s2"><div class="vis v-focus" aria-hidden="true"><div class="ring"><b>24:12</b></div></div>
+        <h3>Focus mode</h3><p>A timer, and a nudge when you drift.</p></article>
+      <article class="tile s2"><div class="vis v-help" aria-hidden="true"><span><i class="on"></i>Researcher<em>looking up</em></span><span><i class="on"></i>Organizer<em>tidying</em></span><span><i></i>Maker<em>done</em></span></div>
+        <h3>Helpers that work alone</h3><p>They work alone and tell you when done.</p></article>
+      <article class="tile s2"><div class="vis v-table" aria-hidden="true"><table><tr><th>Plan</th><th>Price</th></tr><tr><td>Basic</td><td>$5</td></tr><tr class="g"><td>Plus</td><td>$9</td></tr><tr><td>Pro</td><td>$15</td></tr></table></div>
+        <h3>Draws answers</h3><p>Tables and timelines as clear cards.</p></article>
+      <article class="tile s2"><div class="vis v-mem" aria-hidden="true"><span>Mom's birthday is May 3</span><span>I take my tea black</span><span class="fade">Gym is on Tuesdays</span></div>
+        <h3>Remembers</h3><p>Tell her once. It stays.</p></article>
+      <article class="tile s6 wide"><div class="vis v-conn" aria-hidden="true"><span>Hugging Face</span><span class="soon">More coming</span></div>
+        <div><h3>Connects your services</h3><p>Starting with Hugging Face.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<!-- 05 Looks and face -->
+<section class="looks" id="looks">
+  <div class="wrap">
+    <p class="label"><span>04</span> Her face</p>
+    <h2>She reacts to what you say.</h2>
+    <p class="lede">Say thank you and she blushes. Scold her and she droops.</p>
+
+    <div class="looks-grid">
+      <div class="look on" data-look="calm"><canvas width="360" height="360" aria-hidden="true"></canvas><h3>Lara</h3></div>
+      <div class="look" data-look="commander"><canvas width="360" height="360" aria-hidden="true"></canvas><h3>Commander</h3></div>
+      <div class="look" data-look="butler"><canvas width="360" height="360" aria-hidden="true"></canvas><h3>Butler</h3></div>
+    </div>
+
+    <div class="say-row" role="group" aria-label="Say something to her">
+      <button class="chip" data-feel="greeting" data-say="Hello, Lara!">Hello</button>
+      <button class="chip" data-feel="thanks" data-say="Thank you!">Thank you</button>
+      <button class="chip" data-feel="praise" data-say="Good job!">Good job</button>
+      <button class="chip" data-feel="hurry" data-say="Hurry, it's urgent!">Hurry</button>
+      <button class="chip" data-feel="scold" data-say="You're useless.">Scold her</button>
+      <button class="chip" data-feel="goodbye" data-say="Good night, Lara.">Good night</button>
+    </div>
+    <p class="caption" id="faceCap" aria-live="polite">Pick a look. Then say something to her.</p>
+  </div>
+</section>
+
+<!-- 06 Always within reach -->
+<section class="reach" id="reach">
+  <div class="wrap reach-grid">
+    <div>
+      <p class="label"><span>05</span> Always within reach</p>
+      <h2>Click her. Everything you need slides out.</h2>
+      <p class="lede">Click her for Voice, Settings and a type bar. Click again and they slide away.</p>
+    </div>
+    <div class="dock-demo" id="dockDemo">
+      <div class="glassrow" id="glassrow" aria-hidden="false">
+        <div class="ovals">
+          <button class="oval" tabindex="-1"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 9v6M10 6v12M14 8v8M18 10v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Voice</span></button>
+          <button class="oval" tabindex="-1"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Settings</span></button>
+          <button class="oval" tabindex="-1"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Put away</span></button>
+        </div>
+        <div class="typebar"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Type to Lara…</span></div>
+      </div>
+      <button class="orbbtn" id="orbbtn" aria-expanded="false" aria-controls="glassrow" aria-label="Click her to open her buttons"><canvas id="reachOrb" width="300" height="300" aria-hidden="true"></canvas></button>
+    </div>
+  </div>
+</section>
+
+<!-- 07 Safety -->
+<section class="safe" id="safe">
+  <div class="wrap">
+    <p class="label"><span>06</span> Made to be safe</p>
+    <h2>She asks before the risky things.</h2>
+    <div class="two">
+      <div>
+        <h3>She asks first</h3>
+        <ul class="list yes"><li>Sending an email</li><li>Deleting anything</li><li>Paying or buying</li><li>Writing over a file</li><li>Running a risky command</li></ul>
+      </div>
+      <div>
+        <h3>She never touches</h3>
+        <ul class="list no"><li>Password apps</li><li>Secret files such as <code>.env</code></li><li>Your passwords, keys or backup codes</li></ul>
+      </div>
+    </div>
+    <div class="facts">
+      <p><b>Your voice stays here.</b> Her ears and voice run on your Mac.</p>
+      <p><b>Keys stay safe.</b> They live in the macOS Keychain.</p>
+      <p><b>You are in charge.</b> An orange dot shows when she listens. Right Shift stops her.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 08 Download -->
+<section class="dl" id="download">
+  <div class="wrap center">
+    <h2>Get Lara.</h2>
+    <p class="lede">Free for macOS 14 or later.</p>
+    <p><a class="pill solid xl" id="dl" href="https://github.com/RahulDevv777/Lara-ai-personal-assistant-/releases/latest"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Lara for Mac</a></p>
+    <p class="tiny">Not from the App Store yet, so your Mac asks you to confirm once. Step 3 shows how.</p>
+  </div>
+</section>
+
+<!-- 09 Setup -->
+<section class="setup" id="setup">
+  <div class="wrap narrow">
+    <p class="label"><span>07</span> Setup</p>
+    <h2>Five minutes, start to finish.</h2>
+    <p class="lede">Her ears download on the first start. After that she wakes at once.</p>
+    <ol class="guide">
+      <li><b>1</b><div><h3>Download and unzip</h3><p>Open the zip in your Downloads folder.</p></div></li>
+      <li><b>2</b><div><h3>Drag Lara into Applications</h3><p>Drop <strong>Lara</strong> into <strong>Applications</strong>.</p></div></li>
+      <li><b>3</b><div><h3>Open her the first time</h3><p>Right-click <strong>Lara</strong>, choose <strong>Open</strong>, then <strong>Open</strong> again. Still blocked? <strong>System Settings, Privacy &amp; Security, Open Anyway</strong>.</p></div></li>
+      <li><b>4</b><div><h3>Allow what she needs</h3><p>Say yes to <strong>Microphone</strong>, <strong>Speech Recognition</strong>, <strong>Accessibility</strong> and <strong>Screen Recording</strong>. If asked for your Keychain password, click <strong>Always Allow</strong>.</p></div></li>
+      <li><b>5</b><div><h3>Give her a brain</h3><p>In her dashboard, open <strong>Brains</strong> and paste a free key from NVIDIA or Google.</p></div></li>
+      <li><b>6</b><div><h3>Tap Right Shift and say hi</h3><p>Tap <kbd>Right Shift</kbd> and say <em>"Hi Lara"</em>. Click her orb for her buttons.</p></div></li>
+    </ol>
+    <div class="help">
+      <h3>If something is not working</h3>
+      <ul>
+        <li>No orb? Turn Lara on under <strong>Privacy &amp; Security, Microphone</strong>.</li>
+        <li>Cannot click? Turn her on under <strong>Accessibility</strong> and <strong>Screen Recording</strong>.</li>
+        <li>No answer? Save a key under <strong>Brains</strong>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="mark" href="#top"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><use href="#honey"/></svg><span>Lara</span></a>
+    <a class="link" href="https://github.com/RahulDevv777/Lara-ai-personal-assistant-">Project on GitHub</a>
+  </div>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="honey" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3.2">
+    <circle cx="24" cy="24" r="5.2"/><circle cx="24" cy="9.5" r="5.2"/><circle cx="24" cy="38.5" r="5.2"/>
+    <circle cx="11.4" cy="16.7" r="5.2"/><circle cx="36.6" cy="16.7" r="5.2"/><circle cx="11.4" cy="31.3" r="5.2"/><circle cx="36.6" cy="31.3" r="5.2"/></g></symbol>
+</svg>
+
+<script src="orb.js"></script>
+<script src="film.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
