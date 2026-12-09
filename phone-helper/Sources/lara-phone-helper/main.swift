@@ -8,14 +8,16 @@ import linphonesw
 // Events:   registered, state{call,why}, incoming{from}, spoke, heard{wav,ms}, error{msg}, level{db} (when LARA_PHONE_DEBUG=1)
 // The password for `start` comes only from the environment variable LARA_PHONE_PASSWORD.
 
-setvbuf(stdout, nil, _IOLBF, 0)
+// Linphone writes its own log lines to stdout. Keep our JSON on a private copy of stdout and send everything else to stderr.
+let jsonOut = FileHandle(fileDescriptor: dup(1))
+dup2(2, 1)
 let debug = ProcessInfo.processInfo.environment["LARA_PHONE_DEBUG"] == "1"
 let work = NSTemporaryDirectory() + "lara-phone/"
 try? FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
 
 func emit(_ o: [String: Any]) {
     guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]), let s = String(data: d, encoding: .utf8) else { return }
-    print(s); fflush(stdout)
+    jsonOut.write(Data((s + "\n").utf8))
 }
 func fail(_ msg: String) { emit(["ev": "error", "msg": msg]) }
 func now() -> Double { ProcessInfo.processInfo.systemUptime }
@@ -28,6 +30,8 @@ final class Phone {
     var recStart = 0.0
     var recording = false
     var player: Player?
+    var saying = ""
+    var playerWired = false
     var domain = "sip.linphone.org"
 
     // Listening state.
@@ -102,7 +106,7 @@ final class Phone {
         case .End, .Error:
             emit(["ev": "state", "call": "ended", "why": msg])
         case .Released:
-            call = nil; recording = false; listen = nil; player = nil; floorSet = false
+            call = nil; recording = false; listen = nil; player = nil; playerWired = false; floorSet = false
         default: break
         }
     }
@@ -111,7 +115,11 @@ final class Phone {
         guard let c = call, recording else { return fail("no call to speak into") }
         guard let pl = c.player else { return fail("no player") }
         player = pl
-        pl.addDelegate(delegate: PlayerDelegateStub(onEofReached: { _ in emit(["ev": "spoke"]) }))
+        if !playerWired {   // one listener per call, so each sentence reports its end once
+            playerWired = true
+            pl.addDelegate(delegate: PlayerDelegateStub(onEofReached: { [unowned self] _ in emit(["ev": "spoke", "wav": self.saying]) }))
+        }
+        saying = wav
         do { try pl.open(filename: wav); try pl.start() } catch { fail("say: \(error)") }
     }
 
@@ -144,36 +152,62 @@ final class Phone {
         // The recorder writes a little behind real time.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
             guard let out = cut(from: max(a - recStart, 0), to: b - recStart) else { return fail("could not read the recording") }
-            emit(["ev": "heard", "wav": out.path, "ms": Int((b - a) * 1000)])
+            emit(["ev": "heard", "wav": out.path, "ms": Int((b - a) * 1000), "rate": out.rate])
         }
     }
 
-    func cut(from a: Double, to b: Double) -> (path: String, ok: Bool)? {
+    func cut(from a: Double, to b: Double) -> (path: String, rate: Int)? {
         guard let d = try? Data(contentsOf: URL(fileURLWithPath: recordPath)), d.count > 44 else { return nil }
-        // Find the format and the start of the sound data in the header.
         func u16(_ o: Int) -> Int { Int(d[o]) | Int(d[o + 1]) << 8 }
         func u32(_ o: Int) -> Int { u16(o) | u16(o + 2) << 16 }
-        var o = 12, channels = 1, rate = 16000, bits = 16, dataAt = 44
+        // The recorder labels the file with a placeholder rate until the call ends, so the label cannot be trusted.
+        // The real rate follows from how much sound has been written in how much time.
+        var o = 12, channels = 1, bits = 16, dataAt = 44
         while o + 8 <= d.count {
             let id = String(decoding: d[o..<o + 4], as: UTF8.self), size = u32(o + 4)
-            if id == "fmt " { channels = u16(o + 10); rate = u32(o + 12); bits = u16(o + 22) }
+            if id == "fmt " { channels = max(1, u16(o + 10)); bits = u16(o + 22) }
             if id == "data" { dataAt = o + 8; break }
             o += 8 + size
         }
         let frame = channels * bits / 8
+        let written = Double(d.count - dataAt) / Double(frame)
+        let elapsed = max(now() - recStart - 0.5, 1)   // minus the recorder's lag
+        let guess = written / elapsed
+        let rate = [8000, 16000, 24000, 32000, 44100, 48000].min { abs(Double($0) - guess) < abs(Double($1) - guess) } ?? 16000
         let from = dataAt + Int(a * Double(rate)) * frame
         let to = min(dataAt + Int(b * Double(rate)) * frame, d.count)
         guard to > from + frame else { return nil }
-        let pcm = d[from..<to]
+        // First channel only, as 16-bit numbers.
+        var src = [Int16](); src.reserveCapacity((to - from) / frame)
+        var i = from
+        while i + 1 < to { src.append(Int16(bitPattern: UInt16(d[i]) | UInt16(d[i + 1]) << 8)); i += frame }
+        // Down to 16 kHz for speech recognition: average groups when the rate divides evenly, else interpolate.
+        var out = [Int16]()
+        if rate == 16000 { out = src }
+        else if rate % 16000 == 0 {
+            let k = rate / 16000
+            var j = 0
+            while j + k <= src.count { out.append(Int16(src[j..<j + k].reduce(0) { $0 + Int($1) } / k)); j += k }
+        } else {
+            let step = Double(rate) / 16000
+            var x = 0.0
+            while Int(x) + 1 < src.count {
+                let i0 = Int(x), f = x - Double(i0)
+                out.append(Int16(Double(src[i0]) * (1 - f) + Double(src[i0 + 1]) * f)); x += step
+            }
+        }
         var h = Data()
         func put32(_ v: Int) { h.append(contentsOf: [UInt8(v & 255), UInt8(v >> 8 & 255), UInt8(v >> 16 & 255), UInt8(v >> 24 & 255)]) }
         func put16(_ v: Int) { h.append(contentsOf: [UInt8(v & 255), UInt8(v >> 8 & 255)]) }
-        h.append(contentsOf: Array("RIFF".utf8)); put32(36 + pcm.count); h.append(contentsOf: Array("WAVEfmt ".utf8)); put32(16)
-        put16(1); put16(channels); put32(rate); put32(rate * frame); put16(frame); put16(bits)
-        h.append(contentsOf: Array("data".utf8)); put32(pcm.count)
+        let bytes = out.count * 2
+        h.append(contentsOf: Array("RIFF".utf8)); put32(36 + bytes); h.append(contentsOf: Array("WAVEfmt ".utf8)); put32(16)
+        put16(1); put16(1); put32(16000); put32(32000); put16(2); put16(16)
+        h.append(contentsOf: Array("data".utf8)); put32(bytes)
+        var pcm = Data(capacity: bytes)
+        for v in out { pcm.append(UInt8(UInt16(bitPattern: v) & 255)); pcm.append(UInt8(UInt16(bitPattern: v) >> 8)) }
         let path = work + "heard-\(Int(Date().timeIntervalSince1970 * 1000)).wav"
         do { try (h + pcm).write(to: URL(fileURLWithPath: path)) } catch { return nil }
-        return (path, true)
+        return (path, rate)
     }
 }
 

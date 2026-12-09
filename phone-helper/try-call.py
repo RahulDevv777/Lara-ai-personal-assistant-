@@ -9,9 +9,9 @@ env = dict(os.environ, LARA_PHONE_PASSWORD=getpass.getpass("Lara's line password
 p = subprocess.Popen([os.path.join(os.path.dirname(__file__), ".build/debug/lara-phone-helper")], stdin=subprocess.PIPE,
                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
 events = queue.Queue()
-threading.Thread(target=lambda: [events.put(json.loads(l)) for l in p.stdout], daemon=True).start()
+threading.Thread(target=lambda: [events.put(json.loads(l)) for l in p.stdout if l.startswith('{')], daemon=True).start()
 def send(**c): p.stdin.write(json.dumps(c) + "\n"); p.stdin.flush()
-def wait(kind, timeout=60):
+def wait(kind, timeout=60, wav=None):
     end = time.time() + timeout
     while time.time() < end:
         try: e = events.get(timeout=1)
@@ -19,7 +19,7 @@ def wait(kind, timeout=60):
         if e["ev"] == "level": print("  level", e["db"], end="\r"); continue
         print(e)
         if e["ev"] == "error": return None
-        if e["ev"] == kind: return e
+        if e["ev"] == kind and (wav is None or e.get("wav") == wav): return e
     return None
 
 wait("ready")
@@ -30,12 +30,12 @@ if wait("registered"):
         e = wait("state", 60)
         if not e or e["call"] in ("connected", "ended"): break
     if e and e["call"] == "connected":
-        send(cmd="say", wav=greet); wait("spoke", 30)
+        send(cmd="say", wav=greet); wait("spoke", 30, greet)
         send(cmd="listen", maxWaitMs=10000, endSilenceMs=1200)
         h = wait("heard", 20)
         if h and h["wav"]:
-            send(cmd="say", wav=back); wait("spoke", 30)
-            send(cmd="say", wav=h["wav"]); wait("spoke", 30)
+            send(cmd="say", wav=back); wait("spoke", 30, back)
+            send(cmd="say", wav=h["wav"]); wait("spoke", 30, h["wav"]); time.sleep(0.5)
         else:
             print("Nothing heard.")
         send(cmd="hangup"); wait("state", 10)
