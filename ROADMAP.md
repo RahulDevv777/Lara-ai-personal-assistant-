@@ -123,7 +123,7 @@ scheduled jobs and background helpers; skills; focus mode.
 
 ## M5 — Show and talk — 🔶 Started: bubble fix done (5 Dec). Order: point and circle (one ring done and accepted, 5 Dec), drawn cards (five kinds installed; four seen drawing, bars open as BUG-57), looks and voices (done and accepted, 5 Dec), MCP (stage 1, Hugging Face, done and accepted 6 Dec; Airtable, Supabase and Intercom built 6 Dec, not yet tried; browser sign-in and the rest not started), live call
 
-Point and circle on screen; drawn cards; live call mode; other voices; orb looks; MCP connections.
+Point and circle on screen; drawn cards; live call mode (phone calls built 9 Dec as an optional helper, owner's try pending); other voices; orb looks; MCP connections.
 
 ## M6 — Release — ⬜ Not started
 

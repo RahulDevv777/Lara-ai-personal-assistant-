@@ -61,6 +61,24 @@ Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
   speaks or thinks the seven floating dots glide into one straight row under the orb, stay round, bob with her voice
   (speaking) or sway slowly (thinking). Same in the app (`Sources/Lara/OrbView.swift`, `OrbAnimator` springs `dots`, `speak`, `energy`)
   and on the website (`website/orb.js`). Test: `theLittleDotsGatherIntoARowWhileSheSpeaksOrThinks`. 262 LaraMac and 373 LaraCore tests.
+- **Website and clean room (9 Dec):** new minimal hero ("cool wow" style). GitHub history is one clean commit; no other
+  project, tool or personal trace; no remote tags. Hero commits are local until the owner says push.
+- **Phone calls (9 Dec, step 3 built, owner's try pending):** Lara can ring the owner's iPhone and talk, and the owner can
+  ring her. Free internet phone line (Linphone/SIP), not a real phone number. Spec: `docs/design/specs/2026-12-09-phone-calls-design.md`.
+  - The call engine is a **separate program**, `phone-helper/` (own AGPL licence, `LICENSE`); Lara never links to it. It
+    speaks one JSON line per command/event on stdin/stdout. Install once with `scripts/install-phone.sh` (downloads the
+    SDK with `phone-helper/fetch-sdk.sh`, builds, copies to `~/Library/Application Support/Lara/phone`). `scripts/install.sh` is unchanged.
+  - Lara side, new files only: `Sources/LaraCore/Phone/PhoneProtocol.swift` (messages, `PhoneSettings`),
+    `Sources/LaraMac/Phone/` (`PhoneBridge` turn by turn, `PhoneLine`/`HelperProcess`, `PhoneAudio`, `PhoneTool` = `call_me`),
+    `Sources/Lara/PhoneModel.swift` and `PhoneTab.swift` (Settings, Phone). Tiny edits: `LaraConfig.phone`, `AppModel`
+    (create the model, `confirmer.phoneAsk`, the tool in `rebuildBrain`), `SettingsView` (one tab). **Off by default**; with it off nothing starts.
+  - Calls never use the Mac speaker or mic. Only the owner's own line is called or answered. 10 minutes max, 6 outgoing
+    calls an hour, none while a Mac turn runs. Yes/no questions during a call are asked on the phone.
+  - Not yet seen by the owner inside Lara: a real call with the brain answering; the phone-side silence detection was
+    tuned in the helper test only (`phone-helper/try-call.py`). Known limits: turn by turn with a pause of a few seconds,
+    no cutting in; the Mac must be on and awake; free Linphone service is shared and for personal use.
+  - Helper findings: the recorder labels its file with a placeholder rate, so the true rate (48 kHz) is worked out from
+    the time; Linphone prints its own log on stdout, so JSON goes to a private copy of stdout.
 
 ## GitHub
 - GitHub `main` has everything up to looks and the Hugging Face connection (pushed 6 Dec). Local history before each push was combined into one commit; the originals stay in local

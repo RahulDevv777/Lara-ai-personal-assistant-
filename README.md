@@ -42,6 +42,11 @@ The app is not Apple-signed yet: the first time, right-click it and choose **Ope
 - `website` – the project website (plain HTML, CSS and JS; run `python3 -m http.server` inside it).
 - `docs` – product notes, design specs and the release checklist.
 
+## Phone calls (optional)
+Lara can ring your phone and talk, over a free internet phone line. It is off by default and needs a separate helper
+program in `phone-helper/`, which contains Linphone and is licensed AGPL v3 (see `phone-helper/LICENSE`). Lara itself does
+not include or link it; the rest of the project keeps its own licence. Install the helper with `scripts/install-phone.sh`.
+
 ## Contributing
 Read `CLAUDE.md` and `docs/HANDOFF.md` first. Use made-up names and numbers in tests and docs, never real ones, and run
 `scripts/check-public.py` before you push.
