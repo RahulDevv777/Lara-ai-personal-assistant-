@@ -150,10 +150,10 @@ final class Phone {
         // (and on any echo of her own voice, which is why cutting in needs a clearly louder voice).
         floor = db < floor ? db : floor + (db - floor) * 0.002
         if let silence = cutInSilence {
-            if db > floor + 15 && db > -50 {
+            if db > floor + 12 && db > -55 {
                 let since = loudSince ?? t
                 loudSince = since
-                if t - since > 0.5 {   // steady, so a click or a cough doesn't count
+                if t - since > 0.4 {   // steady, so a click or a cough doesn't count
                     cutInSilence = nil; loudSince = nil
                     _ = player?.close()
                     listen = Listen(began: since, maxWait: 5, endSilence: silence, speechAt: since, lastLoud: t)

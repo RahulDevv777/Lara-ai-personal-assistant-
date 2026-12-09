@@ -160,8 +160,15 @@ public actor PhoneBridge {
 
     private func converse(opening: String?) async {
         let began = now()
-        if let opening, !(await speak(opening)) { onNote("phone: ended, her opening line couldn't be played"); return }
         var quiet = 0, cutIn = false
+        if let opening {
+            // Talking over her opening line stops it too, and what is said is heard straight away.
+            switch await speak(opening, cuttable: true) {
+            case .failed: onNote("phone: ended, her opening line couldn't be played"); return
+            case .cut: onNote("phone: you talked over her"); cutIn = true
+            case .done: break
+            }
+        }
         while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {
             if !cutIn { line.send(.listen(maxWaitMs: 12000, endSilenceMs: 900)) }
             cutIn = false
@@ -222,7 +229,8 @@ public actor PhoneBridge {
             let left = end.timeIntervalSince(now())
             if left <= 0 { return .timeout }
             guard let e = await box.next(timeout: left) else { return box.isClosed ? .ended : .timeout }
-            if case .state(let s, _) = e, s == "ended" { return .ended }
+            if case .state(let s, let why) = e, s == "ended" { onNote("phone: the line ended (\(why.isEmpty ? "no reason given" : why))"); return .ended }
+            if case .error(let m) = e { onNote("phone: the call engine reported: \(m)") }
             if match(e) { return .event(e) }
         }
     }
