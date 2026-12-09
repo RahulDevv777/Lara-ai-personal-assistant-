@@ -204,3 +204,23 @@ final class PhoneBridgeTests: XCTestCase {
         XCTAssertTrue(PhoneBridge.forPhone(String(repeating: "One sentence here. ", count: 60)).hasSuffix("."))
     }
 }
+
+final class PhoneToolTests: XCTestCase {
+    func testPlacesTheCallWithTheOpeningLine() async throws {
+        let seen = Box<[String]>([])
+        let tool = PhoneTool.make(place: { line in seen.update { $0.append(line) }; return true })
+        XCTAssertEqual(tool.declaration.name, "call_me")
+        XCTAssertEqual(tool.classify(.object(["opening": .string("Hi")])), .act)
+        let r = try await tool.run(.object(["opening": .string("Hi, it's Lara.")]), ToolContext(turn: 1, callID: "t"))
+        XCTAssertEqual(r.status, .ok)
+        XCTAssertEqual(seen.get(), ["Hi, it's Lara."])
+    }
+
+    func testRefusesWithoutAnOpeningOrWhenItCannotRing() async throws {
+        let tool = PhoneTool.make(place: { _ in false })
+        let empty = try await tool.run(.object(["opening": .string("  ")]), ToolContext(turn: 1, callID: "t"))
+        let busy = try await tool.run(.object(["opening": .string("Hi")]), ToolContext(turn: 1, callID: "t"))
+        XCTAssertEqual(empty.status, .failed, "no opening line must fail")
+        XCTAssertEqual(busy.status, .failed, "a call that can't be placed must say so")
+    }
+}

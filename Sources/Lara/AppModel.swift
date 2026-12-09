@@ -8,11 +8,14 @@ import LaraMac
 final class OverlayConfirmer: ObservableObject, Confirmer {
     @Published var question: String?
     weak var voice: TurnCoordinator?
+    /// During a phone call the question goes to the phone instead; nil answer means no call, and the card decides as always.
+    var phoneAsk: (@Sendable (String) async -> Bool?)?
     private var asked = 0
     private var listening: Task<Void, Never>?
     private var waiting: CheckedContinuation<Bool, Never>?
 
     nonisolated func confirm(_ question: String) async -> Bool {
+        if let ask = await MainActor.run(body: { self.phoneAsk }), let answer = await ask(question) { return answer }
         await MainActor.run { NSSound.beep() }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { c in
@@ -56,6 +59,8 @@ final class AppModel: ObservableObject {
     let keys = CachedKeys(KeychainKeyStore())
     let confirmer = OverlayConfirmer()
     let coordinator: TurnCoordinator
+    /// Phone calls: off until the owner turns them on in Settings.
+    private(set) var phone: PhoneModel?
     let screen = MacScreen()
     private let ring = RingPanel()
     let cards = CardPanel()
@@ -132,6 +137,10 @@ final class AppModel: ObservableObject {
         voiceInUse = (config.voice.voice, config.voice.speed)
         agents = memory.map { BackgroundAgents(store: $0, home: NSHomeDirectory(), world: agentWorld()) }
         Task { [memory] in await memory?.stopUnfinishedAgents() }
+        let phoneModel = PhoneModel(keys: keys, brain: brain, transcriber: transcriber, synth: synth, coordinator: coordinator)
+        phone = phoneModel
+        confirmer.phoneAsk = { [weak phoneModel] q in await phoneModel?.ask(q) }
+        phoneModel.apply(config.phone)
         rebuildBrain()
         hotkey = HotkeyMonitor { [weak self] in self?.wakeUp { $0.toggle() } }
         hotkey?.start()
@@ -476,6 +485,7 @@ final class AppModel: ObservableObject {
 
     func save() {
         try? config.save(to: configURL)
+        phone?.apply(config.phone)
         Task { await router.update(config.routing); await agentRouter.update(config.routing) }
         rebuildBrain()
         let v = (config.voice.voice, config.voice.speed)
@@ -497,7 +507,7 @@ final class AppModel: ObservableObject {
         let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
         let tools = (memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base) + [PointTool.make(driver: MacDriver(), ring: ring), CardTool.make(cards)]
         sender = base.first { $0.name == "send_message" }
-        let mine = tools + (agents.map { [AgentTool.make($0)] } ?? [])
+        let mine = tools + (agents.map { [AgentTool.make($0)] } ?? []) + (phone?.callTool().map { [$0] } ?? [])
         // Connected services join only the owner's own conversation: never jobs, agents or helpers.
         let links = connections
         links.set(connected: Set(cfg.connections), custom: cfg.customConnections)

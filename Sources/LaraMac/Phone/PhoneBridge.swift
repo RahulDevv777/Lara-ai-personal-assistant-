@@ -28,6 +28,8 @@ public actor PhoneBridge {
     private let onStatus: @Sendable (Status) -> Void
     /// Called with true when a call begins and false when it ends.
     private let onCall: @Sendable (Bool) -> Void
+    /// Called before each answer is thought out, so the brain can be told this is a phone call.
+    private let beforeTurn: @Sendable () -> Void
     private let limits: Limits
     private let now: @Sendable () -> Date
 
@@ -43,9 +45,9 @@ public actor PhoneBridge {
                 transcribe: @escaping @Sendable ([Float]) async throws -> String, synth: Synthesizer,
                 audio: PhoneAudio = .live, busy: @escaping @Sendable () -> Bool = { false },
                 limits: Limits = Limits(), now: @escaping @Sendable () -> Date = { Date() },
-                onStatus: @escaping @Sendable (Status) -> Void = { _ in }, onCall: @escaping @Sendable (Bool) -> Void = { _ in }) {
+                onStatus: @escaping @Sendable (Status) -> Void = { _ in }, onCall: @escaping @Sendable (Bool) -> Void = { _ in }, beforeTurn: @escaping @Sendable () -> Void = {}) {
         self.line = line; self.settings = settings; self.brain = brain; self.transcribe = transcribe; self.synth = synth
-        self.audio = audio; self.busy = busy; self.limits = limits; self.now = now; self.onStatus = onStatus; self.onCall = onCall
+        self.audio = audio; self.busy = busy; self.limits = limits; self.now = now; self.onStatus = onStatus; self.onCall = onCall; self.beforeTurn = beforeTurn
     }
 
     /// True during a call. Readable from anywhere without waiting.
@@ -156,6 +158,7 @@ public actor PhoneBridge {
             audio.discard(wav)
             if text.count < 2 { continue }
             if Self.isGoodbye(text) { _ = await speak("Okay, bye!"); break }
+            beforeTurn()
             let out = await brain.reply(to: text, image: nil, onEvent: { _ in })
             let answer = out.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !(await speak(Self.forPhone(answer.isEmpty ? "Sorry, I couldn't do that." : answer))) { return }

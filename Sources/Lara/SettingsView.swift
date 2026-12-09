@@ -18,6 +18,7 @@ struct SettingsView: View {
             VoiceTab(model: model).tabItem { Label("Voice", systemImage: "waveform") }
             YouTab(model: model).tabItem { Label("You", systemImage: "person") }
             ConnectionsTab(model: model).tabItem { Label("Connections", systemImage: "link") }
+            PhoneTabHost(model: model).tabItem { Label("Phone", systemImage: "phone") }
             PermissionsView().tabItem { Label("Permissions", systemImage: "lock.shield") }
         }
         .padding(20)
