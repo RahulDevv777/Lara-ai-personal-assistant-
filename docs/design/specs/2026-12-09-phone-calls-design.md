@@ -84,3 +84,35 @@ plan above as the main path (the page stays as a fallback).
 - "Not acceptable here" was fixed by setting media encryption to SRTP (not mandatory).
 - Download tip: Linphone's server gives about 12 KB/s per connection; 24 parallel range requests with checksum checks fixed it.
 - Still to test: phone locked, Linphone closed; then listening (speech to text) and answering through the brain.
+
+## Build design (owner's rules, 9 Dec)
+1. **Nothing existing may change.** Phone is new files plus a small, off-by-default hook. With the switch off Lara behaves exactly
+   as today. Every old test must still pass, and `scripts/check-mic-lock.sh` must say ok. The locked mic code is never edited.
+2. **Linphone stays outside Lara (licence).** The call engine is a separate program, `phone-helper/` (own folder, own AGPL
+   licence file, built on its own). Lara never links to Linphone; it starts the helper only when the Phone switch is on and
+   talks to it by lines of JSON over the helper's input and output. The helper is not inside Lara.app. If Linphone is ever
+   replaced by a freely licensed engine (e.g. baresip, BSD), only the helper changes.
+3. **Free engine later:** Lara's side only needs to place calls and answer while the Mac is on; Linphone's push only matters for
+   the phone side, which stays the Linphone app. So a permissively licensed SIP engine can replace the helper's engine later.
+
+**Helper protocol (one JSON object per line)**
+- Lara to helper: `start` (user, domain; the password comes in the environment variable `LARA_PHONE_PASSWORD`, read from the
+  Keychain by Lara), `call` (to), `answer`, `say` (wav path), `listen` (maxWaitMs, endSilenceMs), `hangup`, `quit`.
+- Helper to Lara: `registered`, `state` (ringing, connected, ended + why), `incoming` (from), `spoke` (a `say` finished),
+  `heard` (wav path, or none if nobody spoke), `error` (message).
+- Listening: the helper watches the caller's level (`Call.playVolume`), records one utterance with `startRecording` /
+  `stopRecording` and reports the file. Speech: `Call.player` plays Lara's WAV into the call.
+
+**Lara side (new files only, `Sources/LaraMac/Phone/`)**
+- `PhoneBridge`: starts and stops the helper, runs one call turn by turn: heard WAV, then Lara's own speech-to-text, then
+  `AgentBrain.reply(to:image:onEvent:)` (the same brain as the type bar, memory included), then Kokoro WAV, then `say`.
+- Replies are never spoken on the Mac. The phone turn does not use `TurnCoordinator`, so the Mac mic and speaker stay untouched.
+- Questions that need a yes (sending, deleting, changing) are asked on the call and answered by voice, by a phone-only
+  `Confirmer`; they never pop up on the Mac or wait for a click while the owner is away.
+- Only the owner's own line may be called, and only it may call her. Limits: call length, no call while a Mac turn is running.
+- Settings: a Phone switch (off by default), the two line names, password in the Keychain, status line.
+
+**Steps (each tried by the owner)**
+1. Helper alone: Lara's line calls, says a sentence, listens, writes what it heard to a file (owner on the real phone).
+2. Bridge in Lara with a fake helper in tests; Lara listens and answers through the brain with the helper.
+3. Settings switch, Keychain, onboarding page; "Lara calls you" tool and job/reminder calls; install and owner's try.
