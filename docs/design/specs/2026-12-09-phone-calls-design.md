@@ -1,0 +1,65 @@
+# Lara on your phone (draft for approval, 9 Dec 2026)
+
+**Wish:** Lara can call the owner's cell phone, talk, and answer questions; free.
+
+## The honest limit
+A real phone call to a cell number goes through a phone company, and that is never free forever. So two paths:
+1. **Free, forever: "Call Lara" over the internet.** Looks and feels like a call, but it is a page on the phone (added to the
+   Home Screen), not the phone's dialer. Works on mobile data or Wi-Fi, anywhere.
+2. **Real phone call (optional, later): through a calling service** (for example Twilio). Free only while a trial credit lasts
+   (roughly a few cents a minute afterwards), calls only to numbers the owner has verified, and a trial message plays first.
+   Rules for numbers in some countries (India included) need checking before this is promised.
+
+## What gets built (path 1)
+One new part in the Mac app, the **phone door**, plus a phone page. The Mac mic and Right Shift are not touched.
+
+- **Phone door** (new files only, inside Lara): a small private server. The phone sends what the owner said (audio, turned
+  into words by Lara's own speech-to-text, or typed); the door hands the words to the same brain as the type bar
+  (`submitTyped`); the reply comes back as words and voice.
+- **Phone page** (plain HTML/JS, served by the door): big "Talk" button, live captions, speaks the replies.
+- **Private link, free:** Tailscale (free personal plan) joins the phone and the Mac in one private network. Nothing is open
+  to the internet. A secret code is also required.
+- **"Lara calls you":** a free push (ntfy app) says "Lara is calling", a tap opens the page. Lara can use it for finished jobs,
+  reminders, "call me when the download ends", or when a background agent has a question.
+- **Safety, same rules as at the Mac:** she asks before sending, deleting or changing anything, and waits for a spoken yes
+  from the phone. A "Phone" switch in the dashboard is OFF by default and shows who is connected.
+
+## Needs to be true
+- The Mac is on, awake and Lara is open (a "keep awake while phone is on" option is part of the build).
+- The phone has the Tailscale app and the ntfy app installed (both free).
+
+## Order of work (each step installed and tried by the owner before the next)
+1. **M23 Door + page, typing only.** Phone page talks to Lara by text. Tests, install, owner tries.
+2. **M24 Voice.** Hold to talk, she answers aloud (her voice if it can be streamed, else the phone's voice).
+3. **M25 "Lara calls you".** Push notification and the tool "call me".
+4. **M26 (optional) Real phone number.** Only if the owner wants a normal call and accepts the trial limits.
+
+## Not in scope
+Calling anyone other than the owner. Answering calls for the owner. Running without the Mac.
+
+## Chosen path (owner, 9 Dec): a free internet phone line (SIP) with the Linphone app
+Lara gets her own free line (a sip.linphone.org address); the phone runs the Linphone app with the owner's own free line. Lara calls
+the owner's address, the phone rings with an Answer button, and they talk. No cost, works anywhere. This replaces the page-and-push
+plan above as the main path (the page stays as a fallback).
+
+**How it fits Lara**
+- Calling code: Linphone's SDK as a Swift package (macOS build; the one found on 9 Dec was a pre-release 5.4, so the newest
+  stable build must be checked first). It is GPLv3; the repo is public, so this is a licence note in the README.
+- Audio: the SDK's "use files" mode, so the call never touches the Mac's speaker or mic (the locked mic code stays untouched).
+  The caller's voice is recorded to a file, turned into words by Lara's own speech-to-text, answered by the same brain as the
+  type bar (`submitTyped`), and her reply is played into the call from a voice file. Expect a pause of a few seconds per turn
+  at first; shorter later.
+- Safety: same rules as at the Mac (asks before sending, deleting or changing; a spoken yes). Only the owner's address can be
+  called or can call her. Passwords live in the Keychain, never in the repo. A "Phone" switch in the dashboard, OFF by default.
+- Needs: Mac on and awake with Lara open; Linphone app on the phone; two free accounts (owner creates both, passwords stay with them).
+
+**Known risks (not yet tested)**
+- Whether the ring appears reliably when the phone is locked and the app closed depends on Linphone's push; reviews are mixed.
+- Whether the current macOS SDK builds cleanly under Swift 6 in this package.
+- Real-time two-way audio through files is turn by turn, not a live open line.
+
+**Steps (each tried by the owner before the next)**
+1. Spike outside Lara's code: build the SDK in a scratch package, register Lara's line, ring the owner's phone with a test tone.
+2. M23 "Lara answers": the owner calls Lara; she greets, hears, answers by voice.
+3. M24 "Lara calls you": jobs, reminders and the tool "call me" place the call.
+4. M25 safety, Phone switch, onboarding page in the dashboard.
