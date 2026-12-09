@@ -646,6 +646,8 @@ final class AppModel: ObservableObject {
 
     /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
     private func stateChanged(_ state: LaraState) {
+        // TEMPORARY (owner's OK 2026-12-09, slow start of thinking): when each step began, no words. Remove once it is understood.
+        Task { await helperNote("timing \(state)") }
         if state == .hidden { ring.hide(); cards.hide() } else { stopSample() }
         let want = (state == .hidden || state == .idle) && config.voice.wakeWord && !phoneOnCall
         if want, wake == nil, !askingSpeech {
