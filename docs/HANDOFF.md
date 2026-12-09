@@ -63,7 +63,7 @@ Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
   and on the website (`website/orb.js`). Test: `theLittleDotsGatherIntoARowWhileSheSpeaksOrThinks`. 262 LaraMac and 373 LaraCore tests.
 - **Website and clean room (9 Dec):** new minimal hero ("cool wow" style). GitHub history is one clean commit; no other
   project, tool or personal trace; no remote tags. Hero commits are local until the owner says push.
-- **Phone calls (9 Dec, step 3 built, owner's try pending):** Lara can ring the owner's iPhone and talk, and the owner can
+- **Phone calls (9 Dec, installed; owner says it works):** the page is Dashboard, Phone (not the old Settings window). Lara can ring the owner's iPhone and talk, and the owner can
   ring her. Free internet phone line (Linphone/SIP), not a real phone number. Spec: `docs/design/specs/2026-12-09-phone-calls-design.md`.
   - The call engine is a **separate program**, `phone-helper/` (own AGPL licence, `LICENSE`); Lara never links to it. It
     speaks one JSON line per command/event on stdin/stdout. Install once with `scripts/install-phone.sh` (downloads the
