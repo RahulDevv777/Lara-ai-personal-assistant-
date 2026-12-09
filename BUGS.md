@@ -851,3 +851,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Log: the model heard "call me once you get the report", started the agent, never used `call_me`; the result was spoken on the Mac.
 - Fix: the owner's own words decide (`PhoneTool.asksForCallAfter`): checked on the agent's brief when it ends, and on later requests while one is going. The model no longer has to remember. Listening on a call ends after 25 s of speech at most.
 - Working in the same log: calls ring, are picked up, cut-in ("you talked over her") works, answers come.
+
+## 2026-12-10: first two words of her opening line cut off when the owner picks up
+- Cause: she spoke the instant the call connected, before the sound path was open. (Also, "Hello?" on picking up could now cut her off.)
+- Fix: she waits 1 s after the call connects before the opening; cut-in is not armed in the first 1.5 s of any sentence.
+- To confirm: the owner hears the whole opening. If words are still lost, raise `Limits.settle`.

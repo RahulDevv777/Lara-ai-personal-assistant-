@@ -41,7 +41,7 @@ final class Phone {
     var listen: Listen?
     var floor = 0.0, floorSet = false
     // Cutting in: while she speaks, a caller's steady voice stops her and goes straight on to listening.
-    var cutInSilence: Double?, loudSince: Double?
+    var cutInSilence: Double?, loudSince: Double?, cutInFrom = 0.0
     var lastLevelLog = 0.0
 
     func start(user: String, domain: String, enc: String) {
@@ -131,7 +131,7 @@ final class Phone {
             pl.addDelegate(delegate: PlayerDelegateStub(onEofReached: { [unowned self] _ in self.cutInSilence = nil; emit(["ev": "spoke", "wav": self.saying]) }))
         }
         saying = wav
-        cutInSilence = cutInMs.map { $0 / 1000 }; loudSince = nil
+        cutInSilence = cutInMs.map { $0 / 1000 }; loudSince = nil; cutInFrom = now() + 1.5   // not in her first moments: "Hello?" on picking up isn't a cut-in
         do { try pl.open(filename: wav); try pl.start() } catch { fail("say: \(error)") }
     }
 
@@ -150,7 +150,7 @@ final class Phone {
         // (and on any echo of her own voice, which is why cutting in needs a clearly louder voice).
         floor = db < floor ? db : floor + (db - floor) * 0.002
         if let silence = cutInSilence {
-            if db > floor + 12 && db > -55 {
+            if t >= cutInFrom, db > floor + 12 && db > -55 {
                 let since = loudSince ?? t
                 loudSince = since
                 if t - since > 0.4 {   // steady, so a click or a cough doesn't count

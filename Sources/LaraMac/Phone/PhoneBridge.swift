@@ -13,6 +13,8 @@ public actor PhoneBridge {
         public var maxOutgoingPerHour = 6
         /// Silent turns in a row before she says goodbye and hangs up.
         public var quietTurns = 2
+        /// Seconds the line is given to settle after the owner picks up, so her first words aren't lost.
+        public var settle = 1.0
         public init() {}
     }
 
@@ -161,6 +163,8 @@ public actor PhoneBridge {
     private func converse(opening: String?) async {
         let began = now()
         var quiet = 0, cutIn = false
+        // The sound path is only just open when the call connects: speaking at once loses her first words.
+        if opening != nil, limits.settle > 0 { try? await Task.sleep(for: .seconds(limits.settle)) }
         if let opening {
             // Talking over her opening line stops it too, and what is said is heard straight away.
             switch await speak(opening, cuttable: true) {

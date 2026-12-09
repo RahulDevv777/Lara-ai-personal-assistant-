@@ -48,7 +48,7 @@ final class PhoneBridgeTests: XCTestCase {
 
     func make(_ line: FakeLine, brain: Brain = FakeBrain(events: [.text("It is noon.")]), settings: (@Sendable () -> PhoneSettings)? = nil,
               busy: @escaping @Sendable () -> Bool = { false }, transcribe: (@Sendable ([Float]) async throws -> String)? = nil,
-              limits: PhoneBridge.Limits = .init()) -> PhoneBridge {
+              limits: PhoneBridge.Limits = { var l = PhoneBridge.Limits(); l.settle = 0; return l }()) -> PhoneBridge {
         PhoneBridge(line: line, settings: settings ?? onSettings(), brain: brain,
                     transcribe: transcribe ?? { s in s == [1] ? "what time is it" : "goodbye" },
                     synth: FakeSynth(), audio: audio, busy: busy, limits: limits)
@@ -167,7 +167,7 @@ final class PhoneBridgeTests: XCTestCase {
 
     func testCallsPerHourAreLimited() async {
         let line = FakeLine(); line.rings = false
-        var l = PhoneBridge.Limits(); l.maxOutgoingPerHour = 1
+        var l = PhoneBridge.Limits(); l.settle = 0; l.maxOutgoingPerHour = 1
         let bridge = make(line, limits: l)
         await bridge.start()
         await signedIn(bridge)
