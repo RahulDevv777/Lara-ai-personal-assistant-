@@ -299,3 +299,40 @@ final class PhoneToolTests: XCTestCase {
         XCTAssertEqual(busy.status, .failed, "a call that can't be placed must say so")
     }
 }
+
+final class CallSchedulerTests: XCTestCase {
+    func testRingsAfterTheWaitWithTheSameLine() async throws {
+        let seen = Box<[String]>([]), waits = Box<[Duration]>([])
+        let sc = CallScheduler(place: { l in seen.update { $0.append(l) }; return true }, sleep: { d in waits.update { $0.append(d) } })
+        let tool = PhoneTool.make(place: { _ in XCTFail("must not ring now"); return true }, later: { l, m in await sc.schedule(l, minutes: m) })
+        let r = try await tool.run(.object(["opening": .string("Time for the washroom."), "minutes": .number(2)]), ToolContext(turn: 1, callID: "t"))
+        XCTAssertEqual(r.status, .ok)
+        for _ in 0..<100 where seen.get().isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(seen.get(), ["Time for the washroom."])
+        XCTAssertEqual(waits.get().first, .seconds(120))
+    }
+
+    func testRefusesBadMinutesAndTooMany() async throws {
+        let sc = CallScheduler(place: { _ in true }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
+        let zero = await sc.schedule("Hi", minutes: 0), huge = await sc.schedule("Hi", minutes: 1441)
+        XCTAssertFalse(zero); XCTAssertFalse(huge)
+        for _ in 0..<5 { let ok = await sc.schedule("Hi", minutes: 1); XCTAssertTrue(ok) }
+        let sixth = await sc.schedule("Hi", minutes: 1)
+        XCTAssertFalse(sixth)
+        await sc.cancelAll()
+    }
+
+    func testBusyLineIsRetriedThenGivenUp() async throws {
+        let tries = Box<Int>(0)
+        let sc = CallScheduler(place: { _ in tries.update { $0 += 1 }; return false }, sleep: { _ in })
+        _ = await sc.schedule("Hi", minutes: 1)
+        for _ in 0..<100 where await sc.count > 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(tries.get(), 6)
+    }
+
+    func testWithoutLaterTheToolSaysItCannot() async throws {
+        let tool = PhoneTool.make(place: { _ in true })
+        let r = try await tool.run(.object(["opening": .string("Hi"), "minutes": .number(2)]), ToolContext(turn: 1, callID: "t"))
+        XCTAssertEqual(r.status, .failed)
+    }
+}

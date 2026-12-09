@@ -23,6 +23,7 @@ final class PhoneModel: ObservableObject {
     }
 
     private var bridge: PhoneBridge?
+    private var scheduler: CallScheduler?
     /// Told when a call starts or ends, so the rest of Lara can keep out of the way.
     var onCallChange: ((Bool) -> Void)?
     private var applied = PhoneSettings()
@@ -57,7 +58,7 @@ final class PhoneModel: ObservableObject {
         applied = s
         guard changed || bridge == nil else { return }
         if let b = bridge { Task { await b.stop() }; bridge = nil }
-        guard s.enabled else { status = "Off"; return }
+        guard s.enabled else { status = "Off"; if let sc = scheduler { Task { await sc.cancelAll() } }; return }
         guard s.isReady else { status = "Fill in both line names"; return }
         Task { await startBridge() }
     }
@@ -128,9 +129,12 @@ final class PhoneModel: ObservableObject {
     /// The "call me" tool, only while the line is switched on and ready.
     func callTool() -> ToolSpec? {
         guard settings.value.isReady else { return nil }
-        return PhoneTool.make(place: { [weak self] line in
+        let place: @Sendable (String) async -> Bool = { [weak self] line in
             guard let b = await self?.bridge else { return false }
             return await b.callOwner(opening: line)
-        })
+        }
+        let later = scheduler ?? CallScheduler(place: place)
+        scheduler = later
+        return PhoneTool.make(place: place, later: { line, minutes in await later.schedule(line, minutes: minutes) })
     }
 }
