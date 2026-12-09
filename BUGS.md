@@ -835,3 +835,9 @@ Cause not proven. The test was not changed.
 - 2026-12-05 23:06: the fix for (1) is installed. Waiting for the owner's try.
 - 2026-12-05 23:11: (1) FIXED. The owner asked for the comparison table and a card appeared; the log shows `card`,
   kind table, ok, and no app tool. This try named no app, so the original mix with "open Notes" was not tried again.
+
+## Owner's OK, 2026-12-09: end-of-speech wait 1.6 s to 1.1 s
+Owner: "Yes, 1.1 seconds" (thinking started too late after speaking). One value changed, `TurnCoordinator` default detector
+`endSilence`. Nothing else in the mic files. Installed with `MIC_CHANGE_APPROVED=1 scripts/install.sh`. `mic-locked-v1` NOT moved
+until the owner says it is good. **To confirm:** the same request ends about 1.1 s after speaking; a long number said with a short
+pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac/Session/TurnCoordinator.swift`.
