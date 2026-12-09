@@ -75,3 +75,12 @@ plan above as the main path (the page stays as a fallback).
 - **Fallback that avoids the licence:** a calling service used by plain web requests (the user brings their own account), or
   Telegram voice messages. Neither puts anyone else's code inside Lara.
 - Phone stays an optional switch, off by default, so users who don't want it get the normal Lara.
+
+## Spike result (9 Dec, owner's iPhone, screen on, Linphone open)
+- Linphone macOS SDK 5.5.47 (novideo) builds and runs in a Swift 6 package (the wrapper target in Swift 5 mode); the core must be
+  iterated by a 20 ms timer, `useFiles` mode keeps the call off the Mac's speaker and mic.
+- Lara's line signed in, rang the owner's phone, the owner answered, Lara spoke a sentence in her own Kokoro voice (24 kHz WAV
+  converted to 16 kHz mono) and the phone's voice was recorded to a file with real audio in it.
+- "Not acceptable here" was fixed by setting media encryption to SRTP (not mandatory).
+- Download tip: Linphone's server gives about 12 KB/s per connection; 24 parallel range requests with checksum checks fixed it.
+- Still to test: phone locked, Linphone closed; then listening (speech to text) and answering through the brain.
