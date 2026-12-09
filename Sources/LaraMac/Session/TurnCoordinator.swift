@@ -73,7 +73,7 @@ public final class TurnCoordinator: ObservableObject {
         self.leastToInterrupt = leastToInterrupt
         self.ear = ear; self.mayInterrupt = mayInterrupt
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
-        self.makeDetector = detector ?? { SilenceDetector(endSilence: 1.0, maxNoSpeech: idleTimeout) }
+        self.makeDetector = detector ?? { SilenceDetector(endSilence: 1.6, maxNoSpeech: idleTimeout) }
     }
 
     // MARK: controls
