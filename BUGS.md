@@ -841,3 +841,8 @@ Owner: "Yes, 1.1 seconds" (thinking started too late after speaking). One value 
 `endSilence`. Nothing else in the mic files. Installed with `MIC_CHANGE_APPROVED=1 scripts/install.sh`. `mic-locked-v1` NOT moved
 until the owner says it is good. **To confirm:** the same request ends about 1.1 s after speaking; a long number said with a short
 pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac/Session/TurnCoordinator.swift`.
+
+## 2026-12-10: "call me when it's ready" never called
+- Cause: she said "I'll call you" but had no way to; a finished agent only spoke on the Mac. Calls also left no trace in the activity log.
+- Fix: `call_me` takes `after_agent` (rings when the background agent ends, with its findings, no Mac announcement; falls back to the Mac if the line can't ring). A call asked for during a call rings when it ends. Call openings are cut to about 240 characters. The activity log now has "phone: ..." steps (ringing, picked up, heard you / nothing, talked over her, ended and why), never words.
+- Not yet tried by the owner on a real call.

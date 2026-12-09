@@ -26,6 +26,10 @@ final class PhoneModel: ObservableObject {
     private var scheduler: CallScheduler?
     /// Told when a call starts or ends, so the rest of Lara can keep out of the way.
     var onCallChange: ((Bool) -> Void)?
+    /// Steps of a call for the activity log (never words).
+    var onNote: ((String) -> Void)?
+    /// Keeps a call for when a background agent ends; the agent's number, or nil.
+    var afterAgent: (@Sendable (String, Int64?) async -> Int64?)?
     private var applied = PhoneSettings()
     private var starting = false
     private let settings = Held(PhoneSettings())
@@ -102,7 +106,8 @@ final class PhoneModel: ObservableObject {
                                 onCall: { [weak self] on in Task { @MainActor in self?.onCallChange?(on) } },
                                 beforeTurn: {
                                     brain.note("phone call: the owner is talking to you by phone, away from the Mac. Answer in one or two short, plain sentences with no lists, and say any result out loud. They can't see the screen or any card.")
-                                })
+                                },
+                                onNote: { [weak self] n in Task { @MainActor in self?.onNote?(n) } })
             bridge = b
             await b.start()
         } catch { status = "The phone engine wouldn't start." }
@@ -126,6 +131,12 @@ final class PhoneModel: ObservableObject {
         return await b.askYesNo(question)
     }
 
+    /// Rings the owner with `opening`. False when the line can't take it.
+    func callOwner(opening: String) async -> Bool {
+        guard let b = bridge else { return false }
+        return await b.callOwner(opening: opening)
+    }
+
     /// The "call me" tool, only while the line is switched on and ready.
     func callTool() -> ToolSpec? {
         guard settings.value.isReady else { return nil }
@@ -135,6 +146,7 @@ final class PhoneModel: ObservableObject {
         }
         let later = scheduler ?? CallScheduler(place: place)
         scheduler = later
-        return PhoneTool.make(place: place, later: { line, minutes in await later.schedule(line, minutes: minutes) })
+        let after = afterAgent
+        return PhoneTool.make(place: place, later: { line, minutes in await later.schedule(line, minutes: minutes) }, afterAgent: after)
     }
 }

@@ -28,7 +28,7 @@ public struct AgentNews: Sendable {
     }
 
     /// The findings without the sentences about files: those are on screen.
-    static func findings(_ line: String) -> String {
+    public static func findings(_ line: String) -> String {
         let sentences = line.replacingOccurrences(of: #"([.!?])\s+"#, with: "$1\n", options: .regularExpression)
             .split(separator: "\n").map(String.init)
         let kept = sentences.filter { $0.range(of: #"report\.md|(written|wrote|saved) (the|a|my) report|RESULT\.md"#, options: [.regularExpression, .caseInsensitive]) == nil }

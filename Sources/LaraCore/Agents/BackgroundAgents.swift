@@ -71,6 +71,20 @@ public actor BackgroundAgents {
 
     public func items() -> [Item] { shown }
 
+    /// Agents the owner asked to be phoned about when they end, with the line to open that call with.
+    private var callOnEnd: [Int64: String] = [:]
+
+    /// "Call me when it's done": remembers the call for agent `id`, or for the newest one still going.
+    /// The number it is kept for, or nil when none is waiting or working.
+    public func callWhenDone(_ id: Int64?, opening: String) -> Int64? {
+        guard let item = id.map({ n in shown.first { $0.id == n && $0.run.active } }) ?? shown.last(where: { $0.run.active }) else { return nil }
+        callOnEnd[item.id] = opening
+        return item.id
+    }
+
+    /// The opening line of the call asked for when this agent ends, once; nil if none was asked for.
+    public func takeCall(_ id: Int64) -> String? { callOnEnd.removeValue(forKey: id) }
+
     public func recent() async -> [AgentRun] { await store.agents() }
 
     public func start(kind: String, task: String, folder: String? = nil, turn: Int, now: Date = Date(), calendar: Calendar = .current) async throws -> AgentRun {

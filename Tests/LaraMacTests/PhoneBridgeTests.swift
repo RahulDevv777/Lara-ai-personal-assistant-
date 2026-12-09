@@ -320,6 +320,31 @@ final class PhoneToolTests: XCTestCase {
     }
 }
 
+final class CallAfterTests: XCTestCase {
+    func testKeepsTheCallForWhenTheAgentEndsAndSaysNothingMore() async throws {
+        let kept = Box<[String]>([])
+        let tool = PhoneTool.make(place: { _ in XCTFail("must not ring now"); return true },
+                                  afterAgent: { line, id in kept.update { $0.append("\(line)|\(String(describing: id))") }; return 7 })
+        let r = try await tool.run(.object(["opening": .string("Your report is ready."), "after_agent": .bool(true)]), ToolContext(turn: 1, callID: "t"))
+        XCTAssertEqual(r.status, .ok)
+        XCTAssertEqual(kept.get(), ["Your report is ready.|nil"])
+    }
+
+    func testFailsPlainlyWhenNoAgentIsGoing() async throws {
+        let tool = PhoneTool.make(place: { _ in true }, afterAgent: { _, _ in nil })
+        let r = try await tool.run(.object(["opening": .string("Hi"), "after_agent": .bool(true)]), ToolContext(turn: 1, callID: "t"))
+        XCTAssertEqual(r.status, .failed)
+    }
+
+    func testAnOpeningStaysShort() {
+        let long = String(repeating: "Kolkata has a long wait for slots. ", count: 30)
+        let short = PhoneTool.shortOpening(long)
+        XCTAssertLessThanOrEqual(short.count, 240)
+        XCTAssertTrue(short.hasSuffix("."))
+        XCTAssertEqual(PhoneTool.shortOpening("Hi there."), "Hi there.")
+    }
+}
+
 final class CallSchedulerTests: XCTestCase {
     func testRingsAfterTheWaitWithTheSameLine() async throws {
         let seen = Box<[String]>([]), waits = Box<[Duration]>([])

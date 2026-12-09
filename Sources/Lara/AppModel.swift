@@ -146,6 +146,8 @@ final class AppModel: ObservableObject {
             self?.phoneOnCall = on
             if let self { self.stateChanged(self.coordinator.state) }
         }
+        phoneModel.onNote = { [weak self] note in Task { try? await self?.log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string(note)]))) } }
+        phoneModel.afterAgent = { [weak self] opening, id in await self?.agents?.callWhenDone(id, opening: opening) }
         phoneModel.apply(config.phone)
         rebuildBrain()
         hotkey = HotkeyMonitor { [weak self] in self?.wakeUp { $0.toggle() } }
@@ -303,7 +305,22 @@ final class AppModel: ObservableObject {
 
     private func showAgents(_ items: [BackgroundAgents.Item]) { agentItems = items }
 
-    private func agentFinished(_ run: AgentRun) { agentNews.add(run) }
+    /// A finished agent the owner asked to be phoned about is told by phone; otherwise, or if the line can't take it, aloud on the Mac.
+    private func agentFinished(_ run: AgentRun) {
+        Task { [weak self] in
+            guard let self else { return }
+            if let opening = await agents?.takeCall(run.id), let phone {
+                let found = run.state == .done ? AgentNews.findings(run.line) : "It couldn't finish."
+                let line = PhoneTool.shortOpening(opening + " " + found, limit: 300)
+                if await phone.callOwner(opening: line) {
+                    brain.note("background agent \(run.id) (\(run.title)) has ended and you are ringing the owner to tell them: «\(found)». Its full report: agent, action result, id \(run.id).")
+                    try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("agent told by phone"), "agent": .number(Double(run.id))])))
+                    return
+                }
+            }
+            agentNews.add(run)
+        }
+    }
 
     private func agentTold(_ id: Int64) { agentNews.told(id) }
 

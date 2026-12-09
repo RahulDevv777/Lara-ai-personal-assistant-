@@ -39,25 +39,47 @@ public actor CallScheduler {
 
 /// "Lara calls you": the one tool that rings the owner's own phone, now or in a few minutes.
 public enum PhoneTool {
+    /// A call opens short: at most about 240 characters, cut after a whole sentence when there is one.
+    public static func shortOpening(_ text: String, limit: Int = 240) -> String {
+        let t = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count > limit else { return t }
+        let cut = t.prefix(limit)
+        if let i = cut.lastIndex(where: { ".!?".contains($0) }), cut.distance(from: cut.startIndex, to: i) > limit / 3 { return String(cut[...i]) }
+        return String(cut).trimmingCharacters(in: .whitespaces) + "."
+    }
+
     /// `place` asks for a call that opens with the given line; false when it can't be placed now.
     /// `later` keeps a call for some minutes from now; false when it can't be kept.
+    /// `afterAgent` keeps a call for when a background agent ends (its number, or the newest one going); the number it was kept for, or nil.
     public static func make(place: @escaping @Sendable (String) async -> Bool,
-                            later: (@Sendable (String, Int) async -> Bool)? = nil) -> ToolSpec {
+                            later: (@Sendable (String, Int) async -> Bool)? = nil,
+                            afterAgent: (@Sendable (String, Int64?) async -> Int64?)? = nil) -> ToolSpec {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "call_me",
                 description: """
                     Ring the owner's own phone and talk to them there. Use it only when the owner asks you to call them: now, \
                     or later ("call me back in 2 minutes", "call me and remind me to ..."). For a later call give minutes. \
-                    It never calls anyone else. Give a short opening line to say when they answer, \
+                    When they ask to be called after a background agent or its research is done ("call me when the report is ready"), \
+                    set after_agent true right after you start it: the call then comes when it ends, with what it found, and you say nothing more. \
+                    When they ask to be called after you finish something now, finish it first, then call with the result in the opening line. \
+                    It never calls anyone else. Give a short opening line (one or two short sentences) to say when they answer, \
                     and if they asked to be reminded of something, put the reminder in that line.
                     """,
                 parameters: .object(["opening": .string("what to say first when they pick up, one or two short sentences"),
-                                     "minutes": .integer("ring this many minutes from now (1 to 1440); leave out to ring now")], required: ["opening"])),
+                                     "minutes": .integer("ring this many minutes from now (1 to 1440); leave out to ring now"),
+                                     "after_agent": .boolean("ring when a background agent has finished, instead of now"),
+                                     "agent": .integer("with after_agent: that agent's number; leave out for the newest one still going")], required: ["opening"])),
             classify: { _ in .act },
             run: { a, _ in
-                let line = a["opening"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let line = shortOpening(a["opening"]?.stringValue ?? "")
                 guard !line.isEmpty else { return .failed("Say what to open the call with.") }
+                if a["after_agent"]?.boolValue == true {
+                    guard let afterAgent, let id = await afterAgent(line, a["agent"]?.intValue.map { Int64($0) }) else {
+                        return .failed("No background agent is waiting or working to call about. Tell the owner in words.")
+                    }
+                    return .ok("I'll ring the owner when background agent \(id) ends, with what it found. Tell them in one short line, and stop. Don't say the result yourself.")
+                }
                 if let minutes = a["minutes"]?.intValue {
                     guard let later, await later(line, minutes) else {
                         return .failed("I couldn't set that call: it must be 1 to 1440 minutes from now, with at most 5 waiting. Tell the owner in words.")

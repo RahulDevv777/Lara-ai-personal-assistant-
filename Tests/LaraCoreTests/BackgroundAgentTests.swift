@@ -254,3 +254,13 @@ private func crew() async throws -> (BackgroundAgents, Gate, MemoryStore) {
     #expect(gate.read.get() == [id])
     #expect(try await tool.run(.object(["action": .string("start")]), ToolContext(turn: 99, callID: "c")).status == .failed)
 }
+
+
+@Test func aCallAskedForIsKeptForTheAgentThatIsGoingAndGivenOnce() async throws {
+    let (agents, _, _) = try await crew()
+    #expect(await agents.callWhenDone(nil, opening: "Ready.") == nil, "no agent is going yet")
+    let run = try await agents.start(kind: "researcher", task: "", turn: 1)
+    #expect(await agents.callWhenDone(nil, opening: "Your keyboards are ready.") == run.id)
+    #expect(await agents.takeCall(run.id) == "Your keyboards are ready.")
+    #expect(await agents.takeCall(run.id) == nil, "a call is made once")
+}

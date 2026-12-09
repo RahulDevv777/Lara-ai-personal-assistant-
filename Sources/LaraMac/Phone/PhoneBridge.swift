@@ -30,6 +30,8 @@ public actor PhoneBridge {
     private let onCall: @Sendable (Bool) -> Void
     /// Called before each answer is thought out, so the brain can be told this is a phone call.
     private let beforeTurn: @Sendable () -> Void
+    /// What happened, for the log: steps and reasons only, never words.
+    private let onNote: @Sendable (String) -> Void
     private let limits: Limits
     private let now: @Sendable () -> Date
 
@@ -39,7 +41,7 @@ public actor PhoneBridge {
     private var registered = false
     private var inCall = false
     private var stopped = false
-    private var pending: [(opening: String, at: Date)] = []
+    private var pending: [(opening: String, at: Date, patience: TimeInterval)] = []
     private var dialed: [Date] = []
     private var serving: Task<Void, Never>?
     private let flag = CallFlag()
@@ -48,9 +50,9 @@ public actor PhoneBridge {
                 transcribe: @escaping @Sendable ([Float]) async throws -> String, synth: Synthesizer,
                 audio: PhoneAudio = .live, busy: @escaping @Sendable () -> Bool = { false },
                 limits: Limits = Limits(), now: @escaping @Sendable () -> Date = { Date() },
-                onStatus: @escaping @Sendable (Status) -> Void = { _ in }, onCall: @escaping @Sendable (Bool) -> Void = { _ in }, beforeTurn: @escaping @Sendable () -> Void = {}) {
+                onStatus: @escaping @Sendable (Status) -> Void = { _ in }, onCall: @escaping @Sendable (Bool) -> Void = { _ in }, beforeTurn: @escaping @Sendable () -> Void = {}, onNote: @escaping @Sendable (String) -> Void = { _ in }) {
         self.line = line; self.settings = settings; self.brain = brain; self.transcribe = transcribe; self.synth = synth
-        self.audio = audio; self.busy = busy; self.limits = limits; self.now = now; self.onStatus = onStatus; self.onCall = onCall; self.beforeTurn = beforeTurn
+        self.audio = audio; self.busy = busy; self.limits = limits; self.now = now; self.onStatus = onStatus; self.onCall = onCall; self.beforeTurn = beforeTurn; self.onNote = onNote
     }
 
     /// True during a call. Readable from anywhere without waiting.
@@ -78,8 +80,13 @@ public actor PhoneBridge {
 
     /// Asks for a call to the owner that opens with `opening`. False when it can't be placed now.
     public func callOwner(opening: String) -> Bool {
-        guard settings().isReady, registered, !inCall, !stopped, canDial() else { return false }
-        pending.append((opening, now()))
+        guard settings().isReady, registered, !stopped, canDial() else {
+            onNote("phone: call not placed (\(!settings().isReady ? "phone not set up" : !registered ? "line not ready" : stopped ? "stopped" : "hourly limit"))")
+            return false
+        }
+        // Asked for during a call, it rings once that call is over.
+        pending.append((opening, now(), inCall ? 900 : 120))
+        onNote(inCall ? "phone: call queued until this one ends" : "phone: call queued")
         box.push(.ready)   // wake the loop
         return true
     }
@@ -90,7 +97,7 @@ public actor PhoneBridge {
 
     private func serve() async {
         while !stopped {
-            pending.removeAll { now().timeIntervalSince($0.at) > 120 }
+            pending.removeAll { now().timeIntervalSince($0.at) > $0.patience }
             if registered, !inCall, !busy(), let p = pending.first {
                 pending.removeFirst()
                 await outgoing(p.opening)
@@ -103,7 +110,7 @@ public actor PhoneBridge {
             switch e {
             case .registered: registered = true; onStatus(.ready)
             case .incoming(let from): await incoming(from)
-            case .error(let m): if !inCall { onStatus(.trouble(m)) }
+            case .error(let m): onNote("phone: line error"); if !inCall { onStatus(.trouble(m)) }
             default: break
             }
         }
@@ -118,19 +125,24 @@ public actor PhoneBridge {
         begin()
         defer { end() }
         box.clear()
+        onNote("phone: ringing you")
         line.send(.call(to: settings().ownerLine))
-        guard await connected(within: 45) else { line.send(.hangup); _ = await wait(5) { _ in false }; return }
+        guard await connected(within: 45) else { onNote("phone: you didn't pick up, or it was refused"); line.send(.hangup); _ = await wait(5) { _ in false }; return }
+        onNote("phone: you picked up")
         await converse(opening: opening)
+        onNote("phone: call over")
         line.send(.hangup)   // whatever way the talk ended, the line is let go
     }
 
     private func incoming(_ from: String) async {
-        guard settings().isReady, settings().isOwner(from), !inCall, !busy() else { line.send(.hangup); return }
+        guard settings().isReady, settings().isOwner(from), !inCall, !busy() else { onNote("phone: a call came in and was turned away"); line.send(.hangup); return }
         begin()
         defer { end() }
+        onNote("phone: you called her")
         line.send(.answer)
-        guard await connected(within: 15) else { line.send(.hangup); return }
+        guard await connected(within: 15) else { onNote("phone: your call didn't connect"); line.send(.hangup); return }
         await converse(opening: "Hi, it's Lara. What can I do for you?")
+        onNote("phone: call over")
         line.send(.hangup)
     }
 
@@ -148,13 +160,14 @@ public actor PhoneBridge {
 
     private func converse(opening: String?) async {
         let began = now()
-        if let opening, !(await speak(opening)) { return }
+        if let opening, !(await speak(opening)) { onNote("phone: ended, her opening line couldn't be played"); return }
         var quiet = 0, cutIn = false
         while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {
             if !cutIn { line.send(.listen(maxWaitMs: 12000, endSilenceMs: 900)) }
             cutIn = false
-            guard case .event(.heard(let wav, _)) = await wait(30, { if case .heard = $0 { return true }; return false }) else { return }
+            guard case .event(.heard(let wav, _)) = await wait(30, { if case .heard = $0 { return true }; return false }) else { onNote("phone: ended, the line dropped or went silent while she listened"); return }
             guard let wav else {
+                onNote("phone: heard nothing from you")
                 quiet += 1
                 if quiet >= limits.quietTurns { _ = await speak("I'll let you go. Call me any time. Bye!"); break }
                 if !(await speak("Are you still there?")) { return }
@@ -163,14 +176,15 @@ public actor PhoneBridge {
             quiet = 0
             let text = ((try? await transcribe(audio.samples(wav))) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             audio.discard(wav)
+            onNote(text.count < 2 ? "phone: heard a sound but no words" : "phone: heard you")
             if text.count < 2 { continue }
             if Self.isGoodbye(text) { _ = await speak("Okay, bye!"); break }
             beforeTurn()
             let out = await Self.$onPhoneTurn.withValue(true) { await brain.reply(to: text, image: nil, onEvent: { _ in }) }
             let answer = out.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
             switch await speak(Self.forPhone(answer.isEmpty ? "Sorry, I couldn't do that." : answer), cuttable: true) {
-            case .failed: return
-            case .cut: cutIn = true
+            case .failed: onNote("phone: ended, her answer couldn't be played"); return
+            case .cut: onNote("phone: you talked over her"); cutIn = true
             case .done: break
             }
         }
