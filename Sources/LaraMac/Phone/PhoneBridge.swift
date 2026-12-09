@@ -33,6 +33,9 @@ public actor PhoneBridge {
     private let limits: Limits
     private let now: @Sendable () -> Date
 
+    /// True only inside the phone's own turn, so a question from a Mac conversation is never put to the phone.
+    @TaskLocal static var onPhoneTurn = false
+
     private var registered = false
     private var inCall = false
     private var stopped = false
@@ -52,6 +55,7 @@ public actor PhoneBridge {
 
     /// True during a call. Readable from anywhere without waiting.
     public nonisolated var onThePhone: Bool { flag.value }
+    public var isReady: Bool { registered }
 
     // MARK: Running
 
@@ -117,6 +121,7 @@ public actor PhoneBridge {
         line.send(.call(to: settings().ownerLine))
         guard await connected(within: 45) else { line.send(.hangup); _ = await wait(5) { _ in false }; return }
         await converse(opening: opening)
+        line.send(.hangup)   // whatever way the talk ended, the line is let go
     }
 
     private func incoming(_ from: String) async {
@@ -126,6 +131,7 @@ public actor PhoneBridge {
         line.send(.answer)
         guard await connected(within: 15) else { line.send(.hangup); return }
         await converse(opening: "Hi, it's Lara. What can I do for you?")
+        line.send(.hangup)
     }
 
     private func begin() { inCall = true; flag.set(true); onStatus(.inCall); onCall(true) }
@@ -159,7 +165,7 @@ public actor PhoneBridge {
             if text.count < 2 { continue }
             if Self.isGoodbye(text) { _ = await speak("Okay, bye!"); break }
             beforeTurn()
-            let out = await brain.reply(to: text, image: nil, onEvent: { _ in })
+            let out = await Self.$onPhoneTurn.withValue(true) { await brain.reply(to: text, image: nil, onEvent: { _ in }) }
             let answer = out.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !(await speak(Self.forPhone(answer.isEmpty ? "Sorry, I couldn't do that." : answer))) { return }
         }
@@ -170,7 +176,7 @@ public actor PhoneBridge {
     /// A yes or no on the call, for things the owner must approve while away from the Mac.
     /// nil when there is no call. Silence or anything unclear counts as no.
     public func askYesNo(_ question: String) async -> Bool? {
-        guard inCall else { return nil }
+        guard inCall, Self.onPhoneTurn else { return nil }
         for n in 0..<2 {
             guard await speak(n == 0 ? question : "Sorry, I didn't catch that. Yes or no?") else { return false }
             line.send(.listen(maxWaitMs: 9000, endSilenceMs: 900))

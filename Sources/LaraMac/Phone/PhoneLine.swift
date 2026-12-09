@@ -36,6 +36,8 @@ public final class HelperProcess: PhoneLine, @unchecked Sendable {
         }
         process.terminationHandler = { [weak self] _ in self?.cont.finish() }
         try process.run()
+        // A helper that dies must never take Lara down with it: a write to its closed pipe fails quietly.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
     }
 
     private func feed(_ d: Data) {
@@ -99,12 +101,15 @@ final class PhoneMailbox: @unchecked Sendable {
     func next(timeout: TimeInterval) async -> PhoneEvent? {
         let id: Int = lock.withLock { counter += 1; return counter }
         return await withCheckedContinuation { (c: CheckedContinuation<PhoneEvent?, Never>) in
+            var displaced: CheckedContinuation<PhoneEvent?, Never>?
             let ready: PhoneEvent?? = lock.withLock {
                 if !queue.isEmpty { return .some(queue.removeFirst()) }
                 if closed { return .some(nil) }
+                displaced = waiter?.c   // only one reader at a time: an older one is let go, never left hanging
                 waiter = (id, c)
                 return nil
             }
+            displaced?.resume(returning: nil)
             if let ready { c.resume(returning: ready); return }
             Task { [self] in
                 try? await Task.sleep(for: .seconds(timeout))

@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 import LaraCore
 @testable import LaraMac
@@ -34,7 +35,7 @@ final class FakeLine: PhoneLine, @unchecked Sendable {
 }
 
 final class PhoneBridgeTests: XCTestCase {
-    func ready(_ owner: String = "me") -> @Sendable () -> PhoneSettings {
+    func onSettings(_ owner: String = "me") -> @Sendable () -> PhoneSettings {
         { var s = PhoneSettings(); s.enabled = true; s.lineName = "lara"; s.ownerLine = owner; return s }
     }
     let audio = PhoneAudio(samples: { path in [Float(path.last?.wholeNumberValue ?? 0)] }, playable: { data in "say:" + String(decoding: data, as: UTF8.self) }, discard: { _ in })
@@ -42,7 +43,7 @@ final class PhoneBridgeTests: XCTestCase {
     func make(_ line: FakeLine, brain: Brain = FakeBrain(events: [.text("It is noon.")]), settings: (@Sendable () -> PhoneSettings)? = nil,
               busy: @escaping @Sendable () -> Bool = { false }, transcribe: (@Sendable ([Float]) async throws -> String)? = nil,
               limits: PhoneBridge.Limits = .init()) -> PhoneBridge {
-        PhoneBridge(line: line, settings: settings ?? ready(), brain: brain,
+        PhoneBridge(line: line, settings: settings ?? onSettings(), brain: brain,
                     transcribe: transcribe ?? { s in s == [1] ? "what time is it" : "goodbye" },
                     synth: FakeSynth(), audio: audio, busy: busy, limits: limits)
     }
@@ -50,6 +51,12 @@ final class PhoneBridgeTests: XCTestCase {
     func until(_ what: String = "", _ cond: @escaping () -> Bool) async {
         for _ in 0..<150 { if cond() { return }; try? await Task.sleep(for: .milliseconds(40)) }
         XCTFail("timed out \(what)")
+    }
+
+    /// Waits until the line has signed in.
+    func signedIn(_ b: PhoneBridge) async {
+        for _ in 0..<150 { if await b.isReady { return }; try? await Task.sleep(for: .milliseconds(20)) }
+        XCTFail("never signed in")
     }
 
     func sayings(_ line: FakeLine) -> [String] { line.sentCommands.compactMap { if case .say(let w) = $0 { return w }; return nil } }
@@ -60,8 +67,7 @@ final class PhoneBridgeTests: XCTestCase {
         let brain = FakeBrain(events: [.text("It is noon.")])
         let bridge = make(line, brain: brain)
         await bridge.start()
-        await until("registered") { line.sentCommands.contains { if case .start = $0 { return true }; return false } }
-        try? await Task.sleep(for: .milliseconds(100))
+        await signedIn(bridge)
         let placed = await bridge.callOwner(opening: "Hi, it is Lara.")
         XCTAssertTrue(placed)
         await until("hang up") { self.hungUp(line) }
@@ -75,7 +81,7 @@ final class PhoneBridgeTests: XCTestCase {
         let line = FakeLine(); line.rings = false
         let bridge = make(line)
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         _ = await bridge.callOwner(opening: "Hi")
         await until("hang up") { self.hungUp(line) }
         XCTAssertTrue(sayings(line).isEmpty)
@@ -86,7 +92,7 @@ final class PhoneBridgeTests: XCTestCase {
         let line = FakeLine(); line.heards = [nil, nil]
         let bridge = make(line)
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         _ = await bridge.callOwner(opening: "Hi")
         await until("hang up") { self.hungUp(line) }
         XCTAssertEqual(sayings(line), ["say:Hi", "say:Are you still there?", "say:I'll let you go. Call me any time. Bye!"])
@@ -97,7 +103,7 @@ final class PhoneBridgeTests: XCTestCase {
         let line = FakeLine()
         let bridge = make(line)
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         line.emit(.incoming(from: "sip:stranger@sip.linphone.org"))
         await until("declined") { self.hungUp(line) }
         XCTAssertFalse(line.sentCommands.contains(.answer))
@@ -109,7 +115,7 @@ final class PhoneBridgeTests: XCTestCase {
         let brain = FakeBrain(events: [.text("Done.")])
         let bridge = make(line, brain: brain)
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         line.emit(.incoming(from: "sip:me@sip.linphone.org"))
         await until("answered") { line.sentCommands.contains(.answer) }
         await until("hang up") { self.hungUp(line) }
@@ -122,7 +128,7 @@ final class PhoneBridgeTests: XCTestCase {
         let line = FakeLine()
         let bridge = make(line, busy: { true })
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         line.emit(.incoming(from: "sip:me@sip.linphone.org"))
         await until("declined") { self.hungUp(line) }
         XCTAssertFalse(line.sentCommands.contains(.answer))
@@ -144,11 +150,11 @@ final class PhoneBridgeTests: XCTestCase {
         var l = PhoneBridge.Limits(); l.maxOutgoingPerHour = 1
         let bridge = make(line, limits: l)
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         let first = await bridge.callOwner(opening: "Hi")
         XCTAssertTrue(first)
         await until("first call over") { self.hungUp(line) }
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await Task.sleep(for: .milliseconds(200))
         let second = await bridge.callOwner(opening: "Hi again")
         XCTAssertFalse(second)
         await bridge.stop()
@@ -187,11 +193,80 @@ final class PhoneBridgeTests: XCTestCase {
         let line = FakeLine()
         let bridge = make(line)
         await bridge.start()
-        try? await Task.sleep(for: .milliseconds(200))
+        await signedIn(bridge)
         let outside = await bridge.askYesNo("Send it?")
         XCTAssertNil(outside)
         XCTAssertTrue(sayings(line).isEmpty)
         await bridge.stop()
+    }
+
+    func testAMacQuestionIsNeverPutToThePhone() async {
+        // A question that comes from outside the phone's own turn (a Mac conversation running at the same time) gets no answer from the phone.
+        final class Mac: Brain, @unchecked Sendable {
+            var bridge: PhoneBridge?
+            let got = Box<[Bool?]>([])
+            func reply(to text: String, image: ImageData?, onEvent: @escaping @Sendable (TurnEvent) -> Void) async -> TurnOutcome {
+                let outside = await Task.detached { await self.bridge?.askYesNo("Send it?") }.value
+                got.update { $0.append(outside) }
+                return TurnOutcome(messages: [], finalText: "Okay.", status: .completed)
+            }
+        }
+        let line = FakeLine(); line.heards = ["h1", "h2"]
+        let brain = Mac()
+        let bridge = make(line, brain: brain, transcribe: { s in s == [1] ? "send it" : "goodbye" })
+        brain.bridge = bridge
+        await bridge.start()
+        await signedIn(bridge)
+        _ = await bridge.callOwner(opening: "Hi")
+        await until("hang up") { self.hungUp(line) }
+        XCTAssertEqual(brain.got.get().count, 1)
+        XCTAssertNil(brain.got.get().first ?? false)
+        XCTAssertFalse(sayings(line).contains("say:Send it?"))
+        await bridge.stop()
+    }
+
+    func testASecondReaderNeverLeavesTheFirstHanging() async {
+        let box = PhoneMailbox()
+        async let first = box.next(timeout: 5)
+        try? await Task.sleep(for: .milliseconds(100))
+        async let second = box.next(timeout: 5)
+        try? await Task.sleep(for: .milliseconds(100))
+        box.push(.registered)
+        let (a, b) = await (first, second)
+        XCTAssertNil(a)                 // let go, not hung
+        XCTAssertEqual(b, .registered)
+    }
+
+    func testOwnerLineInEveryUsualForm() {
+        var s = PhoneSettings(); s.enabled = true; s.lineName = "lara"; s.ownerLine = "me"
+        for ok in ["sip:me@sip.linphone.org", "sips:me@sip.linphone.org", "<sip:me@sip.linphone.org>", "\"Me\" <sip:me@sip.linphone.org;transport=tls>",
+                   "sip:ME@sip.linphone.org:5061", "me"] { XCTAssertTrue(s.isOwner(ok), ok) }
+        for bad in ["sip:me2@sip.linphone.org", "sip:me@other.example", "sip:you@sip.linphone.org", "", "sip:@sip.linphone.org"] { XCTAssertFalse(s.isOwner(bad), bad) }
+    }
+
+    func testLarasVoiceBecomesA16kMonoFileThePhoneCanPlay() throws {
+        // 0.5 s of a 440 Hz tone at 24 kHz, as the voice engine hands it over.
+        let rate = 24000.0, frames = 12000
+        let fmt = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true)!
+        let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(frames))!
+        buf.frameLength = AVAudioFrameCount(frames)
+        for i in 0..<frames { buf.int16ChannelData![0][i] = Int16(8000 * sin(2 * .pi * 440 * Double(i) / rate)) }
+        let src = FileManager.default.temporaryDirectory.appendingPathComponent("t-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: src) }
+        do { let f = try AVAudioFile(forWriting: src, settings: fmt.settings, commonFormat: .pcmFormatInt16, interleaved: true); try f.write(from: buf) }
+        let path = try PhoneAudio.live.playable(Data(contentsOf: src))
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let d = try Data(contentsOf: URL(fileURLWithPath: path))
+        XCTAssertEqual(String(decoding: d[0..<4], as: UTF8.self), "RIFF")
+        XCTAssertEqual(String(decoding: d[36..<40], as: UTF8.self), "data")   // a plain header
+        XCTAssertEqual(Int(d[22]), 1)                                        // mono
+        XCTAssertEqual(Int(d[24]) | Int(d[25]) << 8, 16000)                  // 16 kHz
+        XCTAssertEqual(Int(d[34]), 16)                                       // 16-bit
+        let back = PhoneAudio.live.samples(path)
+        XCTAssertEqual(Double(back.count), 8000, accuracy: 200)              // 0.5 s at 16 kHz
+        XCTAssertGreaterThan(back.map(abs).max() ?? 0, 0.1)                  // it is sound, not silence
+        PhoneAudio.live.discard(path)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path))
     }
 
     func testPhoneWords() {

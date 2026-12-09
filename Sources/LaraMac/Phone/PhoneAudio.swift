@@ -45,8 +45,16 @@ public struct PhoneAudio: Sendable {
                 gave = true; status.pointee = .haveData; return inb
             }
             if let err { throw err }
-            let out = try AVAudioFile(forWriting: dst, settings: target.settings, commonFormat: .pcmFormatInt16, interleaved: true)
-            try out.write(from: outb)
+            // A plain 44-byte WAV header, the one form every phone engine reads.
+            guard let samples = outb.int16ChannelData?[0] else { throw PhoneError.audio }
+            let n = Int(outb.frameLength) * 2
+            var h = Data()
+            func put32(_ v: Int) { h.append(contentsOf: [UInt8(v & 255), UInt8(v >> 8 & 255), UInt8(v >> 16 & 255), UInt8(v >> 24 & 255)]) }
+            func put16(_ v: Int) { h.append(contentsOf: [UInt8(v & 255), UInt8(v >> 8 & 255)]) }
+            h.append(contentsOf: Array("RIFF".utf8)); put32(36 + n); h.append(contentsOf: Array("WAVEfmt ".utf8)); put32(16)
+            put16(1); put16(1); put32(16000); put32(32000); put16(2); put16(16)
+            h.append(contentsOf: Array("data".utf8)); put32(n)
+            try (h + Data(bytes: samples, count: n)).write(to: dst)
             return dst.path
         },
         discard: { try? FileManager.default.removeItem(atPath: $0) })

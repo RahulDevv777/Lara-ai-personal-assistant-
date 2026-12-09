@@ -77,10 +77,22 @@ public struct PhoneSettings: Codable, Sendable, Equatable {
     /// Ready to place a call: switched on, both names filled in.
     public var isReady: Bool { enabled && !lineName.isEmpty && !ownerLine.isEmpty }
 
-    /// Only the owner's own line may call her. The caller shows up as "sip:name@domain".
+    /// A line address in any usual form ("sip:me@host", "sips:me@host;x=y", "\"Me\" <sip:me@host:5060>", "me") as lower-case user and host.
+    static func parts(_ address: String) -> (user: String, host: String)? {
+        var t = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let l = t.firstIndex(of: "<"), let r = t.firstIndex(of: ">"), l < r { t = String(t[t.index(after: l)..<r]) }
+        for p in ["sips:", "sip:"] where t.lowercased().hasPrefix(p) { t = String(t.dropFirst(p.count)); break }
+        if let semi = t.firstIndex(of: ";") { t = String(t[..<semi]) }
+        let bits = t.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard let user = bits.first, !user.isEmpty else { return nil }
+        let host = bits.count > 1 ? (bits[1].split(separator: ":").first.map(String.init) ?? "") : ""
+        return (user.lowercased(), host.lowercased())
+    }
+
+    /// Only the owner's own line may call her.
     public func isOwner(_ from: String) -> Bool {
-        let f = from.lowercased().replacingOccurrences(of: "sip:", with: "")
-        let want = ownerLine.lowercased()
-        return !want.isEmpty && (f == want || f == "\(want)@\(domain.lowercased())")
+        guard let f = Self.parts(from), let o = Self.parts(ownerLine) else { return false }
+        let mine = domain.lowercased()
+        return f.user == o.user && (f.host.isEmpty || f.host == mine) && (o.host.isEmpty || o.host == f.host)
     }
 }

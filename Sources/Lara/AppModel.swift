@@ -61,6 +61,7 @@ final class AppModel: ObservableObject {
     let coordinator: TurnCoordinator
     /// Phone calls: off until the owner turns them on in Settings.
     private(set) var phone: PhoneModel?
+    private var phoneOnCall = false
     let screen = MacScreen()
     private let ring = RingPanel()
     let cards = CardPanel()
@@ -140,6 +141,11 @@ final class AppModel: ObservableObject {
         let phoneModel = PhoneModel(keys: keys, brain: brain, transcriber: transcriber, synth: synth, coordinator: coordinator)
         phone = phoneModel
         confirmer.phoneAsk = { [weak phoneModel] q in await phoneModel?.ask(q) }
+        phoneModel.onCallChange = { [weak self] on in
+            // While she is on the phone the Mac must not hear the owner's side of the call as "Hey Lara".
+            self?.phoneOnCall = on
+            if let self { self.stateChanged(self.coordinator.state) }
+        }
         phoneModel.apply(config.phone)
         rebuildBrain()
         hotkey = HotkeyMonitor { [weak self] in self?.wakeUp { $0.toggle() } }
@@ -641,7 +647,7 @@ final class AppModel: ObservableObject {
     /// The wake word listens only while Lara is hidden, so it never fights her ears for the mic.
     private func stateChanged(_ state: LaraState) {
         if state == .hidden { ring.hide(); cards.hide() } else { stopSample() }
-        let want = (state == .hidden || state == .idle) && config.voice.wakeWord
+        let want = (state == .hidden || state == .idle) && config.voice.wakeWord && !phoneOnCall
         if want, wake == nil, !askingSpeech {
             askingSpeech = true
             Task { [weak self] in

@@ -34,6 +34,7 @@ final class Phone {
     var saying = ""
     var playerWired = false
     var domain = "sip.linphone.org"
+    var ignored = Set<String>()   // second calls turned away while one is running
 
     // Listening state.
     struct Listen { var began: Double; var maxWait: Double; var endSilence: Double; var speechAt: Double?; var lastLoud = 0.0 }
@@ -96,8 +97,14 @@ final class Phone {
     func hangup() { if let c = call { try? c.terminate() } }
 
     func callState(_ c: Call, _ s: Call.State, _ msg: String) {
+        if let id = c.callLog?.callId, ignored.contains(id) { return }
         switch s {
         case .IncomingReceived:
+            if call != nil {   // one call at a time: the second is told we're busy and never touches the first
+                if let id = c.callLog?.callId { ignored.insert(id) }
+                try? c.decline(reason: .Busy)
+                return
+            }
             call = c
             emit(["ev": "incoming", "from": c.remoteAddress?.asStringUriOnly() ?? ""])
         case .OutgoingRinging: emit(["ev": "state", "call": "ringing"])
@@ -224,14 +231,14 @@ func handle(_ line: String) {
     case "hangup": phone.hangup()
     case "say": phone.say(o["wav"] as? String ?? "")
     case "listen": phone.startListening(maxWaitMs: o["maxWaitMs"] as? Double ?? 8000, endSilenceMs: o["endSilenceMs"] as? Double ?? 1000)
-    case "quit": phone.hangup(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
+    case "quit": phone.hangup(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { _exit(0) }
     default: fail("unknown command \(cmd)")
     }
 }
 
 Thread.detachNewThread {
     while let line = readLine() { DispatchQueue.main.async { handle(line) } }
-    DispatchQueue.main.async { phone.hangup(); exit(0) }   // Lara went away: hang up and leave
+    DispatchQueue.main.async { phone.hangup(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { _exit(0) } }   // Lara went away: hang up and leave
 }
 var n = 0
 Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in

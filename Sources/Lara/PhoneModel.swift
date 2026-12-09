@@ -23,6 +23,8 @@ final class PhoneModel: ObservableObject {
     }
 
     private var bridge: PhoneBridge?
+    /// Told when a call starts or ends, so the rest of Lara can keep out of the way.
+    var onCallChange: ((Bool) -> Void)?
     private var applied = PhoneSettings()
     private var starting = false
     private let settings = Held(PhoneSettings())
@@ -44,9 +46,12 @@ final class PhoneModel: ObservableObject {
     func apply(_ s: PhoneSettings) {
         settings.value = s
         let keys = self.keys
-        Task { [weak self] in
-            let has = await Task.detached { keys.key(for: PhoneModel.keyName) != nil }.value
-            self?.hasPassword = has
+        // The Keychain is only touched once the owner has switched the phone on.
+        if s.enabled {
+            Task { [weak self] in
+                let has = await Task.detached { keys.key(for: PhoneModel.keyName) != nil }.value
+                self?.hasPassword = has
+            }
         }
         let changed = (s.lineName, s.ownerLine, s.domain, s.enabled) != (applied.lineName, applied.ownerLine, applied.domain, applied.enabled)
         applied = s
@@ -93,6 +98,7 @@ final class PhoneModel: ObservableObject {
             let b = PhoneBridge(line: line, settings: { box.value }, brain: brain,
                                 transcribe: { try await transcriber.transcribe($0) }, synth: synth, busy: { busy.value },
                                 onStatus: { [weak self] s in Task { @MainActor in self?.show(s) } },
+                                onCall: { [weak self] on in Task { @MainActor in self?.onCallChange?(on) } },
                                 beforeTurn: {
                                     brain.note("phone call: the owner is talking to you by phone, away from the Mac. Answer in one or two short, plain sentences with no lists, and say any result out loud. They can't see the screen or any card.")
                                 })

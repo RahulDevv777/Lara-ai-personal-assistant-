@@ -9,8 +9,8 @@ public enum PhoneTool {
             declaration: ToolDeclaration(
                 name: "call_me",
                 description: """
-                    Ring the owner's own phone and talk to them there. Use it only when the owner asks you to call them, \
-                    or a job of theirs says to. It never calls anyone else. Give a short opening line to say when they answer.
+                    Ring the owner's own phone and talk to them there. Use it only when the owner asks you to call them. \
+                    It never calls anyone else. Give a short opening line to say when they answer.
                     """,
                 parameters: .object(["opening": .string("what to say first when they pick up, one or two short sentences")], required: ["opening"])),
             classify: { _ in .act },
