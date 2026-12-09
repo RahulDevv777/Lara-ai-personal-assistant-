@@ -44,7 +44,7 @@ plan above as the main path (the page stays as a fallback).
 
 **How it fits Lara**
 - Calling code: Linphone's SDK as a Swift package (macOS build; the one found on 9 Dec was a pre-release 5.4, so the newest
-  stable build must be checked first). It is GPLv3; the repo is public, so this is a licence note in the README.
+  stable build must be checked first). It is licensed AGPL v3 (licence file in the package, checked 9 Dec): see "Public release" below.
 - Audio: the SDK's "use files" mode, so the call never touches the Mac's speaker or mic (the locked mic code stays untouched).
   The caller's voice is recorded to a file, turned into words by Lara's own speech-to-text, answered by the same brain as the
   type bar (`submitTyped`), and her reply is played into the call from a voice file. Expect a pause of a few seconds per turn
@@ -63,3 +63,15 @@ plan above as the main path (the page stays as a fallback).
 2. M23 "Lara answers": the owner calls Lara; she greets, hears, answers by voice.
 3. M24 "Lara calls you": jobs, reminders and the tool "call me" place the call.
 4. M25 safety, Phone switch, onboarding page in the dashboard.
+
+## Public release (what Linphone means for a public Lara)
+- **Licence:** a Lara build that contains Linphone must itself be shared under AGPL v3 (source open, same licence, for anyone who
+  gets the app or uses it over a network). The repo has no licence file yet; shipping Linphone means adding AGPL. The
+  alternative is a paid commercial licence from the Linphone makers.
+- **Nothing of the owner's ships:** each user creates their own free Linphone accounts and types the passwords into Lara
+  (Keychain). No shared account, no server of ours.
+- **Shared free service:** the free sip.linphone.org service is run by Linphone for personal use. A public product should let
+  users pick any SIP provider, not depend on that one.
+- **Fallback that avoids the licence:** a calling service used by plain web requests (the user brings their own account), or
+  Telegram voice messages. Neither puts anyone else's code inside Lara.
+- Phone stays an optional switch, off by default, so users who don't want it get the normal Lara.
