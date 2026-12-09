@@ -11,6 +11,7 @@ final class FakeLine: PhoneLine, @unchecked Sendable {
     private var log: [PhoneCommand] = []
     private var listens = 0
     var heards: [String?] = []          // what each listen returns, in order
+    var cutNext = false                 // the next cuttable sentence is talked over by the owner
     var rings = true                    // does the owner pick up
     var sentCommands: [PhoneCommand] { lock.withLock { log } }
 
@@ -25,6 +26,11 @@ final class FakeLine: PhoneLine, @unchecked Sendable {
         case .call: emit(.state("ringing", why: "")); if rings { emit(.state("connected", why: "")) } else { emit(.state("ended", why: "No answer")) }
         case .answer: emit(.state("connected", why: ""))
         case .say(let w): emit(.spoke(wav: w))
+        case .sayCuttable(let w, _):
+            if lock.withLock({ defer { cutNext = false }; return cutNext }) {
+                let n = lock.withLock { defer { listens += 1 }; return listens }
+                emit(.cutin); emit(.heard(wav: n < heards.count ? heards[n] : nil, ms: 1000))
+            } else { emit(.spoke(wav: w)) }
         case .listen:
             let n = lock.withLock { defer { listens += 1 }; return listens }
             emit(.heard(wav: n < heards.count ? heards[n] : nil, ms: 1000))
@@ -59,7 +65,7 @@ final class PhoneBridgeTests: XCTestCase {
         XCTFail("never signed in")
     }
 
-    func sayings(_ line: FakeLine) -> [String] { line.sentCommands.compactMap { if case .say(let w) = $0 { return w }; return nil } }
+    func sayings(_ line: FakeLine) -> [String] { line.sentCommands.compactMap { if case .say(let w) = $0 { return w }; if case .sayCuttable(let w, _) = $0 { return w }; return nil } }
     func hungUp(_ line: FakeLine) -> Bool { line.sentCommands.contains(.hangup) }
 
     func testCallsTheOwnerTalksAndHangsUp() async {
@@ -74,6 +80,20 @@ final class PhoneBridgeTests: XCTestCase {
         XCTAssertTrue(line.sentCommands.contains(.call(to: "me")))
         XCTAssertEqual(brain.asked, ["what time is it"])
         XCTAssertEqual(sayings(line), ["say:Hi, it is Lara.", "say:It is noon.", "say:Okay, bye!"])
+        await bridge.stop()
+    }
+
+    func testTalkingOverHerStopsHerAndIsHeardWithoutAskingAgain() async {
+        let line = FakeLine(); line.heards = ["heard-1", "heard-2"]; line.cutNext = true
+        let bridge = make(line)
+        await bridge.start()
+        await signedIn(bridge)
+        _ = await bridge.callOwner(opening: "Hi")
+        await until("hang up") { self.hungUp(line) }
+        // One listen for the first question; the second was already running when she was cut off.
+        let listens = line.sentCommands.filter { if case .listen = $0 { return true }; return false }.count
+        XCTAssertEqual(listens, 1)
+        XCTAssertEqual(sayings(line), ["say:Hi", "say:It is noon.", "say:Okay, bye!"])
         await bridge.stop()
     }
 

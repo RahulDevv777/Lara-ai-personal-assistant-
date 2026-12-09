@@ -149,9 +149,10 @@ public actor PhoneBridge {
     private func converse(opening: String?) async {
         let began = now()
         if let opening, !(await speak(opening)) { return }
-        var quiet = 0
+        var quiet = 0, cutIn = false
         while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {
-            line.send(.listen(maxWaitMs: 12000, endSilenceMs: 1100))
+            if !cutIn { line.send(.listen(maxWaitMs: 12000, endSilenceMs: 900)) }
+            cutIn = false
             guard case .event(.heard(let wav, _)) = await wait(30, { if case .heard = $0 { return true }; return false }) else { return }
             guard let wav else {
                 quiet += 1
@@ -167,7 +168,11 @@ public actor PhoneBridge {
             beforeTurn()
             let out = await Self.$onPhoneTurn.withValue(true) { await brain.reply(to: text, image: nil, onEvent: { _ in }) }
             let answer = out.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !(await speak(Self.forPhone(answer.isEmpty ? "Sorry, I couldn't do that." : answer))) { return }
+            switch await speak(Self.forPhone(answer.isEmpty ? "Sorry, I couldn't do that." : answer), cuttable: true) {
+            case .failed: return
+            case .cut: cutIn = true
+            case .done: break
+            }
         }
         line.send(.hangup)
         _ = await wait(5) { _ in false }
@@ -208,14 +213,19 @@ public actor PhoneBridge {
         }
     }
 
-    /// Says `text` in Lara's voice and waits until it has played. False when the call is over or her voice failed.
-    private func speak(_ text: String) async -> Bool {
-        guard let data = try? await synth.audio(for: text), let path = try? audio.playable(data) else { return false }
+    private enum Spoken { case done, cut, failed }
+
+    /// Says `text` in Lara's voice and waits until it has played. With `cuttable`, the caller talking over her stops her.
+    private func speak(_ text: String, cuttable: Bool) async -> Spoken {
+        guard let data = try? await synth.audio(for: text), let path = try? audio.playable(data) else { return .failed }
         defer { audio.discard(path) }
-        line.send(.say(wav: path))
-        if case .event = await wait(30 + TimeInterval(text.count) / 8, { if case .spoke(let w) = $0 { return w == path }; return false }) { return true }
-        return false
+        line.send(cuttable ? .sayCuttable(wav: path, endSilenceMs: 900) : .say(wav: path))
+        let r = await wait(30 + TimeInterval(text.count) / 8, { if case .spoke(let w) = $0 { return w == path }; if case .cutin = $0 { return cuttable }; return false })
+        guard case .event(let e) = r else { return .failed }
+        return e == .cutin ? .cut : .done
     }
+
+    private func speak(_ text: String) async -> Bool { await speak(text, cuttable: false) != .failed }
 
     static func isGoodbye(_ text: String) -> Bool {
         let t = String(text.lowercased().map { $0.isLetter || $0 == "'" ? $0 : " " }).split(separator: " ").joined(separator: " ")

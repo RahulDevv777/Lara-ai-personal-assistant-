@@ -11,6 +11,8 @@ public enum PhoneEvent: Sendable, Equatable {
     case spoke(wav: String)
     /// What the caller said, as a 16 kHz mono WAV; nil when nobody spoke.
     case heard(wav: String?, ms: Int)
+    /// The caller spoke over her: she stopped and the helper is already listening to them.
+    case cutin
     case error(String)
 
     public static func parse(_ line: String) -> PhoneEvent? {
@@ -23,6 +25,7 @@ public enum PhoneEvent: Sendable, Equatable {
         case "incoming": return .incoming(from: o["from"] as? String ?? "")
         case "spoke": return .spoke(wav: o["wav"] as? String ?? "")
         case "heard": return .heard(wav: o["wav"] as? String, ms: (o["ms"] as? NSNumber)?.intValue ?? 0)
+        case "cutin": return .cutin
         case "error": return .error(o["msg"] as? String ?? "")
         default: return nil   // level readings and anything newer than this Lara
         }
@@ -36,6 +39,8 @@ public enum PhoneCommand: Sendable, Equatable {
     case answer
     case hangup
     case say(wav: String)
+    /// Like `say`, but the caller may talk over it; the helper then keeps listening with this silence length.
+    case sayCuttable(wav: String, endSilenceMs: Int)
     case listen(maxWaitMs: Int, endSilenceMs: Int)
     case quit
 
@@ -48,6 +53,7 @@ public enum PhoneCommand: Sendable, Equatable {
         case .answer: o = ["cmd": "answer"]
         case .hangup: o = ["cmd": "hangup"]
         case .say(let wav): o = ["cmd": "say", "wav": wav]
+        case .sayCuttable(let wav, let s): o = ["cmd": "say", "wav": wav, "cutIn": s]
         case .listen(let w, let s): o = ["cmd": "listen", "maxWaitMs": w, "endSilenceMs": s]
         case .quit: o = ["cmd": "quit"]
         }

@@ -40,6 +40,8 @@ final class Phone {
     struct Listen { var began: Double; var maxWait: Double; var endSilence: Double; var speechAt: Double?; var lastLoud = 0.0 }
     var listen: Listen?
     var floor = 0.0, floorSet = false
+    // Cutting in: while she speaks, a caller's steady voice stops her and goes straight on to listening.
+    var cutInSilence: Double?, loudSince: Double?
     var lastLevelLog = 0.0
 
     func start(user: String, domain: String, enc: String) {
@@ -115,20 +117,21 @@ final class Phone {
             emit(["ev": "state", "call": "ended", "why": msg])
         case .Released:
             if !recordPath.isEmpty { try? FileManager.default.removeItem(atPath: recordPath); recordPath = "" }   // the call's sound is not kept
-            call = nil; recording = false; listen = nil; player = nil; playerWired = false; floorSet = false
+            call = nil; recording = false; listen = nil; player = nil; playerWired = false; floorSet = false; cutInSilence = nil; loudSince = nil
         default: break
         }
     }
 
-    func say(_ wav: String) {
+    func say(_ wav: String, cutInMs: Double? = nil) {
         guard let c = call, recording else { return fail("no call to speak into") }
         guard let pl = c.player else { return fail("no player") }
         player = pl
         if !playerWired {   // one listener per call, so each sentence reports its end once
             playerWired = true
-            pl.addDelegate(delegate: PlayerDelegateStub(onEofReached: { [unowned self] _ in emit(["ev": "spoke", "wav": self.saying]) }))
+            pl.addDelegate(delegate: PlayerDelegateStub(onEofReached: { [unowned self] _ in self.cutInSilence = nil; emit(["ev": "spoke", "wav": self.saying]) }))
         }
         saying = wav
+        cutInSilence = cutInMs.map { $0 / 1000 }; loudSince = nil
         do { try pl.open(filename: wav); try pl.start() } catch { fail("say: \(error)") }
     }
 
@@ -139,12 +142,27 @@ final class Phone {
 
     /// Called every 50 ms. The caller's level comes from the call's play volume (dB, higher is louder).
     func tick() {
-        guard let c = call, recording, var l = listen else { return }
+        guard let c = call, recording else { return }
         let db = Double(c.playVolume), t = now()
         if debug, t - lastLevelLog > 0.25 { lastLevelLog = t; emit(["ev": "level", "db": (db * 10).rounded() / 10]) }
         if !floorSet { floor = db; floorSet = true }
-        // The floor follows quiet moments down slowly and creeps up, so it settles on the line's own noise.
+        // The floor follows quiet moments down slowly and creeps up, so it settles on the line's own noise
+        // (and on any echo of her own voice, which is why cutting in needs a clearly louder voice).
         floor = db < floor ? db : floor + (db - floor) * 0.002
+        if let silence = cutInSilence {
+            if db > floor + 15 && db > -50 {
+                let since = loudSince ?? t
+                loudSince = since
+                if t - since > 0.5 {   // steady, so a click or a cough doesn't count
+                    cutInSilence = nil; loudSince = nil
+                    _ = player?.close()
+                    listen = Listen(began: since, maxWait: 5, endSilence: silence, speechAt: since, lastLoud: t)
+                    emit(["ev": "cutin"])
+                }
+            } else { loudSince = nil }
+            return
+        }
+        guard var l = listen else { return }
         let loud = db > floor + 9 && db > -60
         if loud { l.lastLoud = t; if l.speechAt == nil { l.speechAt = t } }
         if let s = l.speechAt, t - l.lastLoud > l.endSilence {
@@ -229,7 +247,7 @@ func handle(_ line: String) {
     case "call": phone.place(o["to"] as? String ?? "")
     case "answer": phone.answer()
     case "hangup": phone.hangup()
-    case "say": phone.say(o["wav"] as? String ?? "")
+    case "say": phone.say(o["wav"] as? String ?? "", cutInMs: o["cutIn"] as? Double)
     case "listen": phone.startListening(maxWaitMs: o["maxWaitMs"] as? Double ?? 8000, endSilenceMs: o["endSilenceMs"] as? Double ?? 1000)
     case "quit": phone.hangup(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { _exit(0) }
     default: fail("unknown command \(cmd)")
