@@ -381,3 +381,12 @@ final class CallSchedulerTests: XCTestCase {
         XCTAssertEqual(r.status, .failed)
     }
 }
+
+final class CallAskTests: XCTestCase {
+    func testTheOwnersWordsAskForACallAfterSomething() {
+        XCTAssertTrue(PhoneTool.asksForCallAfter("I want you to research Samsonite in the background and call me once you get the report."))
+        XCTAssertTrue(PhoneTool.asksForCallAfter("After that, give me a call"))
+        XCTAssertFalse(PhoneTool.asksForCallAfter("Call me"), "a plain call now is the call tool's job")
+        XCTAssertFalse(PhoneTool.asksForCallAfter("Research Samsonite when you can"))
+    }
+}

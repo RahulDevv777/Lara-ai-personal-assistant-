@@ -846,3 +846,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Cause: she said "I'll call you" but had no way to; a finished agent only spoke on the Mac. Calls also left no trace in the activity log.
 - Fix: `call_me` takes `after_agent` (rings when the background agent ends, with its findings, no Mac announcement; falls back to the Mac if the line can't ring). A call asked for during a call rings when it ends. Call openings are cut to about 240 characters. The activity log now has "phone: ..." steps (ringing, picked up, heard you / nothing, talked over her, ended and why), never words.
 - Not yet tried by the owner on a real call.
+
+## 2026-12-10: call after research still came on the Mac
+- Log: the model heard "call me once you get the report", started the agent, never used `call_me`; the result was spoken on the Mac.
+- Fix: the owner's own words decide (`PhoneTool.asksForCallAfter`): checked on the agent's brief when it ends, and on later requests while one is going. The model no longer has to remember. Listening on a call ends after 25 s of speech at most.
+- Working in the same log: calls ring, are picked up, cut-in ("you talked over her") works, answers come.

@@ -39,6 +39,15 @@ public actor CallScheduler {
 
 /// "Lara calls you": the one tool that rings the owner's own phone, now or in a few minutes.
 public enum PhoneTool {
+    /// True when the owner's words ask to be phoned after something ("call me once you get the report").
+    /// Their own words decide this, so a call comes even if the model forgets to ask for one.
+    public static func asksForCallAfter(_ words: String) -> Bool {
+        let t = words.lowercased()
+        let call = t.range(of: #"\b(call|ring|phone)\s+(me|back)\b|give me a (call|ring)"#, options: .regularExpression) != nil
+        let later = t.range(of: #"\b(when|once|after|as soon as|then)\b"#, options: .regularExpression) != nil
+        return call && later
+    }
+
     /// A call opens short: at most about 240 characters, cut after a whole sentence when there is one.
     public static func shortOpening(_ text: String, limit: Int = 240) -> String {
         let t = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)

@@ -165,7 +165,7 @@ final class Phone {
         guard var l = listen else { return }
         let loud = db > floor + 9 && db > -60
         if loud { l.lastLoud = t; if l.speechAt == nil { l.speechAt = t } }
-        if let s = l.speechAt, t - l.lastLoud > l.endSilence {
+        if let s = l.speechAt, t - l.lastLoud > l.endSilence || t - s > 25 {   // 25 s at most, so steady noise can't hold the line open
             listen = nil
             finish(from: s - 0.4, to: l.lastLoud + 0.25)
             return

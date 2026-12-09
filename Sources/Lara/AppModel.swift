@@ -158,6 +158,8 @@ final class AppModel: ObservableObject {
             await self?.cards.hide()
             // The owner's words decide which connected service's actions the model may see for this request.
             await connections.heard(words)
+            // "Call me when it's done", said after the agent began: kept from the owner's own words.
+            if PhoneTool.asksForCallAfter(words) { _ = await self?.agents?.callWhenDone(nil, opening: "Lara here. Your report is ready.") }
             if let line = await self?.helperReply(words) { return line }
             if let line = await self?.focusReply(words) { return line }
             if let use = connections.stateLine() { brain.note(use) }
@@ -309,7 +311,8 @@ final class AppModel: ObservableObject {
     private func agentFinished(_ run: AgentRun) {
         Task { [weak self] in
             guard let self else { return }
-            if let opening = await agents?.takeCall(run.id), let phone {
+            let asked = await agents?.takeCall(run.id) ?? (PhoneTool.asksForCallAfter(run.brief) ? "Lara here. Your \(run.kind) is ready." : nil)
+            if let opening = asked, let phone {
                 let found = run.state == .done ? AgentNews.findings(run.line) : "It couldn't finish."
                 let line = PhoneTool.shortOpening(opening + " " + found, limit: 300)
                 if await phone.callOwner(opening: line) {
