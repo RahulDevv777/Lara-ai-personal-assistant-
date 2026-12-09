@@ -35,3 +35,12 @@ private func run(_ d: inout SilenceDetector, _ chunks: [[Float]]) -> [SilenceDet
     var d = SilenceDetector()
     #expect(run(&d, [loud] + Array(repeating: quiet, count: 20)) == [])
 }
+
+/// A fan or traffic a little above the fixed level must not keep her waiting for the end of speech.
+@Test func steadyRoomNoiseDoesNotDelayTheEnd() {
+    let hum: [Float] = (0..<1600).map { Float(sin(Double($0) * 0.5) * 0.02) }   // rms about 0.014, above the fixed 0.012
+    let speech: [Float] = (0..<1600).map { Float(sin(Double($0) * 0.2) * 0.3) }
+    var d = SilenceDetector(endSilence: 1.0)
+    let events = run(&d, Array(repeating: hum, count: 5) + Array(repeating: speech, count: 6) + Array(repeating: hum, count: 11))
+    #expect(events == [.speechStarted, .utteranceEnded])
+}
