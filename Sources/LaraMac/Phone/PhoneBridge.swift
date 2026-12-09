@@ -1,0 +1,235 @@
+import Foundation
+import LaraCore
+
+/// Lara on the phone. It runs the conversation turn by turn: the caller speaks, the engine hands over
+/// a clip, Lara's own ears turn it into words, her brain answers, her own voice is played into the call.
+/// Nothing here uses the Mac's speaker or microphone, and nothing existing is changed by it.
+/// Only the owner's own line is ever called or answered.
+public actor PhoneBridge {
+    public enum Status: Sendable, Equatable { case off, starting, ready, inCall, trouble(String) }
+
+    public struct Limits: Sendable {
+        public var maxCallSeconds = 600.0
+        public var maxOutgoingPerHour = 6
+        /// Silent turns in a row before she says goodbye and hangs up.
+        public var quietTurns = 2
+        public init() {}
+    }
+
+    private let line: PhoneLine
+    private let box = PhoneMailbox()
+    private let settings: @Sendable () -> PhoneSettings
+    private let brain: Brain
+    private let transcribe: @Sendable ([Float]) async throws -> String
+    private let synth: Synthesizer
+    private let audio: PhoneAudio
+    /// True while a Mac conversation turn is running: no call is placed or answered then.
+    private let busy: @Sendable () -> Bool
+    private let onStatus: @Sendable (Status) -> Void
+    /// Called with true when a call begins and false when it ends.
+    private let onCall: @Sendable (Bool) -> Void
+    private let limits: Limits
+    private let now: @Sendable () -> Date
+
+    private var registered = false
+    private var inCall = false
+    private var stopped = false
+    private var pending: [(opening: String, at: Date)] = []
+    private var dialed: [Date] = []
+    private var serving: Task<Void, Never>?
+    private let flag = CallFlag()
+
+    public init(line: PhoneLine, settings: @escaping @Sendable () -> PhoneSettings, brain: Brain,
+                transcribe: @escaping @Sendable ([Float]) async throws -> String, synth: Synthesizer,
+                audio: PhoneAudio = .live, busy: @escaping @Sendable () -> Bool = { false },
+                limits: Limits = Limits(), now: @escaping @Sendable () -> Date = { Date() },
+                onStatus: @escaping @Sendable (Status) -> Void = { _ in }, onCall: @escaping @Sendable (Bool) -> Void = { _ in }) {
+        self.line = line; self.settings = settings; self.brain = brain; self.transcribe = transcribe; self.synth = synth
+        self.audio = audio; self.busy = busy; self.limits = limits; self.now = now; self.onStatus = onStatus; self.onCall = onCall
+    }
+
+    /// True during a call. Readable from anywhere without waiting.
+    public nonisolated var onThePhone: Bool { flag.value }
+
+    // MARK: Running
+
+    public func start() {
+        let s = settings()
+        guard s.isReady, serving == nil else { return }
+        onStatus(.starting)
+        let (line, box) = (self.line, self.box)
+        Task { for await e in line.events { box.push(e) }; box.close() }
+        line.send(.start(user: s.lineName, domain: s.domain))
+        serving = Task { await serve() }
+    }
+
+    public func stop() {
+        stopped = true
+        line.send(.hangup)
+        line.stop()
+        box.close()
+    }
+
+    /// Asks for a call to the owner that opens with `opening`. False when it can't be placed now.
+    public func callOwner(opening: String) -> Bool {
+        guard settings().isReady, registered, !inCall, !stopped, canDial() else { return false }
+        pending.append((opening, now()))
+        box.push(.ready)   // wake the loop
+        return true
+    }
+
+    private func canDial() -> Bool {
+        dialed.filter { now().timeIntervalSince($0) < 3600 }.count < limits.maxOutgoingPerHour
+    }
+
+    private func serve() async {
+        while !stopped {
+            pending.removeAll { now().timeIntervalSince($0.at) > 120 }
+            if registered, !inCall, !busy(), let p = pending.first {
+                pending.removeFirst()
+                await outgoing(p.opening)
+                continue
+            }
+            guard let e = await box.next(timeout: 1) else {
+                if box.isClosed { break }
+                continue
+            }
+            switch e {
+            case .registered: registered = true; onStatus(.ready)
+            case .incoming(let from): await incoming(from)
+            case .error(let m): if !inCall { onStatus(.trouble(m)) }
+            default: break
+            }
+        }
+        onStatus(.off)
+    }
+
+    // MARK: Calls
+
+    private func outgoing(_ opening: String) async {
+        guard settings().isReady, canDial() else { return }
+        dialed.append(now())
+        begin()
+        defer { end() }
+        box.clear()
+        line.send(.call(to: settings().ownerLine))
+        guard await connected(within: 45) else { line.send(.hangup); _ = await wait(5) { _ in false }; return }
+        await converse(opening: opening)
+    }
+
+    private func incoming(_ from: String) async {
+        guard settings().isReady, settings().isOwner(from), !inCall, !busy() else { line.send(.hangup); return }
+        begin()
+        defer { end() }
+        line.send(.answer)
+        guard await connected(within: 15) else { line.send(.hangup); return }
+        await converse(opening: "Hi, it's Lara. What can I do for you?")
+    }
+
+    private func begin() { inCall = true; flag.set(true); onStatus(.inCall); onCall(true) }
+    private func end() { inCall = false; flag.set(false); onCall(false); onStatus(registered ? .ready : .off) }
+
+    private func connected(within seconds: TimeInterval) async -> Bool {
+        let end = now().addingTimeInterval(seconds)
+        while true {
+            let left = end.timeIntervalSince(now())
+            guard left > 0, let e = await box.next(timeout: left) else { return false }
+            if case .state(let s, _) = e { if s == "connected" { return true }; if s == "ended" { return false } }
+        }
+    }
+
+    private func converse(opening: String?) async {
+        let began = now()
+        if let opening, !(await speak(opening)) { return }
+        var quiet = 0
+        while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {
+            line.send(.listen(maxWaitMs: 12000, endSilenceMs: 1100))
+            guard case .event(.heard(let wav, _)) = await wait(30, { if case .heard = $0 { return true }; return false }) else { return }
+            guard let wav else {
+                quiet += 1
+                if quiet >= limits.quietTurns { _ = await speak("I'll let you go. Call me any time. Bye!"); break }
+                if !(await speak("Are you still there?")) { return }
+                continue
+            }
+            quiet = 0
+            let text = ((try? await transcribe(audio.samples(wav))) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            audio.discard(wav)
+            if text.count < 2 { continue }
+            if Self.isGoodbye(text) { _ = await speak("Okay, bye!"); break }
+            let out = await brain.reply(to: text, image: nil, onEvent: { _ in })
+            let answer = out.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !(await speak(Self.forPhone(answer.isEmpty ? "Sorry, I couldn't do that." : answer))) { return }
+        }
+        line.send(.hangup)
+        _ = await wait(5) { _ in false }
+    }
+
+    /// A yes or no on the call, for things the owner must approve while away from the Mac.
+    /// nil when there is no call. Silence or anything unclear counts as no.
+    public func askYesNo(_ question: String) async -> Bool? {
+        guard inCall else { return nil }
+        for n in 0..<2 {
+            guard await speak(n == 0 ? question : "Sorry, I didn't catch that. Yes or no?") else { return false }
+            line.send(.listen(maxWaitMs: 9000, endSilenceMs: 900))
+            guard case .event(.heard(let wav, _)) = await wait(20, { if case .heard = $0 { return true }; return false }) else { return false }
+            guard let wav else { continue }
+            let text = (try? await transcribe(audio.samples(wav))) ?? ""
+            audio.discard(wav)
+            switch ControlWord.detect(text, awaitingAnswer: true) {
+            case .yes?: return true
+            case .no?, .stop?: return false
+            case nil: continue
+            }
+        }
+        return false
+    }
+
+    // MARK: Pieces
+
+    private enum Got { case event(PhoneEvent), ended, timeout }
+
+    private func wait(_ seconds: TimeInterval, _ match: (PhoneEvent) -> Bool) async -> Got {
+        let end = now().addingTimeInterval(seconds)
+        while true {
+            let left = end.timeIntervalSince(now())
+            if left <= 0 { return .timeout }
+            guard let e = await box.next(timeout: left) else { return box.isClosed ? .ended : .timeout }
+            if case .state(let s, _) = e, s == "ended" { return .ended }
+            if match(e) { return .event(e) }
+        }
+    }
+
+    /// Says `text` in Lara's voice and waits until it has played. False when the call is over or her voice failed.
+    private func speak(_ text: String) async -> Bool {
+        guard let data = try? await synth.audio(for: text), let path = try? audio.playable(data) else { return false }
+        defer { audio.discard(path) }
+        line.send(.say(wav: path))
+        if case .event = await wait(30 + TimeInterval(text.count) / 8, { if case .spoke(let w) = $0 { return w == path }; return false }) { return true }
+        return false
+    }
+
+    static func isGoodbye(_ text: String) -> Bool {
+        let t = String(text.lowercased().map { $0.isLetter || $0 == "'" ? $0 : " " }).split(separator: " ").joined(separator: " ")
+        if t.contains("goodbye") || t.contains("hang up") { return true }
+        return ["bye", "bye bye", "that's all", "that is all", "thanks bye", "thank you bye", "okay bye", "ok bye"].contains(t)
+    }
+
+    /// Short and plain: no marks the voice would read out, and not more than a few sentences.
+    static func forPhone(_ text: String) -> String {
+        var t = text
+        for mark in ["**", "__", "`", "#", "*"] { t = t.replacingOccurrences(of: mark, with: "") }
+        t = t.split(whereSeparator: \.isNewline).joined(separator: ". ")
+        t = t.split(separator: " ").filter { !$0.hasPrefix("http") }.joined(separator: " ")
+        guard t.count > 450 else { return t }
+        let cut = t.prefix(450)
+        if let i = cut.lastIndex(where: { ".!?".contains($0) }) { return String(cut[...i]) }
+        return String(cut)
+    }
+}
+
+final class CallFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    var value: Bool { lock.withLock { on } }
+    func set(_ v: Bool) { lock.withLock { on = v } }
+}

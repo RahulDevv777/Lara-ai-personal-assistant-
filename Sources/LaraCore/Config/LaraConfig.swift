@@ -50,6 +50,7 @@ public struct LaraConfig: Codable, Sendable, Equatable {
     public var persona: PersonaSettings
     public var safety: SafetySettings
     public var voice = VoiceSettings()
+    public var phone = PhoneSettings()
     /// Ids of the outside services the owner connected. Their keys are in the Keychain.
     public var connections: [String] = []
     public var customConnections: [CustomConnection] = []
@@ -79,6 +80,7 @@ public struct LaraConfig: Codable, Sendable, Equatable {
         persona = try c.decodeIfPresent(PersonaSettings.self, forKey: .persona) ?? d.persona
         safety = try c.decodeIfPresent(SafetySettings.self, forKey: .safety) ?? d.safety
         voice = try c.decodeIfPresent(VoiceSettings.self, forKey: .voice) ?? d.voice
+        phone = try c.decodeIfPresent(PhoneSettings.self, forKey: .phone) ?? PhoneSettings()
         probes = try c.decodeIfPresent([String: ProbeResult].self, forKey: .probes) ?? [:]
         connections = try c.decodeIfPresent([String].self, forKey: .connections) ?? []
         customConnections = try c.decodeIfPresent([CustomConnection].self, forKey: .customConnections) ?? []

@@ -13,6 +13,7 @@ let jsonOut = FileHandle(fileDescriptor: dup(1))
 dup2(2, 1)
 let debug = ProcessInfo.processInfo.environment["LARA_PHONE_DEBUG"] == "1"
 let work = NSTemporaryDirectory() + "lara-phone/"
+try? FileManager.default.removeItem(atPath: work)   // nothing from an earlier run is kept
 try? FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
 
 func emit(_ o: [String: Any]) {
@@ -106,6 +107,7 @@ final class Phone {
         case .End, .Error:
             emit(["ev": "state", "call": "ended", "why": msg])
         case .Released:
+            if !recordPath.isEmpty { try? FileManager.default.removeItem(atPath: recordPath); recordPath = "" }   // the call's sound is not kept
             call = nil; recording = false; listen = nil; player = nil; playerWired = false; floorSet = false
         default: break
         }
