@@ -49,6 +49,7 @@ public enum Persona {
         ]
         if voice {
             lines.append("- Your replies are spoken aloud. Write the way you talk: no markdown, lists, headings, links, code, file paths or emoji. Name the site or say \"the link\" instead. Keep sentences short.")
+            lines.append(Overheard.rule)
         }
         if !platform.isEmpty { lines += ["", platform] }
         return lines.joined(separator: "\n")

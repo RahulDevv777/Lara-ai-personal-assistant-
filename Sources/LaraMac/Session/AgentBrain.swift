@@ -100,8 +100,16 @@ public final class AgentBrain: Brain, @unchecked Sendable {
         let state = StateBlock.render(now: Date(), timeZone: .current, frontApp: front, actionsEnabled: acts, extra: remembered + (notebook?.ruleLines() ?? []) + since)
         let user = ChatMessage.user("\(state)\n\(text)", images: image.map { [$0] } ?? [])
         let memory = self.memory
-        let out = await loop.run(system: system, history: past, user: user, turn: n,
-                                 sendsAsk: { await memory?.sendsMustAsk(turn: n) ?? false }, onEvent: onEvent)
+        let gate = Overheard(onEvent)
+        var out = await loop.run(system: system, history: past, user: user, turn: n,
+                                 sendsAsk: { await memory?.sendsMustAsk(turn: n) ?? false }, onEvent: gate.pass)
+        gate.finish()
+        // Talk in the room that wasn't meant for her: nothing said, nothing kept, nothing learned.
+        if gate.swallowed || Overheard.isMarker(out.finalText) {
+            onEvent(.notice("overheard, ignored"))
+            out.finalText = ""
+            return out
+        }
         lock.withLock {
             (older, history) = Self.tidied(older: older, recent: history + out.messages.map(Self.forHistory), max: maxHistory, keep: olderKept)
         }

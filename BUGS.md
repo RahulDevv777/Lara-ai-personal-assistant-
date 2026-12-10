@@ -990,3 +990,11 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen, not fixed (mic files locked): with two 30-second watches she talks almost nonstop, the owner's words are often
   missed while she speaks, and the mic twice picked up words nobody said ("I have a orange color…", "We love you"),
   once making her look at the screen. Told the owner.
+
+## Room talk taken for requests (2026-12-10 night) — FIXED in code, not in the mic
+- Seen: with the orb open, the mic picked up other voices in the room (an ad, a video, people) as garbled sentences,
+  and she acted on them (once she looked at the screen). Owner agreed to a fix outside the locked mic files.
+- Fix: her instructions say the mic is in a room; talk that isn't meant for her gets the reply "[not for me]", which is
+  never said or shown, not kept in the conversation and not learned from (Overheard.swift, AgentBrain).
+  Tests: OverheardTests.
+- Not fixed (locked, needs the owner's OK in words): her first words being lost when the owner talks over her.
