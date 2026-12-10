@@ -78,6 +78,7 @@ public enum PhoneTool {
                     When they ask to be called after a background agent or its research is done ("call me when the report is ready"), \
                     set after_agent true right after you start it: the call then comes when it ends, with what it found, and you say nothing more. \
                     When they ask to be called after you finish something now, finish it first, then call with the result in the opening line. \
+                    "Keep an eye on X and call me when it comes" is a watch: the watch calls them when it happens, so don't call now to confirm it. \
                     It never calls anyone else. Give a short opening line (one or two short sentences) to say when they answer, \
                     and if they asked to be reminded of something, put the reminder in that line.
                     """,

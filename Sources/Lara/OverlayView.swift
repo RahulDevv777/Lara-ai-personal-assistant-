@@ -8,6 +8,8 @@ struct OverlayView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var lara: TurnCoordinator
     @ObservedObject var confirmer: OverlayConfirmer
+    @ObservedObject var typeBox: TypeBoxModel
+    @FocusState private var boxFocus: Bool
     /// Opens a page of the dashboard.
     var open: (DashPage) -> Void = { _ in }
     @State private var typed = ""
@@ -53,11 +55,30 @@ struct OverlayView: View {
     @ViewBuilder private var notices: some View {
         let status = model.status, news = model.agentNews.notice
         var error: String? { if case .error(let e) = lara.state { e } else { nil } }
-        if status != nil || news != nil || error != nil || confirmer.question != nil {
+        if status != nil || news != nil || error != nil || confirmer.question != nil || typeBox.question != nil {
             VStack(alignment: .leading, spacing: 6) {
                 if let status { Text(status).font(.caption).foregroundStyle(.secondary) }
                 if let news { Text(news).font(.caption.weight(.semibold)) }
                 if let error { Text(error).font(.callout).foregroundStyle(.red) }
+                if let q = typeBox.question {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(q, systemImage: "keyboard").font(.callout.weight(.semibold))
+                        TextField("Type here", text: $typeBox.text)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 13, design: .monospaced))
+                            .autocorrectionDisabled()
+                            .focused($boxFocus)
+                            .onSubmit { typeBox.done() }
+                            .onExitCommand { typeBox.cancel() }
+                            .onAppear { DispatchQueue.main.async { boxFocus = true } }
+                        HStack {
+                            Button("Done") { typeBox.done() }.keyboardShortcut(.defaultAction)
+                                .disabled(typeBox.text.trimmingCharacters(in: .whitespaces).isEmpty)
+                            Button("Cancel") { typeBox.cancel() }
+                        }
+                    }
+                    .padding(8).background(.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                }
                 if let q = confirmer.question {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(q).font(.callout.weight(.semibold))

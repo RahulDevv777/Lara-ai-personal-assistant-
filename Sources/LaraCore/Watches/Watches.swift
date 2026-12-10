@@ -61,7 +61,7 @@ extension MemoryStore {
         switch kind {
         case .mail:
             // The sender must be someone they named, so a mail can't plant a watch on itself.
-            guard !target.isEmpty, target.count <= 120, MemoryFilter.saidByOwner(target, in: words) else { throw WatchRefused.badTarget }
+            guard !target.isEmpty, target.count <= 120, MemoryFilter.saidByOwner(target, in: words) || MailMatch.spelled(target, in: words) else { throw WatchRefused.badTarget }
         case .web, .screen:
             guard let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false,
                   url.user == nil, url.password == nil, !question.trimmingCharacters(in: .whitespaces).isEmpty else { throw WatchRefused.badTarget }
@@ -157,6 +157,15 @@ public enum MailMatch {
 }
 
 extension MailMatch {
+    /// An address the owner spelled out ("r-a-h-u-l 19 at the rate gmail.com"): its name and domain are in their words,
+    /// letter for letter, once spaces, dashes and dots are set aside.
+    static func spelled(_ address: String, in words: String) -> Bool {
+        let keep: (String) -> String = { String($0.lowercased().filter { $0.isLetter || $0.isNumber }) }
+        let parts = address.split(separator: "@", maxSplits: 1).map { keep(String($0)) }
+        let said = keep(words)
+        return parts.count == 2 && parts[0].count >= 3 && !parts[1].isEmpty && said.contains(parts[0]) && said.contains(parts[1])
+    }
+
     /// "nova notsss at gmail dot com" → "nova notsss@gmail.com": an address as speech to text writes it.
     static func spoken(_ w: String) -> String {
         w.replacingOccurrences(of: #"\s+at\s+"#, with: "@", options: .regularExpression)
@@ -203,7 +212,7 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender (name or address they said) in Apple Mail, their Gmail included. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
+                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "stop", "resume"]),
                     "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),

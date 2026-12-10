@@ -99,6 +99,8 @@ final class AppModel: ObservableObject {
     private var runHelper: (@Sendable (HelperPlan, Helper.Stop) async -> String)?
     private var timed: TimedHelperRunner?
     private var jobNews: [String] = []
+    /// The box by the orb for typing something exact.
+    let typeBox = TypeBoxModel()
     /// Watches, for the dashboard. Refreshed every quiet moment.
     @Published private(set) var watchList: [Watch] = []
     private var watchBusy = false
@@ -212,6 +214,12 @@ final class AppModel: ObservableObject {
             return
         }
         await runDueJob()
+    }
+
+    /// On a call there's no screen to type on; otherwise the box slides out and the orb stays up while it waits.
+    private func askTyped(_ q: String) async -> TypeBoxAnswer {
+        if phoneOnCall { return .noScreen }
+        return await typeBox.ask(q)
     }
 
     // MARK: Watches
@@ -658,7 +666,10 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), WatchTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
+        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), WatchTools.make($0), TypeBoxTool.make($0, ask: { [weak self] q in
+            guard let self else { return .cancelled }
+            return await self.askTyped(q)
+        }), MacTools.scheduledMessages($0)] } ?? [])
         let tools = (memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base) + [PointTool.make(driver: MacDriver(), ring: ring), CardTool.make(cards)]
         sender = base.first { $0.name == "send_message" }
         let mine = tools + (agents.map { [AgentTool.make($0)] } ?? []) + (phone?.callTool().map { [$0] } ?? [])

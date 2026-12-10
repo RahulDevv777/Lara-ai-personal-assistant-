@@ -228,13 +228,17 @@ public struct AgentLoop: Sendable {
         var answering = Duration.zero
         var held = held
         func isHeld(_ c: ToolCall) -> Bool { held.map { !$0.contains(c.name) } ?? false }
-        let notRun = ToolResult.failed("Not run: it wasn't scheduled, so don't do the task now. Tell them it isn't scheduled and why.")
+        let notRun = ToolResult.failed("Not run: the step before it didn't work, so don't do this now. Tell them what didn't work and why.")
         var idx = 0
         while idx < calls.count {
             // A run of observe calls goes out together.
             var batch: [Int] = []
             while idx < calls.count, case .ready(_, _, .observe) = prepared[idx] { batch.append(idx); idx += 1 }
             if !batch.isEmpty {
+                // Time the owner spends typing in her box is their time, like answering a question.
+                let typing = batch.contains { calls[$0].name == "type_box" }
+                let clock = ContinuousClock(), began = clock.now
+                defer { if typing { answering += clock.now - began } }
                 await withTaskGroup(of: (Int, ToolResult).self) { g in
                     for b in batch {
                         guard case .ready(let spec, let args, _) = prepared[b] else { continue }

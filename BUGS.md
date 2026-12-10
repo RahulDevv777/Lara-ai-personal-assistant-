@@ -884,3 +884,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: a second call came for an old mail; the owner's new test mail brought no call; one call was silent and the owner hung up.
 - Cause: a mail's time is worked out from whole seconds ago and drifted, so a seen mail looked new; the once-an-hour limit then swallowed the real new mail with no word; and just after a restart her voice took seconds to load after pickup.
 - Fix: a mail must be over 5 s newer than the last seen to count; a repeating watch rings at most once in 10 minutes, and mail in between is told on the Mac, never dropped; her opening line is made before the phone rings.
+
+## Email addresses heard wrong; spelled ones refused
+- Seen: addresses came out as "novaot sss@gmail.com" or "NOVA NOVA NOTSSS"; a spelled-out "n a m e … at the rate gmail.com" was refused four times; she rang just to confirm a watch; a refusal read "it wasn't scheduled".
+- Fix: a type box. When she needs something exact (an email address to watch, a number, a web address, a spelling) a small box slides out of the orb with the keyboard in it; what the owner types counts as their own words, used exactly. On a call she asks them to spell it. Typing time doesn't count against her turn time. Also: a spelled-out address counts as said; the call tool knows watches call later; the "not run" text is general.

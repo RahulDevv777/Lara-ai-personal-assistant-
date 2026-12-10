@@ -32,12 +32,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
         let m = model
         dashboard = DashboardController(model: m)
-        let panel = OverlayPanel(content: OverlayView(model: m, lara: m.coordinator, confirmer: m.confirmer, open: { [weak self] in self?.dashboard?.show(page: $0) }), growsUp: true)
+        let panel = OverlayPanel(content: OverlayView(model: m, lara: m.coordinator, confirmer: m.confirmer, typeBox: m.typeBox, open: { [weak self] in self?.dashboard?.show(page: $0) }), growsUp: true)
         self.panel = panel
         m.cards.bubble = panel
-        watch = m.coordinator.$state.combineLatest(m.confirmer.$question).sink { [weak panel] state, question in
+        watch = m.coordinator.$state.combineLatest(m.confirmer.$question, m.typeBox.$question).sink { [weak panel] state, question, box in
             guard let panel else { return }
-            if state == .hidden && question == nil {
+            // The type box takes the keyboard, so what they type goes straight into it.
+            if box != nil { DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true); panel.makeKeyAndOrderFront(nil) } }
+            if state == .hidden && question == nil && box == nil {
                 panel.orderOut(nil)
             } else if !panel.isVisible {
                 panel.place()

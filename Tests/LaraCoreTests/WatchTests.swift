@@ -29,6 +29,16 @@ private func mail(_ m: MemoryStore, _ words: String, sender: String = "Priya", w
     #expect(w.what == "keep an eye on my mail from priya@example.com and call me")
 }
 
+@Test func aSpelledOutAddressCountsAsTheOwnersWords() async throws {
+    let m = try store()
+    await m.heard("watch for mail from r-a-h-u-l-m-u-t-h-a 19 r at the rate gmail.com and call me", turn: 1)
+    let w = try await m.addWatch(kind: .mail, what: "mail from rahul.mutha19r@gmail.com", target: "rahul.mutha19r@gmail.com", question: "", followUp: "", repeats: true, turn: 1, now: t0)
+    #expect(w.target == "rahul.mutha19r@gmail.com")
+    await #expect(throws: WatchRefused.badTarget) {
+        try await m.addWatch(kind: .mail, what: "mail", target: "omar@gmail.com", question: "", followUp: "", repeats: true, turn: 1, now: t0)
+    }
+}
+
 @Test func aWatchWithNoTurnWordsIsRefused() async throws {
     let m = try store()
     await #expect(throws: MemoryStore.Refused.notYourWords) {
