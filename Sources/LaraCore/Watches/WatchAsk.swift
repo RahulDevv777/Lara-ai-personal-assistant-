@@ -1,0 +1,38 @@
+import Foundation
+
+public enum WatchAnswer: String, Sendable, Equatable { case keep, stop }
+
+/// "Is that enough, or should I keep checking?" and reading the owner's answer, in code.
+public enum WatchAsk {
+    public static let question = "Is that enough, or should I keep checking?"
+    public static let again = "Sorry, should I keep checking, or stop?"
+
+    private static let keeps = ["keep going", "keep checking", "keep looking", "keep watching", "keep an eye", "look again", "carry on",
+                                "go on", "continue", "keep", "yes", "yeah", "yep", "sure", "ok", "okay"]
+    private static let stops = ["that's enough", "thats enough", "that's fine", "that's all", "leave it", "no thanks", "enough", "stop",
+                                "cancel", "done", "no", "nope"]
+
+    /// The owner's answer; when both kinds are said, the last one wins. nil when it isn't clear.
+    public static func read(_ words: String) -> WatchAnswer? {
+        var t = words.lowercased().replacingOccurrences(of: "’", with: "'")
+        t = " " + String(t.map { $0.isLetter || $0.isNumber || $0 == "'" ? $0 : " " }).split(separator: " ").joined(separator: " ") + " "
+        func last(_ list: [String]) -> String.Index? {
+            list.compactMap { t.range(of: " \($0) ", options: .backwards)?.lowerBound }.max()
+        }
+        switch (last(keeps), last(stops)) {
+        case (nil, nil): return nil
+        case (.some, nil): return .keep
+        case (nil, .some): return .stop
+        case let (k?, s?): return k > s ? .keep : .stop
+        }
+    }
+
+    /// No clear answer: repeating watches go on; one that rang because it happened is done.
+    public static func `default`(for mode: WatchMode) -> WatchAnswer {
+        mode == .every || mode == .new ? .keep : .stop
+    }
+
+    public static func reply(_ a: WatchAnswer, everyMinutes: Int) -> String {
+        a == .keep ? "Okay, I'll keep checking every \(everyMinutes) minutes." : "Okay, I've stopped watching that."
+    }
+}
