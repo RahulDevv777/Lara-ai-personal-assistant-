@@ -3,6 +3,23 @@ import Foundation
 /// What a watch looks at: a mail in Apple Mail, a public web page, or anything on the Mac or behind a sign-in.
 public enum WatchKind: String, Sendable, CaseIterable { case mail, web, screen }
 
+/// What kind of request it is: report once after a delay, report at every look, report when a condition becomes true,
+/// or report only what is new or changed.
+public enum WatchMode: String, Sendable, CaseIterable { case once, every, when, new }
+
+/// Where a report goes: a call, the Mac, or both. Only what the owner asked for.
+public struct WatchTell: OptionSet, Sendable, Hashable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let call = WatchTell(rawValue: 1)
+    public static let mac = WatchTell(rawValue: 2)
+
+    public var text: String { self == [.call, .mac] ? "both" : contains(.call) ? "call" : "mac" }
+    public init(text: String) {
+        switch text { case "both": self = [.call, .mac]; case "call": self = .call; default: self = .mac }
+    }
+}
+
 /// Something the owner told Lara to keep an eye on until it happens.
 public struct Watch: Sendable, Equatable {
     public let id: Int64
@@ -33,13 +50,26 @@ public struct Watch: Sendable, Equatable {
     /// Seconds between checks: mail is cheap, a page is looked at rarely so no site locks the owner out.
     /// How often, in seconds, if the owner asked (0: the usual for its kind).
     public let every: TimeInterval
+    public var mode: WatchMode = .when
+    public var tell: WatchTell = .call
+    /// Once: how long after it was made to look.
+    public var after: TimeInterval = 0
+    /// Reports given so far.
+    public var reports: Int = 0
+    /// Calls missed in a row.
+    public var missed: Int = 0
+    /// When: may report (false after a report until the condition has been false again).
+    public var armed: Bool = true
+    /// "Keep going?" put on the Mac at this time, waiting for an answer.
+    public var asking: Date? = nil
+    /// Why it is waiting: '' none, 'missed', or 'signin:<step>:<time>'.
+    public var why: String = ""
     /// Seconds between checks: mail is cheap; a page every 20 minutes unless they asked for more often, never under 5
     /// (so no site locks them out); a signed-in page never under 20, since it uses their screen.
     public var interval: TimeInterval {
         switch kind {
         case .mail: return 120
-        case .web: return every > 0 ? max(every, 300) : 1200
-        case .screen: return max(every, 1200)
+        case .web, .screen: return every > 0 ? max(every, 300) : 300
         }
     }
 }
@@ -49,13 +79,14 @@ public enum WatchRefused: Error, Equatable { case tooMany, badTarget }
 extension MemoryStore {
     static let maxWatches = 10
     /// A repeating watch rings at most once in this long; mail in between is told on the Mac.
-    public static let callGap: TimeInterval = 600
+    public static let callGap: TimeInterval = 300
     static let watchDays: TimeInterval = 30 * 86400
 
     /// Made only from the owner's words, like a job: it runs for days with nobody watching.
     @discardableResult
     public func addWatch(kind: WatchKind, what: String, target: String, question: String, followUp: String, repeats: Bool,
-                         onlyNew: Bool = false, everyMinutes: Double? = nil, turn: Int, now: Date) throws -> Watch {
+                         onlyNew: Bool = false, everyMinutes: Double? = nil, mode: WatchMode? = nil, tell: WatchTell = .mac,
+                         afterMinutes: Double? = nil, turn: Int, now: Date) throws -> Watch {
         let current = (said[turn] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !current.isEmpty else { throw Refused.notYourWords }
         let words = recentWords(turn)
@@ -87,23 +118,38 @@ extension MemoryStore {
             try db.run("DELETE FROM watches WHERE id = ?", [.int(old.id)])
         }
         guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
+        let mode = kind == .mail ? .new : mode ?? (onlyNew ? .new : .when)
+        let after = mode == .once ? max(60, (afterMinutes ?? 5) * 60) : 0
+        let onlyNew = mode == .new
+        let repeats = kind == .mail ? repeats || mode == .new : mode != .when && mode != .once
         try db.run("""
-            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, every)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?, ?)
-            """, [.text(kind.rawValue), .text(what), .text(target), .text(String(question.prefix(300))), .text(follow), .int((repeats && kind == .mail) || (onlyNew && kind != .mail) ? 1 : 0),
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, every, mode, tell, after)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?, ?, ?, ?, ?)
+            """, [.text(kind.rawValue), .text(what), .text(target), .text(String(question.prefix(300))), .text(follow), .int(repeats ? 1 : 0),
                   .double(now.timeIntervalSince1970), .double(now.addingTimeInterval(Self.watchDays).timeIntervalSince1970),
-                  .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970), .int(onlyNew && kind != .mail ? 1 : 0), .double(max(0, (everyMinutes ?? 0) * 60))])
+                  .double(now.addingTimeInterval(after).timeIntervalSince1970), .double(now.timeIntervalSince1970), .int(onlyNew && kind != .mail ? 1 : 0),
+                  .double(max(0, (everyMinutes ?? 0) * 60)), .text(mode.rawValue), .text(tell.text), .double(after)])
         return try watches().max { $0.id < $1.id }!
     }
 
     public func watches() throws -> [Watch] {
-        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen, every FROM watches ORDER BY id").compactMap { r in
+        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen, every, mode, tell, after, reports, missed, armed, asking, why FROM watches ORDER BY id").compactMap { r in
             guard let id = Int64(r[0]), let kind = WatchKind(rawValue: r[1]), let made = Double(r[7]), let expires = Double(r[8]),
                   let next = Double(r[9]), let seen = Double(r[11]) else { return nil }
-            return Watch(id: id, kind: kind, what: r[2], target: r[3], question: r[4], followUp: r[5], repeats: r[6] == "1",
-                         made: Date(timeIntervalSince1970: made), expires: Date(timeIntervalSince1970: expires), nextCheck: Date(timeIntervalSince1970: next),
-                         lastCall: Double(r[10]).map(Date.init(timeIntervalSince1970:)), seenUpTo: Date(timeIntervalSince1970: seen), paused: r[12] == "1",
-                         onlyNew: r.count > 13 && r[13] == "1", lastSeen: r.count > 14 ? r[14] : "", every: r.count > 15 ? Double(r[15]) ?? 0 : 0)
+            var w = Watch(id: id, kind: kind, what: r[2], target: r[3], question: r[4], followUp: r[5], repeats: r[6] == "1",
+                          made: Date(timeIntervalSince1970: made), expires: Date(timeIntervalSince1970: expires), nextCheck: Date(timeIntervalSince1970: next),
+                          lastCall: Double(r[10]).map(Date.init(timeIntervalSince1970:)), seenUpTo: Date(timeIntervalSince1970: seen), paused: r[12] == "1",
+                          onlyNew: r[13] == "1", lastSeen: r[14], every: Double(r[15]) ?? 0)
+            // Rows from before modes existed: mail and only-new pages report new things; other pages ring when it is true.
+            w.mode = WatchMode(rawValue: r[16]) ?? (kind == .mail || w.onlyNew ? .new : .when)
+            w.tell = WatchTell(text: r[17])
+            w.after = Double(r[18]) ?? 0
+            w.reports = Int(r[19]) ?? 0
+            w.missed = Int(r[20]) ?? 0
+            w.armed = r[21] != "0"
+            w.asking = Double(r[22]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
+            w.why = r[23]
+            return w
         }
     }
 

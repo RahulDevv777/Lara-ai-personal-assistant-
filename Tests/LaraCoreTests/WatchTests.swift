@@ -98,14 +98,17 @@ private func mail(_ m: MemoryStore, _ words: String, sender: String = "Priya", w
 }
 
 @Test func firingEndsAOneTimeWatchAndLimitsCalls() async throws {
+    // v2 (owner, 10 Dec): a mail watch keeps going until they say "that's enough"; a yes/no page watch ends once it rang.
     let m = try store()
-    let once = try await mail(m, "watch my mail from Priya", turn: 1)
+    await m.heard("call me when bitcoin is below 46,000", turn: 1)
+    let once = try await m.addWatch(kind: .web, what: "call me when bitcoin is below 46,000", target: "https://example.com/btc", question: "below 46,000?",
+                                    followUp: "", repeats: false, onlyNew: false, turn: 1, now: t0)
     #expect(try await m.fired(once.id, now: t0))
     #expect(try await m.watches().isEmpty)
     let again = try await mail(m, "every time Omar mails me tell me", sender: "Omar", repeats: true, turn: 2)
     #expect(try await m.fired(again.id, now: t0))
-    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(300)) == false)
-    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(700)))
+    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(200)) == false)
+    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(310)))
     #expect(try await m.watches().count == 1)
 }
 
@@ -286,4 +289,58 @@ func aBlockedPageIsNotRemembered(_ answer: String) {
     let w = try await m.addWatch(kind: .web, what: "news for anything new", target: "https://example.org/news", question: "news", followUp: "", repeats: false, onlyNew: true, turn: 1, now: t0)
     #expect(try await m.fired(w.id, now: t0))
     #expect(try await m.watches().count == 1)
+}
+
+// MARK: Watches v2: mode, channel, timing
+
+private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url: String = "https://example.com/price", q: String = "is the price below 46,000?",
+                  onlyNew: Bool = false, mode: WatchMode? = nil, tell: WatchTell = .mac, every: Double? = nil, after: Double? = nil, turn: Int = 1) async throws -> Watch {
+    await m.heard(words, turn: turn)
+    return try await m.addWatch(kind: kind, what: words, target: url, question: q, followUp: "", repeats: false, onlyNew: onlyNew,
+                                everyMinutes: every, mode: mode, tell: tell, afterMinutes: after, turn: turn, now: t0)
+}
+
+@Test func pagesAreCheckedEveryFiveMinutesByDefault() async throws {
+    let m = try store()
+    #expect(try await page(m, "watch the bitcoin price", turn: 1).interval == 300)
+    #expect(try await page(m, "watch my bus page", kind: .screen, url: "https://example.com/bus", turn: 2).interval == 300)
+    #expect(try await page(m, "check the gold price every 10 minutes", url: "https://example.com/gold", every: 10, turn: 3).interval == 600)
+    #expect(try await page(m, "check the silver price every minute", url: "https://example.com/silver", every: 1, turn: 4).interval == 300)
+}
+
+@Test func aOnceWatchFirstLooksAfterItsDelay() async throws {
+    let m = try store()
+    let w = try await page(m, "after 5 minutes tell me the bitcoin price", mode: .once, after: 5)
+    #expect(w.mode == .once && w.nextCheck == t0.addingTimeInterval(300))
+    let e = try await page(m, "every 5 minutes tell me the gold price", url: "https://example.com/gold", mode: .every, turn: 2)
+    #expect(e.mode == .every && e.nextCheck == t0)
+}
+
+@Test func aNewWatchTellsOnTheMacUnlessToldToCall() async throws {
+    let m = try store()
+    let a = try await page(m, "tell me when bitcoin is below 46,000")
+    #expect(a.tell == .mac && a.mode == .when && a.armed)
+    let b = try await page(m, "call me for any new AI model news", url: "https://example.com/news", q: "new models", onlyNew: true, tell: .call, turn: 2)
+    #expect(b.tell == .call && b.mode == .new)
+    let c = try await page(m, "call me and tell me when gold changes", url: "https://example.com/gold", tell: [.call, .mac], turn: 3)
+    #expect(c.tell == [.call, .mac])
+    let d = try await mail(m, "keep an eye on my mail from Priya", turn: 4)
+    #expect(d.mode == .new)
+}
+
+@Test func oldWatchesKeepCallingAfterTheUpdate() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("lara-watch-old-\(UUID().uuidString)/memory.sqlite")
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    do {
+        let db = try SQLiteDB(path: url.path)
+        try db.exec("""
+            CREATE TABLE watches(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, what TEXT NOT NULL, target TEXT NOT NULL, question TEXT NOT NULL, follow TEXT NOT NULL, repeats INTEGER NOT NULL, made REAL NOT NULL, expires REAL NOT NULL, next REAL NOT NULL, lastcall REAL, seen REAL NOT NULL, paused INTEGER NOT NULL, onlynew INTEGER NOT NULL DEFAULT 0, lastseen TEXT NOT NULL DEFAULT '', every REAL NOT NULL DEFAULT 0);
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, seen, paused, onlynew, every) VALUES ('web', 'gold', 'https://example.com/gold', 'gold price', '', 1, 0, 9999999999, 0, 0, 0, 1, 300);
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, seen, paused, onlynew, every) VALUES ('web', 'bitcoin below', 'https://example.com/btc', 'below 48,000?', '', 0, 0, 9999999999, 0, 0, 0, 0, 0);
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, seen, paused, onlynew, every) VALUES ('mail', 'mail from Priya', 'Priya', '', '', 1, 0, 9999999999, 0, 0, 0, 0, 0);
+            """)
+    }
+    let ws = try await MemoryStore(url: url).watches()
+    #expect(ws.map(\.mode) == [.new, .when, .new])
+    #expect(ws.allSatisfy { $0.tell == .call && $0.armed && $0.missed == 0 && $0.reports == 0 && $0.why.isEmpty })
 }

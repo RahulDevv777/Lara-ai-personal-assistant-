@@ -54,6 +54,14 @@ public actor MemoryStore {
         if try !db.run("PRAGMA table_info(watches)").contains(where: { $0.count > 1 && $0[1] == "every" }) {
             try db.exec("ALTER TABLE watches ADD COLUMN every REAL NOT NULL DEFAULT 0")
         }
+        // Watches v2: the kind of request, where reports go (rows from before keep calling), and their state.
+        if try !db.run("PRAGMA table_info(watches)").contains(where: { $0.count > 1 && $0[1] == "mode" }) {
+            for column in ["mode TEXT NOT NULL DEFAULT ''", "tell TEXT NOT NULL DEFAULT 'call'", "after REAL NOT NULL DEFAULT 0",
+                           "reports INTEGER NOT NULL DEFAULT 0", "missed INTEGER NOT NULL DEFAULT 0", "armed INTEGER NOT NULL DEFAULT 1",
+                           "asking REAL NOT NULL DEFAULT 0", "why TEXT NOT NULL DEFAULT ''"] {
+                try db.exec("ALTER TABLE watches ADD COLUMN \(column)")
+            }
+        }
     }
 
     /// The owner's own words for a turn: the only thing a told fact may be made from.
