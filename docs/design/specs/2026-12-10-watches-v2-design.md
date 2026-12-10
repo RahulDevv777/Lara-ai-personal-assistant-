@@ -124,3 +124,10 @@ Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 m
 - Read app windows (WhatsApp, others) through the accessibility tree without focusing them, where the app allows.
 - One ladder per check: public page → background Safari tab → screen helper; a failure moves down the ladder; three
   failures of every way → one plain message to the owner, the watch paused.
+
+## Owner's confirmation (2026-12-10, after reading the summary)
+- No changes; my five calls accepted ("pass the work" = pause; live watches keep calling; 12 calls an hour; 10-minute
+  Mac answer window with the per-kind default; sign-in asks on the Mac first, then calls).
+- Sign-in: "responding" means the owner answers Lara ("yes, I'm doing it") or signs in. When they've signed in and tell
+  her, she continues the work. If the ladder ends with no answer, only that one job is paused with a Dashboard note;
+  every other watch, call and check carries on as usual.
