@@ -166,8 +166,8 @@ public actor PhoneBridge {
         // The sound path is only just open when the call connects: speaking at once loses her first words.
         if opening != nil, limits.settle > 0 { try? await Task.sleep(for: .seconds(limits.settle)) }
         if let opening {
-            // Talking over her opening line stops it too, and what is said is heard straight away.
-            switch await speak(opening, cuttable: true) {
+            // Her opening line is short and plays to the end: "Hello?" on picking up must not cut her off.
+            switch await speak(opening, cuttable: false) {
             case .failed: onNote("phone: ended, her opening line couldn't be played"); return
             case .cut: onNote("phone: you talked over her"); cutIn = true
             case .done: break

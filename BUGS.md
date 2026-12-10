@@ -860,3 +860,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 ## Only NVIDIA and Google could be used as brains
 - Seen: owner wanted any API key (OpenAI, OpenRouter, Groq...), the Brains tab only had two key boxes.
 - Fix: "Add any other brain" in Settings > Brains (name, address, key, with a service picker). Any OpenAI-style service works; added brains get their own key row, can be chosen as Main/Backup, and can be removed.
+
+## On a call, voice cut after two words, then silence
+- Seen: after picking up, Lara spoke two words, stopped, and never answered; the call died when the owner hung up.
+- Cause: the helper's "quiet line" level started at the first reading, which can be near digital silence (-100 dB). Then ordinary line noise counted as "someone talking": it cut her off 2-3 s in, and later it never saw the owner stop talking, so listening never ended.
+- Fix: the quiet level never sits below -58 dB; cutting in needs above -45 dB; listening counts only above -48 dB. Her opening line can no longer be cut. The helper now writes numbers-only levels (no words) to the temp folder lara-phone/levels.log, so a bad call can be read afterwards.

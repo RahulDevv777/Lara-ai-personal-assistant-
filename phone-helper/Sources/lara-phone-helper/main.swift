@@ -42,7 +42,14 @@ final class Phone {
     var floor = 0.0, floorSet = false
     // Cutting in: while she speaks, a caller's steady voice stops her and goes straight on to listening.
     var cutInSilence: Double?, loudSince: Double?, cutInFrom = 0.0
-    var lastLevelLog = 0.0
+    var lastLevelLog = 0.0, lastLevelNote = 0.0
+    static let lowestFloor = -58.0
+    var levelsLog = true
+    func appendLevel(_ line: String) {
+        let path = work + "levels.log"
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+        else { try? Data(line.utf8).write(to: URL(fileURLWithPath: path)) }
+    }
 
     func start(user: String, domain: String, enc: String) {
         guard let pw = ProcessInfo.processInfo.environment["LARA_PHONE_PASSWORD"], !pw.isEmpty else { return fail("no password") }
@@ -111,7 +118,7 @@ final class Phone {
             emit(["ev": "incoming", "from": c.remoteAddress?.asStringUriOnly() ?? ""])
         case .OutgoingRinging: emit(["ev": "state", "call": "ringing"])
         case .StreamsRunning:
-            if !recording { recording = true; recStart = now(); c.startRecording() }
+            if !recording { recording = true; recStart = now(); try? FileManager.default.removeItem(atPath: work + "levels.log"); c.startRecording() }
             emit(["ev": "state", "call": "connected"])
         case .End, .Error:
             emit(["ev": "state", "call": "ended", "why": msg])
@@ -145,12 +152,19 @@ final class Phone {
         guard let c = call, recording else { return }
         let db = Double(c.playVolume), t = now()
         if debug, t - lastLevelLog > 0.25 { lastLevelLog = t; emit(["ev": "level", "db": (db * 10).rounded() / 10]) }
-        if !floorSet { floor = db; floorSet = true }
+        // The line's own hiss reads far below speech. The floor never sits below -58 dB, or ordinary line noise
+        // would count as someone talking: she was cut off after two words and then never stopped listening.
+        if !floorSet { floor = max(db, Self.lowestFloor); floorSet = true }
         // The floor follows quiet moments down slowly and creeps up, so it settles on the line's own noise
         // (and on any echo of her own voice, which is why cutting in needs a clearly louder voice).
-        floor = db < floor ? db : floor + (db - floor) * 0.002
+        floor = max(db < floor ? db : floor + (db - floor) * 0.002, Self.lowestFloor)
+        if levelsLog, t - lastLevelNote > 0.25 {   // numbers only, never words: lets a bad call be read afterwards
+            lastLevelNote = t
+            let state = cutInSilence != nil ? "saying" : listen != nil ? "listening" : "idle"
+            appendLevel(String(format: "%.2f db=%.1f floor=%.1f %@\n", t - recStart, db, floor, state))
+        }
         if let silence = cutInSilence {
-            if t >= cutInFrom, db > floor + 12 && db > -55 {
+            if t >= cutInFrom, db > max(floor + 12, -45) {
                 let since = loudSince ?? t
                 loudSince = since
                 if t - since > 0.4 {   // steady, so a click or a cough doesn't count
@@ -163,7 +177,7 @@ final class Phone {
             return
         }
         guard var l = listen else { return }
-        let loud = db > floor + 9 && db > -60
+        let loud = db > max(floor + 9, -48)
         if loud { l.lastLoud = t; if l.speechAt == nil { l.speechAt = t } }
         if let s = l.speechAt, t - l.lastLoud > l.endSilence || t - s > 25 {   // 25 s at most, so steady noise can't hold the line open
             listen = nil
