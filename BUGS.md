@@ -1035,3 +1035,9 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   known: it was a "when" watch ("is there a new message from…"), which the chat list can seem to answer yes to.
   Fix: an app watch asked as "when" is kept as "new" (reports only what changed since the last look). Test:
   aMessageWatchOnAnAppLooksForNewThings. The owner's two watches were switched to "new" by hand.
+- Owner's test (02:01): the message in the Friend Bo chat reached the owner on the Mac at 02:02:23 (~1 min+), from
+  the once-a-minute full look; the Dock-badge glance never logged a change (maybe the message was sent from the
+  owner's own account, which adds no unread number — not confirmed). Separately, 01:59:53 the Uncle Sam watch
+  CALLED the owner with nothing new (his last message was 9 Dec): the brain judged "new" wrongly from two text blocks.
+  Proposed (not installed yet, waiting for the owner's OK): decide "new" in code, line by line (AppLines), and only
+  ask the brain about the new lines.
