@@ -903,3 +903,9 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: the same mail rang twice; later a new mail brought no call, only a note on the Mac.
 - Cause: each "keep an eye on…" added a new watch, so one sender had two (one under a misheard spelling). Both fired for one mail; then one's 10-minute call gap swallowed the next mail's call.
 - Fix: watching the same sender (or page) again replaces the old watch, however the address was written.
+
+## Page watches: never checked, hung Lara, or rang for old news
+- Seen: a web watch was never looked at; a page check hung for minutes; a news page would have rung for news already there.
+- Causes: watches were picked in number order and five mail watches always came first; the checker ran inside the loop that also sends messages, so a slow brain held everything up; a background check had the 90 s limit of a spoken request; a job's answer comes as one line; travel.state.gov turns automatic readers away (Cloudflare 403).
+- Fix: the watch that has waited longest goes first; checks run on their own, page checks in their own turn (mail never waits), at most 5 minutes with a 280 s budget; "only something new" watches remember what the page showed (NEW: … SEEN: …) and ring only when the model says NEW and the list changed, never on the first look; a blocked page is not remembered and the watch moves to the owner's Safari, with one note to them.
+- Still: a slow free brain (NVIDIA) can make a page check take minutes or time out; a faster backup brain helps.

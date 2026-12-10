@@ -45,9 +45,13 @@ public enum JobRunner {
     }
 
     public static func run(_ what: String, router: Router, client: @escaping @Sendable (ModelRef) -> ModelClient?, tools: [ToolSpec],
-                           settings: SafetySettings, system: String, facts: [String] = [], log: ActivityLog?, now: Date = Date(), timeZone: TimeZone = .current) async -> Report {
+                           settings: SafetySettings, system: String, facts: [String] = [], log: ActivityLog?, now: Date = Date(), timeZone: TimeZone = .current,
+                           budget: Duration? = nil) async -> Report {
+        // Nobody is waiting on a background job: a slow free model may take its time.
+        var limits = LoopLimits()
+        if let budget { limits.turnBudget = budget }
         let loop = AgentLoop(router: router, client: client, registry: ToolRegistry(restrict(tools, seen: Flag())),
-                             gate: { SafetyGate(settings: settings) }, confirmer: NoOne(), log: log)
+                             gate: { SafetyGate(settings: settings) }, confirmer: NoOne(), log: log, limits: limits)
         let state = StateBlock.render(now: now, timeZone: timeZone, frontApp: nil, actionsEnabled: settings.actionsEnabled, extra: facts)
         let ask = "\(state)\nA scheduled job of the owner's. They are not here and can't answer. Look things up as needed (anything from the web first), then say the result in a few short spoken sentences. If it needs something you can't do now, say so.\nThe job: \(what)"
         let out = await loop.run(system: system, history: [], user: .user(ask), turn: 0, onEvent: { _ in })

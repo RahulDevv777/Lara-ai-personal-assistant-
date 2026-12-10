@@ -46,6 +46,11 @@ public actor MemoryStore {
         if try !db.run("PRAGMA table_info(facts)").contains(where: { $0.count > 1 && $0[1] == "source" }) {
             try db.exec("ALTER TABLE facts ADD COLUMN source TEXT NOT NULL DEFAULT 'told'")
         }
+        // Watches gained "only something new" and what the page showed last time.
+        if try !db.run("PRAGMA table_info(watches)").contains(where: { $0.count > 1 && $0[1] == "onlynew" }) {
+            try db.exec("ALTER TABLE watches ADD COLUMN onlynew INTEGER NOT NULL DEFAULT 0")
+            try db.exec("ALTER TABLE watches ADD COLUMN lastseen TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     /// The owner's own words for a turn: the only thing a told fact may be made from.

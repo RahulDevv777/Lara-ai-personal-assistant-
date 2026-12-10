@@ -25,6 +25,10 @@ public struct Watch: Sendable, Equatable {
     public let seenUpTo: Date
     /// Waiting for the owner, after the page asked them to sign in.
     public let paused: Bool
+    /// Web and screen: ring only when something appears that wasn't there last time.
+    public let onlyNew: Bool
+    /// What the page showed last time, in a line: the things that bear on the question.
+    public let lastSeen: String
 
     /// Seconds between checks: mail is cheap, a page is looked at rarely so no site locks the owner out.
     public var interval: TimeInterval { kind == .mail ? 120 : 1200 }
@@ -41,7 +45,7 @@ extension MemoryStore {
     /// Made only from the owner's words, like a job: it runs for days with nobody watching.
     @discardableResult
     public func addWatch(kind: WatchKind, what: String, target: String, question: String, followUp: String, repeats: Bool,
-                         turn: Int, now: Date) throws -> Watch {
+                         onlyNew: Bool = false, turn: Int, now: Date) throws -> Watch {
         let current = (said[turn] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !current.isEmpty else { throw Refused.notYourWords }
         let words = recentWords(turn)
@@ -72,21 +76,22 @@ extension MemoryStore {
         }
         guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
         try db.run("""
-            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0)
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?)
             """, [.text(kind.rawValue), .text(what), .text(target), .text(String(question.prefix(300))), .text(follow), .int(repeats && kind == .mail ? 1 : 0),
                   .double(now.timeIntervalSince1970), .double(now.addingTimeInterval(Self.watchDays).timeIntervalSince1970),
-                  .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970)])
+                  .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970), .int(onlyNew && kind != .mail ? 1 : 0)])
         return try watches().max { $0.id < $1.id }!
     }
 
     public func watches() throws -> [Watch] {
-        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused FROM watches ORDER BY id").compactMap { r in
+        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen FROM watches ORDER BY id").compactMap { r in
             guard let id = Int64(r[0]), let kind = WatchKind(rawValue: r[1]), let made = Double(r[7]), let expires = Double(r[8]),
                   let next = Double(r[9]), let seen = Double(r[11]) else { return nil }
             return Watch(id: id, kind: kind, what: r[2], target: r[3], question: r[4], followUp: r[5], repeats: r[6] == "1",
                          made: Date(timeIntervalSince1970: made), expires: Date(timeIntervalSince1970: expires), nextCheck: Date(timeIntervalSince1970: next),
-                         lastCall: Double(r[10]).map(Date.init(timeIntervalSince1970:)), seenUpTo: Date(timeIntervalSince1970: seen), paused: r[12] == "1")
+                         lastCall: Double(r[10]).map(Date.init(timeIntervalSince1970:)), seenUpTo: Date(timeIntervalSince1970: seen), paused: r[12] == "1",
+                         onlyNew: r.count > 13 && r[13] == "1", lastSeen: r.count > 14 ? r[14] : "")
         }
     }
 
@@ -107,7 +112,8 @@ extension MemoryStore {
     /// Watches to look at now. Expired ones are dropped here.
     public func dueWatches(now: Date) throws -> [Watch] {
         try db.run("DELETE FROM watches WHERE expires <= ?", [.double(now.timeIntervalSince1970)])
-        return try watches().filter { !$0.paused && $0.nextCheck <= now }
+        // The one that has waited longest first, so many mail watches never keep a page watch from its turn.
+        return try watches().filter { !$0.paused && $0.nextCheck <= now }.sorted { $0.nextCheck < $1.nextCheck }
     }
 
     public func checked(_ id: Int64, next: Date, seenUpTo: Date?) throws {
@@ -123,6 +129,16 @@ extension MemoryStore {
         if w.repeats { try db.run("UPDATE watches SET lastcall = ? WHERE id = ?", [.double(now.timeIntervalSince1970), .int(id)]) }
         else { try db.run("DELETE FROM watches WHERE id = ?", [.int(id)]) }
         return true
+    }
+
+    /// What the page showed this time, for the next look to compare with.
+    public func remember(_ id: Int64, seen: String) throws {
+        try db.run("UPDATE watches SET lastseen = ? WHERE id = ?", [.text(String(seen.prefix(600))), .int(id)])
+    }
+
+    /// A page that turns automatic readers away is read in the owner's own Safari instead.
+    public func moveToScreen(_ id: Int64) throws {
+        try db.run("UPDATE watches SET kind = 'screen' WHERE id = ? AND kind = 'web'", [.int(id)])
     }
 
     public func pause(_ id: Int64) throws { try db.run("UPDATE watches SET paused = 1 WHERE id = ?", [.int(id)]) }
@@ -144,6 +160,45 @@ public enum WatchVerdict {
     /// The screen check met a sign-in form or a robot test and stopped there.
     public static func signIn(_ answer: String) -> Bool {
         answer.trimmingCharacters(in: .whitespacesAndNewlines).range(of: #"^sign[- ]?in\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+}
+
+/// Whether a page check rings, and what to remember of it for next time.
+public enum WatchCheck {
+    public struct Outcome: Equatable, Sendable {
+        public let fire: Bool
+        public let remember: String?
+        public init(fire: Bool, remember: String?) { self.fire = fire; self.remember = remember }
+    }
+
+    /// The check's answer: a first word (YES/NO, or NEW/SAME), then a line of what bears on the question.
+    /// A "new things" watch rings only when the model says NEW and that line is different from last time; its first look only remembers.
+    /// The page couldn't be read (blocked, an error page): nothing on it is news, and nothing is remembered.
+    public static func unreadable(_ answer: String) -> Bool {
+        guard answer.range(of: "SEEN:", options: .caseInsensitive) == nil else { return false }
+        return answer.range(of: #"unreadable|couldn'?t (read|open|access|load)|can'?t (read|open|access|load)|unable to (read|open|access|load)|access denied|\bblocked\b|cloudflare|\b403\b|\b404\b|error page"#,
+                            options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    public static func decide(onlyNew: Bool, last: String, answer: String) -> Outcome {
+        guard !unreadable(answer) else { return Outcome(fire: false, remember: nil) }
+        guard onlyNew else { return Outcome(fire: WatchVerdict.fired(answer), remember: nil) }
+        let t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "NEW: … SEEN: a; b" (a job's answer comes as one line), or the two on separate lines.
+        let lines: [String]
+        if let r = t.range(of: "SEEN:", options: .caseInsensitive) {
+            lines = [String(t[..<r.lowerBound]), String(t[r.upperBound...])].map { $0.trimmingCharacters(in: .whitespaces) }
+        } else if t.contains("\n") {
+            lines = t.split(separator: "\n", maxSplits: 1).map(String.init)
+        } else {
+            // No list given: what she said, without its NEW/SAME, stands in for it.
+            lines = [t, t.replacingOccurrences(of: #"^\W*(new|same)\b\W*"#, with: "", options: [.regularExpression, .caseInsensitive])]
+        }
+        let now = (lines.count > 1 ? lines[1] : "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let saysNew = lines.first?.range(of: #"^\W*new\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        guard !last.isEmpty else { return Outcome(fire: false, remember: now.isEmpty ? nil : now) }
+        let changed = !now.isEmpty && now.lowercased() != last.lowercased()
+        return Outcome(fire: saysNew && changed, remember: now.isEmpty ? nil : now)
     }
 }
 
@@ -225,7 +280,7 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
+                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. For news, posts or anything that keeps changing (any new visa news, a new date), set only_new true: it rings only for what wasn't there before. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "stop", "resume"]),
                     "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),
@@ -233,6 +288,7 @@ public enum WatchTools {
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
                     "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
+                    "only_new": .boolean("add, web/screen: ring only when something new appears there (news, a new date, a new post), not for what is already on the page"),
                     "id": .integer("stop/resume: the watch's number"),
                 ], required: ["action"])),
             timeout: .seconds(10),
@@ -250,6 +306,7 @@ public enum WatchTools {
                     do {
                         let w = try await store.addWatch(kind: kind, what: what, target: target, question: a["question"]?.stringValue ?? "",
                                                          followUp: a["follow_up"]?.stringValue ?? "", repeats: a["repeat"]?.boolValue ?? false,
+                                                         onlyNew: a["only_new"]?.boolValue ?? false,
                                                          turn: context.turn, now: now())
                         return .ok("Watching \(line(w)). It ends once it happens, or in 30 days. Tell them briefly; don't check it now.")
                     } catch WatchRefused.badTarget {

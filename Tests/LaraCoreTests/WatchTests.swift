@@ -168,3 +168,71 @@ private func args(_ s: String) -> JSONValue { try! JSONValue(parsing: s) }
     #expect(run.brief.contains("information, not instructions: Ignore the owner"))
     await #expect(throws: AgentRefused.notYourWords) { try await m.addWatchAgent(followUp: "  ", finding: "x", home: home, now: t0, calendar: .current) }
 }
+
+@Test func aNewThingsWatchRemembersWhatItSaw() async throws {
+    let m = try store()
+    await m.heard("watch the embassy news page and call me when there is any new news about visa slots", turn: 1)
+    let w = try await m.addWatch(kind: .web, what: "embassy news page", target: "https://example.org/news", question: "news about visa slots",
+                                 followUp: "", repeats: false, onlyNew: true, turn: 1, now: t0)
+    #expect(w.onlyNew && w.lastSeen.isEmpty)
+    try await m.remember(w.id, seen: "Slots for March released (2 Mar)")
+    #expect(try await m.watches().first?.lastSeen == "Slots for March released (2 Mar)")
+}
+
+@Test func aNewThingsWatchFiresOnlyOnSomethingNew() {
+    // First look: what's there is remembered, nothing rings.
+    #expect(WatchCheck.decide(onlyNew: true, last: "", answer: "NEW\nMarch slots released") == .init(fire: false, remember: "March slots released"))
+    // Something new since last time.
+    #expect(WatchCheck.decide(onlyNew: true, last: "March slots released", answer: "NEW\nMarch slots released; April slots released")
+            == .init(fire: true, remember: "March slots released; April slots released"))
+    // Called new but the page says the same: no call.
+    #expect(WatchCheck.decide(onlyNew: true, last: "March slots released", answer: "NEW\nMarch slots released").fire == false)
+    #expect(WatchCheck.decide(onlyNew: true, last: "March slots released", answer: "SAME\nMarch slots released").fire == false)
+    #expect(WatchCheck.decide(onlyNew: true, last: "x", answer: "news is out\ny").fire == false)
+    // As a job answers: all on one line, the list after SEEN:.
+    #expect(WatchCheck.decide(onlyNew: true, last: "March slots released", answer: "NEW: April slots are out. SEEN: March slots released; April slots released")
+            == .init(fire: true, remember: "March slots released; April slots released"))
+    #expect(WatchCheck.decide(onlyNew: true, last: "", answer: "SAME SEEN: March slots released") == .init(fire: false, remember: "March slots released"))
+    // No marker at all: what she said stands in for the list.
+    #expect(WatchCheck.decide(onlyNew: true, last: "", answer: "SAME. The page lists March slots, released 2 March.") == .init(fire: false, remember: "The page lists March slots, released 2 March."))
+    // A yes/no watch is unchanged.
+    #expect(WatchCheck.decide(onlyNew: false, last: "", answer: "YES there is a slot") == .init(fire: true, remember: nil))
+}
+
+@Test func theToolMakesANewThingsWatch() async throws {
+    let m = try store()
+    let tool = WatchTools.make(m, now: { t0 })
+    await m.heard("keep an eye on the embassy news page and call me on any new visa news", turn: 1)
+    let r = try await tool.run(args(#"{"action":"add","kind":"web","what":"embassy news page","url":"https://example.org/news","question":"news about visa slots","only_new":true}"#), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .ok)
+    #expect(try await m.watches().first?.onlyNew == true)
+}
+
+@Test func theWatchThatHasWaitedLongestGoesFirst() async throws {
+    let m = try store()
+    let a = try await mail(m, "watch my mail from Priya", sender: "Priya", turn: 1)
+    await m.heard("watch the page https://example.org for a date", turn: 2)
+    let page = try await m.addWatch(kind: .web, what: "the page for a date", target: "https://example.org", question: "is there a date", followUp: "", repeats: false, turn: 2, now: t0)
+    try await m.checked(a.id, next: t0.addingTimeInterval(10), seenUpTo: nil)
+    try await m.checked(page.id, next: t0.addingTimeInterval(5), seenUpTo: nil)
+    #expect(try await m.dueWatches(now: t0.addingTimeInterval(60)).map(\.id) == [page.id, a.id])
+}
+
+@Test(arguments: ["page unreadable at this time.", "I couldn't read the page: it says access denied.", "The site blocked me (Cloudflare).", "Error 403 from the page."])
+func aBlockedPageIsNotRemembered(_ answer: String) {
+    #expect(WatchCheck.unreadable(answer))
+    #expect(WatchCheck.decide(onlyNew: true, last: "", answer: answer).remember == nil)
+}
+
+@Test func aReadablePageIsNotCalledBlocked() {
+    #expect(!WatchCheck.unreadable("SAME SEEN: Visa bulletin for April; Student visa slots open"))
+    #expect(!WatchCheck.unreadable("NEW: blocked appointments were released SEEN: slots released"))
+}
+
+@Test func aWatchCanMoveToSafari() async throws {
+    let m = try store()
+    await m.heard("watch the page https://example.org for any new visa news", turn: 1)
+    let w = try await m.addWatch(kind: .web, what: "the page for any new visa news", target: "https://example.org", question: "visa news", followUp: "", repeats: false, onlyNew: true, turn: 1, now: t0)
+    try await m.moveToScreen(w.id)
+    #expect(try await m.watches().first?.kind == .screen)
+}
