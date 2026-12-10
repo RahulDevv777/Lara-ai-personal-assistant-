@@ -177,15 +177,11 @@ public actor PhoneBridge {
             case .done: break
             }
         }
-        // Then the rest, a piece at a time: short pieces sound clear, and talking over her stops the reading.
+        // Then the rest, a piece at a time, so it sounds clear. It plays to the end: her own voice echoing back from a
+        // phone on speaker was taken for the owner talking and stopped it after a second, leaving silence. Hanging up stops it.
         if !cutIn {
-            for piece in reading {
-                switch await speak(piece, cuttable: true) {
-                case .failed: onNote("phone: ended while she was reading"); return
-                case .cut: cutIn = true
-                case .done: continue
-                }
-                break
+            for piece in reading where await speak(piece, cuttable: false) == .failed {
+                onNote("phone: ended while she was reading"); return
             }
         }
         while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {
