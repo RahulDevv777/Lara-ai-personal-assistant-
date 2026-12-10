@@ -221,3 +221,10 @@ it only if the build succeeded (otherwise a second Lara starts). Remove the swit
 - Right Shift during an update pauses that watch ("resume watching X" brings it back). Not yet tried by the owner.
 - Pages the quiet read can't get (and signed-in pages) are read in a background Safari tab (SafariTab.swift), reused, closed when the watch ends.
 - Checked by Claude on the Mac: gold every 10 s → a report about every 18 s (check plus about 9 s of speaking); stopping a watch silenced it and closed its tab.
+
+### 10 Dec, late night — owner confirmed
+- Owner tried room talk being ignored, a gold watch with a video playing, and Right Shift then "stop watching gold": all worked.
+- Also in this round: updates are said while Lara is open; stale updates are dropped; a stopped watch is never reported;
+  web search falls back to a hidden Safari tab; spoken lines never repeat the request back.
+- Still open (locked mic, needs the owner's OK in words): the first words are lost when the owner talks over her.
+- Next: Part 2 (reading signed-in pages and apps like WhatsApp in the background) when the owner asks.
