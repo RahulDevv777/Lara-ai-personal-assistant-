@@ -132,9 +132,9 @@ final class PhoneModel: ObservableObject {
     }
 
     /// Rings the owner with `opening`. False when the line can't take it.
-    func callOwner(opening: String) async -> Bool {
+    func callOwner(opening: String, reading: [String] = []) async -> Bool {
         guard let b = bridge else { return false }
-        return await b.callOwner(opening: opening)
+        return await b.callOwner(opening: opening, reading: reading)
     }
 
     /// The "call me" tool, only while the line is switched on and ready.

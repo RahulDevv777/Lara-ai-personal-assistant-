@@ -43,7 +43,7 @@ public actor PhoneBridge {
     private var registered = false
     private var inCall = false
     private var stopped = false
-    private var pending: [(opening: String, at: Date, patience: TimeInterval)] = []
+    private var pending: [(opening: String, reading: [String], at: Date, patience: TimeInterval)] = []
     private var dialed: [Date] = []
     private var serving: Task<Void, Never>?
     private let flag = CallFlag()
@@ -81,13 +81,14 @@ public actor PhoneBridge {
     }
 
     /// Asks for a call to the owner that opens with `opening`. False when it can't be placed now.
-    public func callOwner(opening: String) -> Bool {
+    /// `reading`: what she reads out after the opening (a mail, in short pieces); talking over her stops it.
+    public func callOwner(opening: String, reading: [String] = []) -> Bool {
         guard settings().isReady, registered, !stopped, canDial() else {
             onNote("phone: call not placed (\(!settings().isReady ? "phone not set up" : !registered ? "line not ready" : stopped ? "stopped" : "hourly limit"))")
             return false
         }
         // Asked for during a call, it rings once that call is over.
-        pending.append((opening, now(), inCall ? 900 : 120))
+        pending.append((opening, reading, now(), inCall ? 900 : 120))
         onNote(inCall ? "phone: call queued until this one ends" : "phone: call queued")
         box.push(.ready)   // wake the loop
         return true
@@ -102,7 +103,7 @@ public actor PhoneBridge {
             pending.removeAll { now().timeIntervalSince($0.at) > $0.patience }
             if registered, !inCall, !busy(), let p = pending.first {
                 pending.removeFirst()
-                await outgoing(p.opening)
+                await outgoing(p.opening, reading: p.reading)
                 continue
             }
             guard let e = await box.next(timeout: 1) else {
@@ -121,7 +122,7 @@ public actor PhoneBridge {
 
     // MARK: Calls
 
-    private func outgoing(_ opening: String) async {
+    private func outgoing(_ opening: String, reading: [String] = []) async {
         guard settings().isReady, canDial() else { return }
         // Her voice is made ready before the phone rings: just after she starts it can take seconds to load,
         // and the owner would pick up to silence and hang up.
@@ -134,7 +135,7 @@ public actor PhoneBridge {
         line.send(.call(to: settings().ownerLine))
         guard await connected(within: 45) else { onNote("phone: you didn't pick up, or it was refused"); line.send(.hangup); _ = await wait(5) { _ in false }; return }
         onNote("phone: you picked up")
-        await converse(opening: opening)
+        await converse(opening: opening, reading: reading)
         onNote("phone: call over")
         line.send(.hangup)   // whatever way the talk ended, the line is let go
     }
@@ -163,7 +164,7 @@ public actor PhoneBridge {
         }
     }
 
-    private func converse(opening: String?) async {
+    private func converse(opening: String?, reading: [String] = []) async {
         let began = now()
         var quiet = 0, cutIn = false
         // The sound path is only just open when the call connects: speaking at once loses her first words.
@@ -171,9 +172,20 @@ public actor PhoneBridge {
         if let opening {
             // Her opening line is short and plays to the end: "Hello?" on picking up must not cut her off.
             switch await speak(opening, cuttable: false) {
-            case .failed: onNote("phone: ended, her opening line couldn't be played"); return
+            case .failed: onNote("phone: ended while she was speaking (hung up, or her line couldn't be played)"); return
             case .cut: onNote("phone: you talked over her"); cutIn = true
             case .done: break
+            }
+        }
+        // Then the rest, a piece at a time: short pieces sound clear, and talking over her stops the reading.
+        if !cutIn {
+            for piece in reading {
+                switch await speak(piece, cuttable: true) {
+                case .failed: onNote("phone: ended while she was reading"); return
+                case .cut: cutIn = true
+                case .done: continue
+                }
+                break
             }
         }
         while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {

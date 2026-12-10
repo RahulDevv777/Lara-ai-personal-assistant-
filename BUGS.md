@@ -888,3 +888,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 ## Email addresses heard wrong; spelled ones refused
 - Seen: addresses came out as "novaot sss@gmail.com" or "NOVA NOVA NOTSSS"; a spelled-out "n a m e … at the rate gmail.com" was refused four times; she rang just to confirm a watch; a refusal read "it wasn't scheduled".
 - Fix: a type box. When she needs something exact (an email address to watch, a number, a web address, a spelling) a small box slides out of the orb with the keyboard in it; what the owner types counts as their own words, used exactly. On a call she asks them to spell it. Typing time doesn't count against her turn time. Also: a spelled-out address counts as said; the call tool knows watches call later; the "not run" text is general.
+
+## On a watch call, the mail was cut off and words blurred
+- Seen: she started reading the mail, then stopped mid-way, sometimes mid-word; some words came out blurred.
+- Cause: the whole mail was squeezed into one opening line capped at 300 characters (cut wherever it fell), and the raw text, links and odd marks included, went to her voice in one long piece.
+- Fix: the call opens with who and the subject, then reads the whole mail (about a minute and a half at most, ending on a whole sentence) in short clean pieces: quoted older mail dropped, links and addresses named ("a link", "an email address"), odd marks removed, long sentences split between words. Talking over her stops the reading and she listens.

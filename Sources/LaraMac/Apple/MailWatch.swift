@@ -52,11 +52,55 @@ public enum MailWatch {
         guard Int(id) != nil else { return "" }
         let all = try await Script.run(NotesMail.mailRead, args: [id])
         let body = all.components(separatedBy: "\n\n").dropFirst().joined(separator: "\n\n")
-        return String(body.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(600))
+        return String(body.prefix(6000))
+    }
+
+    /// The mail as she reads it on the phone: the reply only (no quoted older mail), links and addresses named
+    /// rather than spelled, odd marks dropped, in short pieces that end between words. About a minute and a half at most.
+    public static func forReading(_ body: String, limit: Int = 1500) -> [String] {
+        var kept: [String] = []
+        for raw in body.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.range(of: #"^(on .{0,200} wrote:|-+ ?original message ?-+|-+ ?forwarded message ?-+|from: .*|sent from my .*)$"#,
+                          options: [.regularExpression, .caseInsensitive]) != nil { break }
+            if line.isEmpty || line.hasPrefix(">") { continue }
+            kept.append(line.last.map { ".!?,:;".contains($0) } == true ? line : line + ".")
+        }
+        var t = kept.joined(separator: " ")
+        t = t.replacingOccurrences(of: #"(https?://|www\.)\S+"#, with: "a link", options: [.regularExpression, .caseInsensitive])
+        t = t.replacingOccurrences(of: #"\S+@\S+\.[A-Za-z]{2,}"#, with: "an email address", options: .regularExpression)
+        t = String(t.map { $0.isLetter || $0.isNumber || $0.isWhitespace || ".,!?'’:;-()&%$£€/".contains($0) ? $0 : " " })
+        t = t.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+([.,!?:;])"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: #"([.!?])[.,]+"#, with: "$1", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+
+        // Sentences, then sentences too long for one breath split between words.
+        var parts: [String] = []
+        for sentence in t.components(separatedBy: ". ").enumerated().map({ $0.offset < t.components(separatedBy: ". ").count - 1 ? $0.element + "." : $0.element }) {
+            let s = sentence.trimmingCharacters(in: .whitespaces)
+            if s.isEmpty { continue }
+            if s.count <= 180 { parts.append(s); continue }
+            var chunk = ""
+            for word in s.split(separator: " ") {
+                if chunk.count + word.count + 1 > 180, !chunk.isEmpty { parts.append(chunk); chunk = "" }
+                chunk += chunk.isEmpty ? String(word) : " " + word
+            }
+            if !chunk.isEmpty { parts.append(chunk) }
+        }
+        // Short sentences go together, so she doesn't stop after every few words.
+        var pieces: [String] = [], total = 0
+        for p in parts {
+            if total + p.count > limit { pieces.append("That's the start of it. The rest is in your mail."); return pieces }
+            total += p.count + 1
+            if let last = pieces.last, last.count + p.count + 1 <= 180 { pieces[pieces.count - 1] = last + " " + p } else { pieces.append(p) }
+        }
+        return pieces
     }
 
     /// The first two sentences, for saying on the phone.
     public static func gist(_ text: String) -> String {
+        let text = forReading(text).joined(separator: " ")
         var out = "", n = 0
         for s in text.split(separator: ".", omittingEmptySubsequences: true) where n < 2 {
             out += s.trimmingCharacters(in: .whitespaces) + ". "; n += 1

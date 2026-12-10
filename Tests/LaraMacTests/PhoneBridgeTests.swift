@@ -97,6 +97,28 @@ final class PhoneBridgeTests: XCTestCase {
         await bridge.stop()
     }
 
+    func testAMailIsReadInFullAfterTheOpening() async {
+        let line = FakeLine(); line.heards = ["heard-1"]
+        let bridge = make(line)
+        await bridge.start()
+        await signedIn(bridge)
+        _ = await bridge.callOwner(opening: "New email from Priya.", reading: ["First part.", "Second part."])
+        await until("hang up") { self.hungUp(line) }
+        XCTAssertEqual(Array(sayings(line).prefix(3)), ["say:New email from Priya.", "say:First part.", "say:Second part."])
+        await bridge.stop()
+    }
+
+    func testTalkingOverTheReadingStopsIt() async {
+        let line = FakeLine(); line.heards = ["heard-1"]; line.cutNext = true
+        let bridge = make(line)
+        await bridge.start()
+        await signedIn(bridge)
+        _ = await bridge.callOwner(opening: "New email.", reading: ["First part.", "Second part."])
+        await until("hang up") { self.hungUp(line) }
+        XCTAssertFalse(sayings(line).contains("say:Second part."))
+        await bridge.stop()
+    }
+
     func testNobodyAnswersNoTalk() async {
         let line = FakeLine(); line.rings = false
         let bridge = make(line)

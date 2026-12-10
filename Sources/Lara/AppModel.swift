@@ -260,8 +260,14 @@ final class AppModel: ObservableObject {
             guard let hit = messages.first(where: { MailMatch.matches(sender: $0.sender, want: w.target) }) else { return }
             let body = (try? await MailWatch.text(id: hit.id)) ?? ""
             let name = hit.sender.split(separator: "<").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? hit.sender
+            // On the phone: who and the subject first, short and plain, then the whole mail read in clear pieces.
+            let clean = { (t: String) in MailWatch.forReading(t, limit: 200).joined(separator: " ") }
+            let subject = clean(hit.subject).trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            let headline = "Lara here. New email from \(clean(name).trimmingCharacters(in: CharacterSet(charactersIn: ".")))" + (subject.isEmpty ? "." : ". The subject: \(subject).")
+            let reading = MailWatch.forReading(body)
             await watchFired(w, says: "New email from \(name): \(hit.subject). \(MailWatch.gist(body))",
-                             finding: "Email from \(hit.sender), subject: \(hit.subject). \(body)")
+                             finding: "Email from \(hit.sender), subject: \(hit.subject). \(body)",
+                             headline: reading.isEmpty ? headline : headline + " Here it is.", reading: reading)
         case .web:
             guard let runJob else { return }
             if let main = await router.candidates(for: .main).first, await router.isResting(main) { return }
@@ -296,7 +302,8 @@ final class AppModel: ObservableObject {
     }
 
     /// It happened: one call (or news on the Mac), then the owner's follow-up.
-    private func watchFired(_ w: Watch, says: String, finding: String) async {
+    /// `headline` and `reading`: for a mail, the call opens with who and the subject and then reads the mail itself.
+    private func watchFired(_ w: Watch, says: String, finding: String, headline: String? = nil, reading: [String] = []) async {
         guard let memory else { return }
         guard (try? await memory.fired(w.id, now: Date())) == true else {
             // Rang about this a moment ago: this one is told on the Mac rather than lost.
@@ -306,16 +313,16 @@ final class AppModel: ObservableObject {
         await watchNote("fired", w.id)
         watchList = (try? await memory.watches()) ?? []
         let then = w.followUp.isEmpty ? "" : " I'm on it: \(w.followUp)."
-        let opening = PhoneTool.shortOpening("Lara here, about \(w.what). \(says)\(then)", limit: 300)
+        let opening = headline.map { PhoneTool.shortOpening($0 + then, limit: 300) } ?? PhoneTool.shortOpening("Lara here, about \(w.what). \(says)\(then)", limit: 300)
         var called = false
         // The line may still be coming up (just after she starts, or the network came back): wait up to two minutes for it.
         for attempt in 0..<12 {
-            if let phone { called = await phone.callOwner(opening: opening) }
+            if let phone { called = await phone.callOwner(opening: opening, reading: reading) }
             if called || phoneOnCall { break }
             if attempt < 11 { try? await Task.sleep(for: .seconds(10)) }
         }
         await watchNote(called ? "call placed" : "told on the Mac", w.id)
-        if !called { jobNews.append(opening.replacingOccurrences(of: "Lara here, ", with: "")) }
+        if !called { jobNews.append(headline == nil ? opening.replacingOccurrences(of: "Lara here, ", with: "") : "About \(w.what): \(says)") }
         guard !w.followUp.isEmpty else { return }
         if w.kind == .screen {
             startHelper(HelperPlan(task: "\(w.followUp). The page: \(w.target). Fill in what you can, but stop before any robot test, password, payment, or final confirm or book button, and say it is ready for them.",
