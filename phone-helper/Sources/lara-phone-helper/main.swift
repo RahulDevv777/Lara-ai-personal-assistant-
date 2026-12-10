@@ -107,6 +107,7 @@ final class Phone {
 
     func callState(_ c: Call, _ s: Call.State, _ msg: String) {
         if let id = c.callLog?.callId, ignored.contains(id) { return }
+        stepLog(s, msg)
         switch s {
         case .IncomingReceived:
             if call != nil {   // one call at a time: the second is told we're busy and never touches the first
@@ -127,6 +128,16 @@ final class Phone {
             call = nil; recording = false; listen = nil; player = nil; playerWired = false; floorSet = false; cutInSilence = nil; loudSince = nil
         default: break
         }
+    }
+
+    /// Each step of a call, with the time and the line's own reason: no numbers, no names, no sound. Kept short.
+    func stepLog(_ s: Call.State, _ msg: String) {
+        let path = work + "calls.log"
+        let f = DateFormatter(); f.dateFormat = "HH:mm:ss.S"
+        let reason = String(msg.filter { !$0.isNumber && $0 != "@" && $0 != ":" }.prefix(60))
+        var lines = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        lines.append("\(f.string(from: Date())) \(s) \(reason)")
+        try? lines.suffix(300).joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
     }
 
     func say(_ wav: String, cutInMs: Double? = nil) {
