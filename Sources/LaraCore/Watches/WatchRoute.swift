@@ -14,6 +14,13 @@ public enum WatchRoute {
     }
 
     /// The first report says where things stand; from the second on (every report of a "when"), she asks. Never for once.
+    /// Not more than once in ten minutes for the same watch: a fast watch (every 30 seconds) mustn't nag.
+    public static let askGap: TimeInterval = 600
+    public static func asks(mode: WatchMode, reportNumber: Int, lastAsked: Date?, now: Date) -> Bool {
+        guard asks(mode: mode, reportNumber: reportNumber) else { return false }
+        return lastAsked.map { now.timeIntervalSince($0) >= askGap } ?? true
+    }
+
     public static func asks(mode: WatchMode, reportNumber: Int) -> Bool {
         switch mode {
         case .once: return false

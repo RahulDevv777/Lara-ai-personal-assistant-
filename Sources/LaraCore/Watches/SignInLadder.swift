@@ -75,6 +75,7 @@ extension MemoryStore {
     /// "Keep going?" was put on the Mac at this time (nil: no longer waiting).
     public func asked(_ id: Int64, at: Date?) throws {
         try db.run("UPDATE watches SET asking = ? WHERE id = ?", [.double(at?.timeIntervalSince1970 ?? 0), .int(id)])
+        if let at { try askedNow(id, at: at) }
     }
 
     /// The owner's answer to "keep going?". Nil id: the watch asked most recently. Keep goes on; stop ends it.

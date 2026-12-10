@@ -177,6 +177,7 @@ extension HomePage {
         }
         let how = w.tell == [.call, .mac] ? "calls you and tells you on the Mac" : w.tell.contains(.call) ? "calls you" : "tells you on the Mac"
         var line = "\(kind) · \(how)"
+        if w.fails >= 3 { line += " · having trouble checking, still trying" }
         if w.missed > 0 { line += " · \(w.missed) missed call\(w.missed == 1 ? "" : "s")" }
         if !w.followUp.isEmpty { line += " · then: \(w.followUp)" }
         return line

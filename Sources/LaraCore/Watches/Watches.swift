@@ -65,6 +65,10 @@ public struct Watch: Sendable, Equatable {
     public var asking: Date? = nil
     /// Why it is waiting: '' none, 'missed', or 'signin:<step>:<time>'.
     public var why: String = ""
+    /// Checks that didn't work, in a row.
+    public var fails: Int = 0
+    /// When "keep going?" was last asked.
+    public var lastAsked: Date? = nil
     /// Seconds between checks: mail is cheap; a page every 20 minutes unless they asked for more often, never under 5
     /// (so no site locks them out); a signed-in page never under 20, since it uses their screen.
     public var interval: TimeInterval {
@@ -142,7 +146,7 @@ extension MemoryStore {
     }
 
     public func watches() throws -> [Watch] {
-        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen, every, mode, tell, after, reports, missed, armed, asking, why FROM watches ORDER BY id").compactMap { r in
+        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen, every, mode, tell, after, reports, missed, armed, asking, why, fails, lastask FROM watches ORDER BY id").compactMap { r in
             guard let id = Int64(r[0]), let kind = WatchKind(rawValue: r[1]), let made = Double(r[7]), let expires = Double(r[8]),
                   let next = Double(r[9]), let seen = Double(r[11]) else { return nil }
             var w = Watch(id: id, kind: kind, what: r[2], target: r[3], question: r[4], followUp: r[5], repeats: r[6] == "1",
@@ -158,6 +162,8 @@ extension MemoryStore {
             w.armed = r[21] != "0"
             w.asking = Double(r[22]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
             w.why = r[23]
+            w.fails = Int(r[24]) ?? 0
+            w.lastAsked = Double(r[25]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
             return w
         }
     }
