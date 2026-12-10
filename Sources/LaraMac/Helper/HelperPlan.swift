@@ -8,6 +8,8 @@ public struct HelperPlan: Sendable, Equatable {
     public let apps: [String]
     /// Everything the owner said, for "was this address named".
     public let words: String
+
+    public init(task: String, apps: [String], words: String) { self.task = task; self.apps = apps; self.words = words }
 }
 
 public enum HelperStart: Sendable, Equatable {

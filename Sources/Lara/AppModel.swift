@@ -99,6 +99,9 @@ final class AppModel: ObservableObject {
     private var runHelper: (@Sendable (HelperPlan, Helper.Stop) async -> String)?
     private var timed: TimedHelperRunner?
     private var jobNews: [String] = []
+    /// Watches, for the dashboard. Refreshed every quiet moment.
+    @Published private(set) var watchList: [Watch] = []
+    private var watchBusy = false
     /// Background agents (not the take over, which is called the helper here).
     @Published var agentItems: [BackgroundAgents.Item] = []
     /// Finished agents the owner hasn't heard about: said when she is hidden, written while she is on screen.
@@ -159,7 +162,7 @@ final class AppModel: ObservableObject {
             // The owner's words decide which connected service's actions the model may see for this request.
             await connections.heard(words)
             // "Call me when it's done", said after the agent began: kept from the owner's own words.
-            if PhoneTool.asksForCallAfter(words) { _ = await self?.agents?.callWhenDone(nil, opening: "Lara here. Your report is ready.") }
+            if PhoneTool.asksForCallAfter(words), !PhoneTool.isWatchRequest(words) { _ = await self?.agents?.callWhenDone(nil, opening: "Lara here. Your report is ready.") }
             if let line = await self?.helperReply(words) { return line }
             if let line = await self?.focusReply(words) { return line }
             if let use = connections.stateLine() { brain.note(use) }
@@ -207,6 +210,117 @@ final class AppModel: ObservableObject {
             return
         }
         await runDueJob()
+        await checkWatches()
+    }
+
+    // MARK: Watches
+
+    func stopWatch(_ id: Int64) {
+        Task {
+            _ = try? await memory?.stopWatch("", id: id)
+            watchList = (try? await memory?.watches()) ?? []
+        }
+    }
+
+    /// Seconds since the owner last touched the keyboard or mouse.
+    private static func idleSeconds() -> Double {
+        [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel, .mouseMoved]
+            .map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
+    }
+
+    /// Looks at one due watch. Mail is plain code; a web page is a read-only job; a signed-in page is read in the
+    /// owner's Safari only when the Mac has been left alone for two minutes, and their touch stops it at once.
+    private func checkWatches() async {
+        guard let memory else { return }
+        watchList = (try? await memory.watches()) ?? []
+        guard !watchBusy, helper == nil, coordinator.state == .hidden, !phoneOnCall,
+              let w = try? await memory.dueWatches(now: Date()).first else { return }
+        watchBusy = true
+        defer { watchBusy = false }
+        let now = Date(), next = now.addingTimeInterval(w.interval)
+        switch w.kind {
+        case .mail:
+            guard let messages = try? await MailWatch.newMessages(since: w.seenUpTo, now: now) else {
+                try? await memory.checked(w.id, next: next, seenUpTo: nil)
+                return await watchNote("check failed", w.id)
+            }
+            try? await memory.checked(w.id, next: next, seenUpTo: messages.map(\.received).max())
+            guard let hit = messages.first(where: { MailMatch.matches(sender: $0.sender, want: w.target) }) else { return }
+            let body = (try? await MailWatch.text(id: hit.id)) ?? ""
+            let name = hit.sender.split(separator: "<").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? hit.sender
+            await watchFired(w, says: "New email from \(name): \(hit.subject). \(MailWatch.gist(body))",
+                             finding: "Email from \(hit.sender), subject: \(hit.subject). \(body)")
+        case .web:
+            guard let runJob else { return }
+            if let main = await router.candidates(for: .main).first, await router.isResting(main) { return }
+            try? await memory.checked(w.id, next: next, seenUpTo: nil)
+            let r = await runJob("Read the page \(w.target) and answer: \(w.question) Answer YES or NO first, then one short sentence quoting what the page says.")
+            await watchNote("checked", w.id)
+            guard r.completed, WatchVerdict.fired(r.spoken) else { return }
+            await watchFired(w, says: Self.afterYes(r.spoken), finding: r.spoken)
+        case .screen:
+            guard Self.idleSeconds() >= 120 else { return }   // stays due until the Mac is left alone
+            try? await memory.checked(w.id, next: next, seenUpTo: nil)
+            let plan = HelperPlan(task: "Open \(w.target) in Safari and read it. Do not click links or buttons, type, or sign in; scrolling is fine. If the page shows a sign-in form or a robot test, answer SIGN-IN. Otherwise answer YES or NO first to: \(w.question) Then one short sentence quoting what the page says.",
+                                  apps: ["Safari"], words: w.target)
+            guard let line = await runScreenCheck(plan) else {
+                try? await memory.checked(w.id, next: Date().addingTimeInterval(60), seenUpTo: nil)   // they touched the Mac: try at the next quiet moment
+                return await watchNote("check stopped", w.id)
+            }
+            await watchNote("checked", w.id)
+            let said = line.hasPrefix("Done. ") ? String(line.dropFirst(6)) : ""
+            if WatchVerdict.signIn(said) {
+                try? await memory.pause(w.id)
+                await watchNote("paused", w.id)
+                jobNews.append("I'm watching \(w.what), but the page wants you to sign in again. Sign in in Safari, then tell me to resume watching.")
+                return
+            }
+            guard WatchVerdict.fired(said) else { return }
+            await watchFired(w, says: Self.afterYes(said), finding: said)
+        }
+    }
+
+    private static func afterYes(_ s: String) -> String {
+        s.replacingOccurrences(of: #"^\W*yes\b\W*"#, with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// It happened: one call (or news on the Mac), then the owner's follow-up.
+    private func watchFired(_ w: Watch, says: String, finding: String) async {
+        guard let memory, (try? await memory.fired(w.id, now: Date())) == true else { return }
+        await watchNote("fired", w.id)
+        watchList = (try? await memory.watches()) ?? []
+        let then = w.followUp.isEmpty ? "" : " I'm on it: \(w.followUp)."
+        let opening = PhoneTool.shortOpening("Lara here, about \(w.what). \(says)\(then)", limit: 300)
+        var called = false
+        if let phone { called = await phone.callOwner(opening: opening) }
+        if !called { jobNews.append(opening.replacingOccurrences(of: "Lara here, ", with: "")) }
+        guard !w.followUp.isEmpty else { return }
+        if w.kind == .screen {
+            startHelper(HelperPlan(task: "\(w.followUp). The page: \(w.target). Fill in what you can, but stop before any robot test, password, payment, or final confirm or book button, and say it is ready for them.",
+                                   apps: ["Safari"], words: w.target + " " + w.followUp), unasked: true)
+        } else {
+            _ = try? await agents?.startForWatch(followUp: w.followUp, finding: finding)
+        }
+    }
+
+    /// The helper, quietly: no start line, since nobody is at the Mac. Nil when the owner's touch stopped it.
+    private func runScreenCheck(_ plan: HelperPlan) async -> String? {
+        guard let run = runHelper, helper == nil else { return nil }
+        let stop = Helper.Stop()
+        helperStop = stop
+        let stopOnTouch: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.stopHelper("you took over") } }
+        touch.arm(stopOnTouch)
+        let inner = Task { await run(plan, stop) }
+        helper = Task { await withTaskCancellationHandler { _ = await inner.value } onCancel: { inner.cancel() } }
+        let line = await inner.value
+        touch.disarm()
+        helper = nil; helperStop = nil
+        return stop.why == nil ? line : nil
+    }
+
+    /// The log gets the watch's number and what happened, never its words.
+    private func watchNote(_ what: String, _ id: Int64) async {
+        try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("watch \(what)"), "watch": .number(Double(id))])))
     }
 
     /// Sends a message the owner approved earlier, if one is due. The log gets its number only.
@@ -530,7 +644,7 @@ final class AppModel: ObservableObject {
 
     private func rebuildBrain() {
         let cfg = config, keys = self.keys, transport = self.transport, safety = cfg.safety
-        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
+        let base = MacTools.all(screen: screen) + (memory.map { [MemoryTools.make($0), ShortcutTools.make($0), SkillTools.make($0, Self.skillFolder), ScheduleTools.make($0), WatchTools.make($0), MacTools.scheduledMessages($0)] } ?? [])
         let tools = (memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base) + [PointTool.make(driver: MacDriver(), ring: ring), CardTool.make(cards)]
         sender = base.first { $0.name == "send_message" }
         let mine = tools + (agents.map { [AgentTool.make($0)] } ?? []) + (phone?.callTool().map { [$0] } ?? [])

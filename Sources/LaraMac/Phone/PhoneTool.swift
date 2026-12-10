@@ -48,6 +48,12 @@ public enum PhoneTool {
         return call && later
     }
 
+    /// "Keep an eye on … and call me when …": a watch, which makes its own call, not a call after an agent.
+    public static func isWatchRequest(_ words: String) -> Bool {
+        words.range(of: #"\b(keep (an |a close )?eye on|watch|monitor|keep (checking|track of|tabs on)|look out for)\b"#,
+                    options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// A call opens short: at most about 240 characters, cut after a whole sentence when there is one.
     public static func shortOpening(_ text: String, limit: Int = 240) -> String {
         let t = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)

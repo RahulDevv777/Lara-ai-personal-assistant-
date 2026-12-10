@@ -865,3 +865,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: after picking up, Lara spoke two words, stopped, and never answered; the call died when the owner hung up.
 - Cause: the helper's "quiet line" level started at the first reading, which can be near digital silence (-100 dB). Then ordinary line noise counted as "someone talking": it cut her off 2-3 s in, and later it never saw the owner stop talking, so listening never ended.
 - Fix: the quiet level never sits below -58 dB; cutting in needs above -45 dB; listening counts only above -48 dB. Her opening line can no longer be cut. The helper now writes numbers-only levels (no words) to the temp folder lara-phone/levels.log, so a bad call can be read afterwards.
+
+## Lara couldn't keep an eye on anything
+- Seen: "keep an eye on the visa dates and book it", "call me when Priya mails me": she had no way to keep checking.
+- Fix (feature): watches. Mail (Apple Mail, plain code, every 2 min), web pages (read-only check every 20 min), and signed-in pages in Safari (only when the Mac is idle 2 min; touch stops it; a sign-in page pauses the watch). When it happens she calls (else tells on the Mac) and starts the follow-up; robot tests, passwords, payments and final buttons stay with the owner. "...and call me when..." in a watch request no longer attaches the call to a background agent.

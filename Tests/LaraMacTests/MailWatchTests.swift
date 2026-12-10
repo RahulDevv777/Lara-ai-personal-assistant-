@@ -13,3 +13,10 @@ import Testing
 @Test func theGistIsTwoSentences() {
     #expect(MailWatch.gist("Hi. Your slot is booked. Bring your passport. Thanks.") == "Hi. Your slot is booked.")
 }
+
+@Test(arguments: [("keep an eye on my mail and call me when Priya writes", true), ("watch the visa page and call me once a date opens", true),
+                  ("keep checking the price and ring me when it drops", true), ("research MacBooks and call me when the report is ready", false)])
+func aWatchRequestIsNotACallAfterAnAgent(_ words: String, _ watch: Bool) {
+    #expect(PhoneTool.isWatchRequest(words) == watch)
+    #expect(PhoneTool.asksForCallAfter(words))
+}

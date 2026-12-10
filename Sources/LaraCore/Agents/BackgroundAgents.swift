@@ -96,6 +96,16 @@ public actor BackgroundAgents {
         return run
     }
 
+    /// Starts the follow-up of a watch that fired.
+    public func startForWatch(followUp: String, finding: String, now: Date = Date(), calendar: Calendar = .current) async throws -> AgentRun {
+        let run = try await store.addWatchAgent(followUp: followUp, finding: finding, home: home, now: now, calendar: calendar)
+        shown.append(Item(run: run, step: ""))
+        await world.note("queued", run.id)
+        await publish()
+        pump()
+        return run
+    }
+
     /// The working agent's yes-or-no question. It waits on its card; anything but the owner's yes is a no.
     public func ask(_ agent: Int64, _ text: String) async -> Bool {
         guard !Task.isCancelled, pending == nil, live(agent)?.run.state == .working else { return false }

@@ -30,6 +30,7 @@ Tap **Right Shift**, say what you need, and Lara does it, then tells you out lou
 | **Use your apps** | Music, Messages, Calendar, Reminders, Mail, Safari and more. |
 | **See and point** | Reads your screen and circles what you ask about. |
 | **Work in the background** | Research, tidy a folder, draft a document. She asks before anything risky. |
+| **Keep an eye on things** | "Keep an eye on my mail from Priya and call me", or a web page, or a signed-in site. She checks for days, calls you when it happens, and takes it forward. |
 | **Call you** | Optional: she rings your phone to tell you a result and talk it through. |
 | **Any brain** | Use Google AI Studio, NVIDIA, or any OpenAI-style service with your own key. |
 | **Three looks** | Calm, Commander and Butler, each with its own voice. |

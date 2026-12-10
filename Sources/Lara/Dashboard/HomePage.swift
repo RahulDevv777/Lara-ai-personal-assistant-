@@ -39,6 +39,27 @@ struct HomePage: View {
                         Text(model.config.routing.main?.description ?? "Not chosen yet").font(.body.monospaced())
                     }
                 }
+                if !model.watchList.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Keeping an eye on").font(.headline)
+                        Tile {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(model.watchList, id: \.id) { w in
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Image(systemName: w.kind == .mail ? "envelope" : w.kind == .web ? "globe" : "macwindow")
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(w.what)
+                                            Text(w.paused ? "Paused: sign in again, then tell her to resume" : w.followUp.isEmpty ? "Then: call you" : "Then: \(w.followUp)")
+                                                .font(.caption).foregroundStyle(w.paused ? .orange : .secondary)
+                                        }
+                                        Spacer()
+                                        Button("Stop") { model.stopWatch(w.id) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Recent").font(.headline)
                     if recent.isEmpty {
