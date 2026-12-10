@@ -1,30 +1,52 @@
+<div align="center">
+
 # Lara
 
-A voice assistant for your Mac. Tap **Right Shift**, say "Hi Lara", and ask. She listens, thinks, and does it: open apps,
-play music, send messages (after you say yes), plan your day, read your screen, research, set focus timers, remember
-what you tell her.
+**A voice assistant that lives on your Mac.**
+Tap **Right Shift**, say what you need, and Lara does it, then tells you out loud.
 
-She lives as a small orb on your desktop and a menu-bar icon. Everything private stays on your Mac.
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue)
+![No telemetry](https://img.shields.io/badge/telemetry-none-2ea44f)
 
-## What she can do
-- **See and point:** reads your screen and circles what you ask about.
-- **Use your apps:** Music, Messages, Calendar, Reminders, Mail, Safari and more.
-- **Work in the background:** research, tidy a folder, draft a document, ask you before anything risky.
-- **Look and voice:** three looks (Calm, Commander, Butler), each with its own voice.
-- **Connections:** optional links to outside services you sign in to yourself.
+[Download](../../releases/latest) · [Website](website/index.html) · [Build from source](#build-from-source) · [Report a bug](../../issues)
 
-## Safety
-- She asks before sending, deleting or changing anything of yours.
-- Your keys and sign-ins are kept in the Mac Keychain, never in this repo.
-- No telemetry.
+</div>
 
-## Requirements
-- macOS 14 or later.
-- Swift 6 toolchain (Xcode 16 or later) to build from source.
-- A microphone. macOS will ask for the permissions she needs (Microphone, Speech Recognition, Calendars, Reminders,
-  Contacts, Automation) the first time each is used.
+---
 
-## Build and run
+## What she does
+
+| | |
+|---|---|
+| **Talk, don't type** | Tap Right Shift or say "Hi Lara". Cut in any time while she speaks. |
+| **Use your apps** | Music, Messages, Calendar, Reminders, Mail, Safari and more. |
+| **See and point** | Reads your screen and circles what you ask about. |
+| **Work in the background** | Research, tidy a folder, draft a document. She asks before anything risky. |
+| **Call you** | Optional: she rings your phone to tell you a result and talk it through. |
+| **Any brain** | Use Google AI Studio, NVIDIA, or any OpenAI-style service with your own key. |
+| **Three looks** | Calm, Commander and Butler, each with its own voice. |
+
+## Private and safe by design
+
+- Her voice and your speech recognition run **on your Mac**.
+- She **asks before** sending, deleting or changing anything of yours.
+- Your keys live in the **Mac Keychain**, never in files or in this repo.
+- **No telemetry.** No accounts. Nothing phones home.
+
+## Install
+
+1. Download `Lara.zip` from the [latest release](../../releases/latest) and unzip it.
+2. Drag **Lara** into Applications.
+3. The first time, right-click it and choose **Open** (it is not Apple-signed yet).
+4. Allow the permissions macOS asks for: Microphone, Speech Recognition, and the apps you want her to use.
+5. Open **Settings > Brains** and paste a key from Google AI Studio, NVIDIA, or another provider.
+
+**Requirements:** macOS 14 or later, Apple Silicon recommended, a microphone.
+
+## Build from source
+
 ```bash
 git clone https://github.com/RahulDevv777/Lara-ai-personal-assistant-.git
 cd Lara-ai-personal-assistant-
@@ -32,21 +54,33 @@ swift test
 scripts/build-app.sh release
 open build/Lara.app
 ```
-The app is not Apple-signed yet: the first time, right-click it and choose **Open**.
+
+Needs the Swift 6 toolchain (Xcode 16 or later).
 
 ## Project layout
-- `Sources/LaraCore` – the brain: orb animation, memory, safety rules, tools (no UI).
-- `Sources/LaraMac` – Mac integrations: speech, calendar, contacts, messages.
-- `Sources/Lara` – the app: orb, dashboard, menu bar.
-- `Tests` – unit tests for all of the above.
-- `website` – the project website (plain HTML, CSS and JS; run `python3 -m http.server` inside it).
-- `docs` – product notes, design specs and the release checklist.
+
+| Folder | What is in it |
+|---|---|
+| `Sources/LaraCore` | The brain: memory, safety rules, tools, model clients (no UI) |
+| `Sources/LaraMac` | Mac integrations: speech, calendar, contacts, messages, phone line |
+| `Sources/Lara` | The app: orb, dashboard, menu bar |
+| `phone-helper` | Optional phone engine, a separate program (AGPL v3) |
+| `Tests` | Unit tests for all of the above |
+| `website` | The project site (plain HTML, CSS and JS) |
+| `docs` | Product notes, design specs, release checklist |
 
 ## Phone calls (optional)
-Lara can ring your phone and talk, over a free internet phone line. It is off by default and needs a separate helper
-program in `phone-helper/`, which contains Linphone and is licensed AGPL v3 (see `phone-helper/LICENSE`). Lara itself does
-not include or link it; the rest of the project keeps its own licence. Install the helper with `scripts/install-phone.sh`.
+
+Lara can ring your phone over a free internet phone line. It is off by default and needs the separate helper in
+`phone-helper/`, which contains Linphone and is licensed AGPL v3. Lara itself does not include or link it. Install it
+with `scripts/install-phone.sh`.
 
 ## Contributing
+
 Read `CLAUDE.md` and `docs/HANDOFF.md` first. Use made-up names and numbers in tests and docs, never real ones, and run
 `scripts/check-public.py` before you push.
+
+## Licence
+
+Lara is released under the [MIT licence](LICENSE). The libraries and models it uses keep their own licences; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
