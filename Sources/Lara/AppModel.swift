@@ -180,6 +180,8 @@ final class AppModel: ObservableObject {
                 tick += 1
                 await self?.messageMoment()
                 if tick % 4 == 0 { await self?.quietMoment() }
+                // Watches have their own beat: a busy or open Lara must not stop them being looked at.
+                if tick % 4 == 2 { await self?.checkWatches() }
             }
         }
     }
@@ -210,7 +212,6 @@ final class AppModel: ObservableObject {
             return
         }
         await runDueJob()
-        await checkWatches()
     }
 
     // MARK: Watches
@@ -233,9 +234,11 @@ final class AppModel: ObservableObject {
     private func checkWatches() async {
         guard let memory else { return }
         watchList = (try? await memory.watches()) ?? []
-        guard !watchBusy, helper == nil, coordinator.state == .hidden, !phoneOnCall,
-              // A signed-in page waits for the Mac to be left alone; it must not hold up the others meanwhile.
-              let w = try? await memory.dueWatches(now: Date()).first(where: { $0.kind != .screen || Self.idleSeconds() >= 120 }) else { return }
+        // Mail and web checks are silent, so they run whether she is open or not. A signed-in page uses the screen:
+        // only while she is put away, no helper runs, and the Mac has been left alone; it never holds up the others.
+        let screenFree = helper == nil && coordinator.state == .hidden && Self.idleSeconds() >= 120
+        guard !watchBusy, !phoneOnCall,
+              let w = try? await memory.dueWatches(now: Date()).first(where: { $0.kind != .screen || screenFree }) else { return }
         watchBusy = true
         defer { watchBusy = false }
         let now = Date(), next = now.addingTimeInterval(w.interval)

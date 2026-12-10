@@ -869,3 +869,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 ## Lara couldn't keep an eye on anything
 - Seen: "keep an eye on the visa dates and book it", "call me when Priya mails me": she had no way to keep checking.
 - Fix (feature): watches. Mail (Apple Mail, plain code, every 2 min), web pages (read-only check every 20 min), and signed-in pages in Safari (only when the Mac is idle 2 min; touch stops it; a sign-in page pauses the watch). When it happens she calls (else tells on the Mac) and starts the follow-up; robot tests, passwords, payments and final buttons stay with the owner. "...and call me when..." in a watch request no longer attaches the call to a background agent.
+
+## Watches were saved but never checked
+- Seen: owner set three watches; the log showed one check, then nothing for 15+ minutes.
+- Cause: checks ran only inside the "quiet moment", which needs Lara put away and idle; while the owner kept talking to her, it never ran. Also the visa site was saved as a public "web" watch, though it needs sign-in.
+- Fix: watches have their own 20-second beat. Mail and web checks run whether she's open or not; only signed-in page checks wait for her to be put away and the Mac idle 2 min. The tool now says sign-in sites (visa, bank, orders) are "screen" watches. The saved visa watch was switched to screen.
