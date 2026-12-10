@@ -51,6 +51,9 @@ public actor MemoryStore {
             try db.exec("ALTER TABLE watches ADD COLUMN onlynew INTEGER NOT NULL DEFAULT 0")
             try db.exec("ALTER TABLE watches ADD COLUMN lastseen TEXT NOT NULL DEFAULT ''")
         }
+        if try !db.run("PRAGMA table_info(watches)").contains(where: { $0.count > 1 && $0[1] == "every" }) {
+            try db.exec("ALTER TABLE watches ADD COLUMN every REAL NOT NULL DEFAULT 0")
+        }
     }
 
     /// The owner's own words for a turn: the only thing a told fact may be made from.

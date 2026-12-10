@@ -253,3 +253,37 @@ func aBlockedPageIsNotRemembered(_ answer: String) {
     #expect(WatchCheck.summary("NO. No slots are open until March.") == "No slots are open until March.")
     #expect(WatchCheck.summary("") == nil)
 }
+
+@Test func twoQuestionsOnOnePageAreTwoWatches() async throws {
+    let m = try store()
+    await m.heard("watch bitcoin on https://example.org/btc: call me if it goes below 48000 or above 48300", turn: 1)
+    _ = try await m.addWatch(kind: .web, what: "bitcoin below 48000", target: "https://example.org/btc", question: "Is the price below 48000?", followUp: "", repeats: false, turn: 1, now: t0)
+    _ = try await m.addWatch(kind: .web, what: "bitcoin above 48300", target: "https://example.org/btc", question: "Is the price above 48300?", followUp: "", repeats: false, turn: 1, now: t0)
+    #expect(try await m.watches().count == 2)
+    _ = try await m.addWatch(kind: .web, what: "bitcoin above 48300", target: "https://example.org/btc", question: "is the price above 48300", followUp: "", repeats: false, turn: 1, now: t0)
+    #expect(try await m.watches().count == 2)
+}
+
+@Test func aBlockedPageInTheListIsStillBlocked() {
+    #expect(WatchCheck.unreadable("SAME SEEN: page blocked by a security check, nothing visible to list."))
+    #expect(WatchCheck.unreadable("SAME SEEN: nothing visible."))
+    #expect(WatchCheck.unreadable("SAME SEEN: Please verify you are human"))
+    #expect(!WatchCheck.unreadable("SAME SEEN: Visa bulletin for January; Visa bulletin for December"))
+}
+
+@Test func aPageCanBeLookedAtMoreOften() async throws {
+    let m = try store()
+    await m.heard("watch gold on https://example.org/gold and tell me if it changes, check every 5 minutes", turn: 1)
+    let w = try await m.addWatch(kind: .web, what: "gold", target: "https://example.org/gold", question: "gold price", followUp: "", repeats: false, everyMinutes: 5, turn: 1, now: t0)
+    #expect(w.interval == 300)
+    let slow = try await m.addWatch(kind: .web, what: "gold", target: "https://example.org/gold2", question: "gold price", followUp: "", repeats: false, everyMinutes: 1, turn: 1, now: t0)
+    #expect(slow.interval == 300)   // never more often than every 5 minutes
+}
+
+@Test func aNewThingsWatchKeepsWatchingAfterItRings() async throws {
+    let m = try store()
+    await m.heard("keep an eye on https://example.org/news for anything new", turn: 1)
+    let w = try await m.addWatch(kind: .web, what: "news for anything new", target: "https://example.org/news", question: "news", followUp: "", repeats: false, onlyNew: true, turn: 1, now: t0)
+    #expect(try await m.fired(w.id, now: t0))
+    #expect(try await m.watches().count == 1)
+}

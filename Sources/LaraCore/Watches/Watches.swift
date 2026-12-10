@@ -31,7 +31,17 @@ public struct Watch: Sendable, Equatable {
     public let lastSeen: String
 
     /// Seconds between checks: mail is cheap, a page is looked at rarely so no site locks the owner out.
-    public var interval: TimeInterval { kind == .mail ? 120 : 1200 }
+    /// How often, in seconds, if the owner asked (0: the usual for its kind).
+    public let every: TimeInterval
+    /// Seconds between checks: mail is cheap; a page every 20 minutes unless they asked for more often, never under 5
+    /// (so no site locks them out); a signed-in page never under 20, since it uses their screen.
+    public var interval: TimeInterval {
+        switch kind {
+        case .mail: return 120
+        case .web: return every > 0 ? max(every, 300) : 1200
+        case .screen: return max(every, 1200)
+        }
+    }
 }
 
 public enum WatchRefused: Error, Equatable { case tooMany, badTarget }
@@ -45,7 +55,7 @@ extension MemoryStore {
     /// Made only from the owner's words, like a job: it runs for days with nobody watching.
     @discardableResult
     public func addWatch(kind: WatchKind, what: String, target: String, question: String, followUp: String, repeats: Bool,
-                         onlyNew: Bool = false, turn: Int, now: Date) throws -> Watch {
+                         onlyNew: Bool = false, everyMinutes: Double? = nil, turn: Int, now: Date) throws -> Watch {
         let current = (said[turn] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !current.isEmpty else { throw Refused.notYourWords }
         let words = recentWords(turn)
@@ -71,27 +81,29 @@ extension MemoryStore {
                   url.user == nil, url.password == nil, !question.trimmingCharacters(in: .whitespaces).isEmpty else { throw WatchRefused.badTarget }
         }
         // One watch per sender or page: a second would ring twice for one mail, or take the first one's call.
-        for old in try watches() where old.kind == kind && MailMatch.sameTarget(old.target, target) {
+        // The same question on the same page is asked once; another question there is another watch.
+        let ask = { (q: String) in String(q.lowercased().filter { $0.isLetter || $0.isNumber }) }
+        for old in try watches() where old.kind == kind && MailMatch.sameTarget(old.target, target) && (kind == .mail || ask(old.question) == ask(question)) {
             try db.run("DELETE FROM watches WHERE id = ?", [.int(old.id)])
         }
         guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
         try db.run("""
-            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?)
-            """, [.text(kind.rawValue), .text(what), .text(target), .text(String(question.prefix(300))), .text(follow), .int(repeats && kind == .mail ? 1 : 0),
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, every)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?, ?)
+            """, [.text(kind.rawValue), .text(what), .text(target), .text(String(question.prefix(300))), .text(follow), .int((repeats && kind == .mail) || (onlyNew && kind != .mail) ? 1 : 0),
                   .double(now.timeIntervalSince1970), .double(now.addingTimeInterval(Self.watchDays).timeIntervalSince1970),
-                  .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970), .int(onlyNew && kind != .mail ? 1 : 0)])
+                  .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970), .int(onlyNew && kind != .mail ? 1 : 0), .double(max(0, (everyMinutes ?? 0) * 60))])
         return try watches().max { $0.id < $1.id }!
     }
 
     public func watches() throws -> [Watch] {
-        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen FROM watches ORDER BY id").compactMap { r in
+        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused, onlynew, lastseen, every FROM watches ORDER BY id").compactMap { r in
             guard let id = Int64(r[0]), let kind = WatchKind(rawValue: r[1]), let made = Double(r[7]), let expires = Double(r[8]),
                   let next = Double(r[9]), let seen = Double(r[11]) else { return nil }
             return Watch(id: id, kind: kind, what: r[2], target: r[3], question: r[4], followUp: r[5], repeats: r[6] == "1",
                          made: Date(timeIntervalSince1970: made), expires: Date(timeIntervalSince1970: expires), nextCheck: Date(timeIntervalSince1970: next),
                          lastCall: Double(r[10]).map(Date.init(timeIntervalSince1970:)), seenUpTo: Date(timeIntervalSince1970: seen), paused: r[12] == "1",
-                         onlyNew: r.count > 13 && r[13] == "1", lastSeen: r.count > 14 ? r[14] : "")
+                         onlyNew: r.count > 13 && r[13] == "1", lastSeen: r.count > 14 ? r[14] : "", every: r.count > 15 ? Double(r[15]) ?? 0 : 0)
         }
     }
 
@@ -175,8 +187,10 @@ public enum WatchCheck {
     /// A "new things" watch rings only when the model says NEW and that line is different from last time; its first look only remembers.
     /// The page couldn't be read (blocked, an error page): nothing on it is news, and nothing is remembered.
     public static func unreadable(_ answer: String) -> Bool {
-        guard answer.range(of: "SEEN:", options: .caseInsensitive) == nil else { return false }
-        return answer.range(of: #"unreadable|couldn'?t (read|open|access|load)|can'?t (read|open|access|load)|unable to (read|open|access|load)|access denied|\bblocked\b|cloudflare|\b403\b|\b404\b|error page"#,
+        // With a list, only the list says whether the page was read ("SAME SEEN: page blocked…").
+        var answer = answer
+        if let r = answer.range(of: "SEEN:", options: .caseInsensitive) { answer = String(answer[r.upperBound...]) }
+        return answer.range(of: #"unreadable|couldn'?t (read|open|access|load)|can'?t (read|open|access|load)|unable to (read|open|access|load)|access denied|\bblocked\b|cloudflare|\b403\b|\b404\b|error page|nothing (is )?visible|no content|empty page|security check|captcha|verify you are (a )?human|enable (cookies|javascript)"#,
                             options: [.regularExpression, .caseInsensitive]) != nil
     }
 
@@ -292,7 +306,7 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. For news, posts or anything that keeps changing (any new visa news, a new date), set only_new true: it rings only for what wasn't there before. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
+                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. For news, posts or anything that keeps changing (any new visa news, a new date), set only_new true: it rings only for what wasn't there before. For a price or number they want to hear about whenever it moves, also only_new true. If they say how often (every 5 minutes), give every_minutes. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "stop", "resume"]),
                     "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),
@@ -300,6 +314,7 @@ public enum WatchTools {
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
                     "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
+                    "every_minutes": .number("add, web: how often to look, if they said (at least 5; default 20)"),
                     "only_new": .boolean("add, web/screen: true (the default) rings only for what is new there since it was first looked at: news, posts, dates, changes. false only for a condition that should ring as soon as it is true, e.g. a slot is open or a price is below a number"),
                     "id": .integer("stop/resume: the watch's number"),
                 ], required: ["action"])),
@@ -318,7 +333,7 @@ public enum WatchTools {
                     do {
                         let w = try await store.addWatch(kind: kind, what: what, target: target, question: a["question"]?.stringValue ?? "",
                                                          followUp: a["follow_up"]?.stringValue ?? "", repeats: a["repeat"]?.boolValue ?? false,
-                                                         onlyNew: a["only_new"]?.boolValue ?? (kind != .mail),
+                                                         onlyNew: a["only_new"]?.boolValue ?? (kind != .mail), everyMinutes: a["every_minutes"]?.doubleValue,
                                                          turn: context.turn, now: now())
                         return .ok("Watching \(line(w)). It ends once it happens, or in 30 days. Tell them briefly; don't check it now.")
                     } catch WatchRefused.badTarget {

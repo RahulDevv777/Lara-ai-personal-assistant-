@@ -913,3 +913,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 ## A watch gave no picture of where things stand, and page watches rang for old news by default
 - Seen: "keep an eye on Claude news" said nothing about what's there now, and rang for a post already on the page.
 - Fix: page watches look for new things by default (only a "ring once it's true" condition, like a slot open or a price below, uses yes/no). On the first look she tells them what it shows right now and what will ring; a mail watch tells when the last mail from that sender came and its subject. Dates are each item's own, not today's.
+
+## Watches on one page replaced each other; gold every 5 minutes; blocked page remembered
+- Seen: "Bitcoin below 48,000" vanished when "above 48,300" was added on the same page; "gold, any change in five minutes" could only be looked at every 20; the visa news page's "blocked by a security check" was saved as what it showed; the gold list had titles but no price; a new-things watch ended after one call.
+- Fix: same page with a different question is its own watch; page watches take every_minutes (at least 5; signed-in pages at least 20); a blocked or empty page is caught in the list too and the watch moves to Safari; prices are kept as figures; new-things watches keep watching after they ring (one call per 10 minutes).
+- Seen working: Bitcoin crossed 48,300 at 18:56 and she called.
