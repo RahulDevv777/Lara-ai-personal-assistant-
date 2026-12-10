@@ -92,18 +92,24 @@ extension MemoryStore {
                          afterMinutes: Double? = nil, turn: Int, now: Date) throws -> Watch {
         let current = (said[turn] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !current.isEmpty else { throw Refused.notYourWords }
-        let words = recentWords(turn)
+        // Their last few sentences: a watch asked for a moment ago, then "stop the others first", still counts.
+        // (Spoken requests like "tell me…" count here: a watch only needs to be from the owner's own mouth.)
+        let theirs = (turn - 4..<turn).compactMap { said[$0] }.filter { MemoryFilter.refusal($0) == nil } + [current]
+        let words = theirs.joined(separator: ". ")
         var what = what.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         if what.isEmpty { what = current }
         if !MemoryFilter.saidByOwner(what, in: words) {
-            // The model reworded it: their own sentence stands in, if it is about the same thing.
-            guard !Set(MemoryFilter.telling(current)).isDisjoint(with: MemoryFilter.words(what)) else { throw Refused.notYourWords }
-            what = current
+            // The model reworded it: their own sentence stands in (the newest about the same thing). Words they never said are refused.
+            guard let own = theirs.reversed().first(where: { !Set(MemoryFilter.telling($0)).isDisjoint(with: MemoryFilter.words(what)) }) else { throw Refused.notYourWords }
+            what = own
         }
         guard what.count <= 300 else { throw Refused.tooLong }
         if let why = MemoryFilter.refusal(what) ?? MemoryFilter.refusal(followUp) { throw Refused.isPrivate(why) }
-        let follow = followUp.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard follow.count <= 300, follow.isEmpty || MemoryFilter.saidByOwner(follow, in: words) else { throw Refused.notYourWords }
+        var follow = followUp.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // A follow-up that isn't in their words is dropped, not a reason to refuse the watch: with none, she just reports.
+        if follow.count > 300 || !MemoryFilter.saidByOwner(follow, in: words) { follow = "" }
+        // No yes/no question needed: what they asked for is what she looks for.
+        let question = question.trimmingCharacters(in: .whitespaces).isEmpty ? what : question
 
         let target = target.trimmingCharacters(in: .whitespacesAndNewlines)
         switch kind {
