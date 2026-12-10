@@ -981,3 +981,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   robots, so the check failed even in Safari. Fix (general): when the quiet search is refused, web_search searches in a
   background Safari tab (closed afterwards) and answers from that page — for every task, not only watches. Test:
   aRefusedQuietSearchIsDoneInABackgroundBrowserTab.
+- Test 5 (two watches, stop one): a silver check already running when the owner said "stop the silver one" finished
+  and was said 7 s after the stop. Fix: a report is said or rung only if the watch still exists and isn't paused.
+- Test 10 (call after a minute): the call came and was picked up; 17 s later the line ended while she listened for
+  "keep checking?" — same note as the 22:15 silver call. Asked the owner what they heard before any change.

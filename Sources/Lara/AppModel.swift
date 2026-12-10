@@ -400,7 +400,12 @@ final class AppModel: ObservableObject {
 
     /// Says a watch update now, open or closed: closed, on her own (no orb); open and free, through the orb like any reply.
     /// Closing her (Right Shift) during it pauses that watch.
+    private func stillWatching(_ id: Int64) async -> Bool {
+        ((try? await memory?.watches()) ?? []).contains { $0.id == id && !$0.paused }
+    }
+
     private func sayWatch(_ id: Int64, _ what: String, _ line: String) async -> Bool {
+        guard await stillWatching(id) else { return true }
         if coordinator.state == .hidden {
             guard await sayUnprompted(line) else { return false }
             await watchNote("said on the Mac", id)
@@ -594,6 +599,8 @@ final class AppModel: ObservableObject {
     /// `headline` and `reading`: for a mail, the call opens with who and the subject and then reads the mail itself.
     private func watchFired(_ w: Watch, says: String, finding: String, armed: Bool, ends: Bool, headline: String? = nil, reading: [String] = []) async {
         guard let memory else { return }
+        // Stopped while this check was running: its answer is no longer wanted.
+        guard await stillWatching(w.id) else { return await watchNote("stopped during the check, not told", w.id) }
         let now = Date()
         let channels = WatchRoute.channels(w.tell, firstLook: false, mode: w.mode)
         // Rang about this a moment ago (mail comes more often than a call may): told on the Mac only if they asked for the Mac.
