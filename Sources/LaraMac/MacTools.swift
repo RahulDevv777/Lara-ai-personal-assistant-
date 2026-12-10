@@ -8,7 +8,7 @@ public enum MacTools {
 
     public static func all(screen: MacScreen) -> [ToolSpec] {
         let home = NSHomeDirectory()
-        return FileTools.make(home: home) + ShellTools.make(home: home) + WebTools.make()
+        return FileTools.make(home: home) + ShellTools.make(home: home) + WebTools.make(browserSearch: SafariTab.search)
             + ScreenTools.make(screen: screen, opener: MacOpener())
             + HandsTools.make(driver: MacDriver(), listWindows: { MacDriver.listWindows() })
             + AppleTools.make(calendar: calendar, contacts: contacts) + NotesMail.make() + SendTools.make(contacts: contacts)

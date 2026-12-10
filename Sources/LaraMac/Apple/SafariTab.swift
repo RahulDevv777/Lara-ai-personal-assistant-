@@ -94,6 +94,13 @@ public enum SafariTab {
         parse(try await run(readScript, [url, known]))
     }
 
+    /// A search in a background Safari tab, closed afterwards: the results page's text, or nil.
+    public static let search: WebTools.BrowserSearch = { url in
+        guard let page = try? await read(url.absoluteString) else { return nil }
+        await close(url.absoluteString, known: page.url)
+        return page.text
+    }
+
     public static func close(_ url: String, known: String = "", run: Script.Runner = Script.live) async {
         _ = try? await run(closeScript, [url, known])
     }

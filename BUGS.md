@@ -972,3 +972,12 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   during an update pauses that watch. A status update that waits more than 15 s is dropped, and closing Lara drops all
   waiting status updates (alerts stay). The log now says "said on the Mac" only when it was said, "update waiting" otherwise.
 - NEVER AGAIN: test with Lara open AND closed; a log line must say what happened, not what was meant to happen.
+
+## Claude's own test round (2026-12-10, 22:51–): request repeated back, blocked search — FIXED in code
+- Test 2 (when-watch): the first look said "I'm watching tell me if Bitcoin goes above 1 million dollars. Right now: ..."
+  (the watch's name is the owner's own sentence). Fix: spoken lines never use the watch's name; the first look is the
+  finding plus "I'll let you know the moment it happens"; sign-in and trouble lines name the site instead.
+- Test 3 (gold every 20 s): the chosen page shows the price only as a chart, and the quiet web search is refused for
+  robots, so the check failed even in Safari. Fix (general): when the quiet search is refused, web_search searches in a
+  background Safari tab (closed afterwards) and answers from that page — for every task, not only watches. Test:
+  aRefusedQuietSearchIsDoneInABackgroundBrowserTab.

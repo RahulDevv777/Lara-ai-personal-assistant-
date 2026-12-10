@@ -87,3 +87,11 @@ private let ctx = ToolContext(turn: 1, callID: "c")
 @Test func plusSignsSurviveInSearches() {
     #expect(WebTools.searchURL("c++ tutorial").absoluteString.contains("c%2B%2B"))
 }
+
+@Test func aRefusedQuietSearchIsDoneInABackgroundBrowserTab() async throws {
+    let search = WebTools.make(fetch: fetcher("<html>no results</html>"), browserSearch: { url in
+        url.host == "www.google.com" ? "Gold 22K 12,025 rupees a gram" : nil
+    }).first { $0.name == "web_search" }!
+    let r = try await search.run(.object(["query": .string("gold price")]), ctx)
+    #expect(r.status == .ok && r.text.contains("12,025"))
+}
