@@ -402,11 +402,19 @@ final class AppModel: ObservableObject {
         do {
             // Read off the main thread: a big window can take a while, and Lara must never freeze for it.
             let target = w.target
-            text = try await Task.detached(priority: .utility) { () async throws -> String in
-                let win = try await MacDriver().window(target)
-                let r = UITree.controls(from: win.root)
-                return String(UITree.describe(r.controls, text: r.text, truncated: r.truncated).prefix(6000))
-            }.value
+            let read = { () async throws -> String in
+                try await Task.detached(priority: .utility) { () async throws -> String in
+                    let win = try await MacDriver().window(target)
+                    let r = UITree.controls(from: win.root)
+                    return String(UITree.describe(r.controls, text: r.text, truncated: r.truncated).prefix(6000))
+                }.value
+            }
+            do { text = try await read() } catch is NoWindowError {
+                // Its window was closed: put it back, minimized in the Dock, and read again.
+                guard await DockWindow.restore(target) else { throw HandsError("\(target) has no window.") }
+                await watchNote("window put back in the Dock", w.id)
+                text = try await read()
+            }
         } catch {
             await watchNote("app not readable", w.id)
             return await checkTrouble(w)

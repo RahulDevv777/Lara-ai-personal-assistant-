@@ -1018,3 +1018,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   could never match. Fix: the tool says to ask about the name as they said it, never look up a number. The two watches
   were corrected by hand. Also: the WhatsApp window was then closed (app still running, no window), so the checks
   failed and she said once to leave it open — as designed. Asked the owner whether she may put the window back in the Dock herself.
+- Owner allowed (00:58): when a watched app is running but its window was closed, Lara reopens the window without
+  bringing the app forward and minimizes it into the Dock, then reads it (DockWindow.swift). An app that isn't running
+  is never started; blocked apps are never touched.
