@@ -188,7 +188,8 @@ final class AppModel: ObservableObject {
                 if tick % 4 == 0 { await self?.quietMoment() }
                 // Watches have their own beat: a busy or open Lara must not stop them being looked at.
                 // On their own task: a slow page check must not hold up messages or anything else here.
-                if tick % 4 == 2 { Task { await self?.checkWatches() } }
+                // Every 5 s, so "every 30 seconds" can be kept; a watch only runs when it is due, one at a time.
+                Task { await self?.checkWatches() }
             }
         }
     }
@@ -480,7 +481,7 @@ final class AppModel: ObservableObject {
             // The line may still be coming up (just after she starts, or the network came back): wait up to two minutes for it.
             for attempt in 0..<12 {
                 if let phone { placed = await phone.callOwner(opening: opening, reading: reading, ask: asks ? WatchAsk.question : nil,
-                                                              defaultAnswer: WatchAsk.default(for: mode), everyMinutes: Int(w.interval / 60), done: done) }
+                                                              defaultAnswer: WatchAsk.default(for: mode), every: w.interval, done: done) }
                 if placed || phoneOnCall { break }
                 if attempt < 11 { try? await Task.sleep(for: .seconds(10)) }
             }

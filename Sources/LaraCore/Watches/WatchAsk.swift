@@ -46,7 +46,16 @@ public enum WatchAsk {
         mode == .every || mode == .new ? .keep : .stop
     }
 
-    public static func reply(_ a: WatchAnswer, everyMinutes: Int) -> String {
-        a == .keep ? "Okay, I'll keep checking every \(everyMinutes) minutes." : "Okay, I've stopped watching that."
+    public static func reply(_ a: WatchAnswer, every: TimeInterval) -> String {
+        a == .keep ? "Okay, I'll keep checking \(often(every))." : "Okay, I've stopped watching that."
+    }
+
+    /// "every 30 seconds", "every minute", "every 5 minutes", "every 2 hours".
+    public static func often(_ seconds: TimeInterval) -> String {
+        let s = Int(seconds.rounded())
+        func n(_ v: Int, _ unit: String) -> String { v == 1 ? "every \(unit)" : "every \(v) \(unit)s" }
+        if s < 60 || s % 60 != 0 { return s < 60 ? n(s, "second") : n(Int((seconds / 60).rounded()), "minute") }
+        if s % 3600 == 0 { return n(s / 3600, "hour") }
+        return n(s / 60, "minute")
     }
 }

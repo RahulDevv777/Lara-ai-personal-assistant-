@@ -169,7 +169,7 @@ final class PhoneBridgeTests: XCTestCase {
         await bridge.start()
         await signedIn(bridge)
         let got = Outcomes()
-        _ = await bridge.callOwner(opening: "Gold is up.", ask: WatchAsk.question, defaultAnswer: .keep, everyMinutes: 5, done: { got.add($0) })
+        _ = await bridge.callOwner(opening: "Gold is up.", ask: WatchAsk.question, defaultAnswer: .keep, every: 300, done: { got.add($0) })
         await until("result") { !got.list.isEmpty }
         XCTAssertEqual(got.list, [.pickedUp(.keep)])
         await until("hang up") { self.hungUp(line) }

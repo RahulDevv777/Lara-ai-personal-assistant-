@@ -395,3 +395,11 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
     let after = try await m.watches()[0]
     #expect(after.signIn == nil && after.why == "go" && !after.paused)
 }
+
+@Test func secondsMinutesOrHoursAsTheOwnerSays() async throws {
+    let m = try store()
+    #expect(try await page(m, "check bitcoin every 30 seconds", url: "https://example.com/a", every: 0.5, turn: 1).interval == 30)
+    #expect(try await page(m, "check bitcoin every second", url: "https://example.com/b", every: 1.0 / 60, turn: 2).interval == 5)   // as fast as she can look
+    #expect(try await page(m, "check gold every 2 hours", url: "https://example.com/c", every: 120, turn: 3).interval == 7200)
+    #expect(try await page(m, "after 30 seconds tell me the price", url: "https://example.com/d", mode: .once, after: 0.5, turn: 4).nextCheck == t0.addingTimeInterval(30))
+}

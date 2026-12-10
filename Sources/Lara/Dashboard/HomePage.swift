@@ -167,13 +167,13 @@ extension HomePage {
             }
         }
         if w.paused { return w.why == "missed" ? "Paused after 3 missed calls: tell her to resume" : "Paused: tell her to resume" }
-        let minutes = Int(w.interval / 60)
+        let often = WatchAsk.often(w.interval).capitalizedFirst
         let kind: String
         switch w.mode {
-        case .once: kind = "once, then done"
-        case .every: kind = "every \(minutes) min"
-        case .when: kind = "every \(minutes) min, when it happens"
-        case .new: kind = "every \(minutes) min, only new things"
+        case .once: kind = "Once, then done"
+        case .every: kind = often
+        case .when: kind = "\(often), when it happens"
+        case .new: kind = "\(often), only new things"
         }
         let how = w.tell == [.call, .mac] ? "calls you and tells you on the Mac" : w.tell.contains(.call) ? "calls you" : "tells you on the Mac"
         var line = "\(kind) · \(how)"
@@ -181,4 +181,8 @@ extension HomePage {
         if !w.followUp.isEmpty { line += " · then: \(w.followUp)" }
         return line
     }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

@@ -50,6 +50,7 @@ public struct Watch: Sendable, Equatable {
     /// Seconds between checks: mail is cheap, a page is looked at rarely so no site locks the owner out.
     /// How often, in seconds, if the owner asked (0: the usual for its kind).
     public let every: TimeInterval
+    public static let fastest: TimeInterval = 5
     public var mode: WatchMode = .when
     public var tell: WatchTell = .call
     /// Once: how long after it was made to look.
@@ -68,9 +69,10 @@ public struct Watch: Sendable, Equatable {
     /// (so no site locks them out); a signed-in page never under 20, since it uses their screen.
     public var interval: TimeInterval {
         switch kind {
-        case .mail: return every > 0 ? max(every, 60) : 120
-        // How often is the owner's to say (10 Dec), down to every minute; 5 minutes when they didn't say.
-        case .web, .screen: return every > 0 ? max(every, 60) : 300
+        // How often is the owner's to say (10 Dec): seconds, minutes, hours. 5 s is as fast as she looks (her beat);
+        // a check that takes longer simply runs again as soon as it is done. Not said: mail 2 min, pages 5 min.
+        case .mail: return every > 0 ? max(every, Self.fastest) : 120
+        case .web, .screen: return every > 0 ? max(every, Self.fastest) : 300
         }
     }
 }
@@ -120,7 +122,7 @@ extension MemoryStore {
         }
         guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
         let mode = kind == .mail ? .new : mode ?? (onlyNew ? .new : .when)
-        let after = mode == .once ? max(60, (afterMinutes ?? 5) * 60) : 0
+        let after = mode == .once ? max(Watch.fastest, (afterMinutes ?? 5) * 60) : 0
         let onlyNew = mode == .new
         let repeats = kind == .mail ? repeats || mode == .new : mode != .when && mode != .once
         try db.run("""
@@ -353,19 +355,19 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on anything until it happens, then report it. Read from what the owner means, not exact words. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
+                description: "Keep an eye on anything until it happens, then report it. Read from what the owner means, not exact words: the examples below are only examples, and any request to keep an eye on something fits one of these kinds. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "stop", "resume", "answer", "signing_in", "done"]),
                     "mode": .string("add: once, every, when or new", oneOf: WatchMode.allCases.map(\.rawValue)),
                     "tell": .string("add: call, mac or both", oneOf: ["call", "mac", "both"]),
-                    "after_minutes": .number("add, once: minutes from now to look"),
+                    "after_minutes": .number("add, once: minutes from now to look (30 seconds = 0.5)"),
                     "keep": .boolean("answer: true keep checking, false stop"),
                     "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),
                     "what": .string("add: what to keep an eye on, in their words. stop/resume: words from it"),
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
                     "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
-                    "every_minutes": .number("add: how often to look, exactly as they said (every minute = 1); leave out if they didn't say (default 5)"),
+                    "every_minutes": .number("add: how often to look, exactly as they said, in minutes (every 30 seconds = 0.5, every hour = 60); leave out if they didn't say (default 5)"),
                     "only_new": .boolean("add, web/screen: true (the default) rings only for what is new there since it was first looked at: news, posts, dates, changes. false only for a condition that should ring as soon as it is true, e.g. a slot is open or a price is below a number"),
                     "id": .integer("stop/resume: the watch's number"),
                 ], required: ["action"])),
@@ -388,7 +390,8 @@ public enum WatchTools {
                                                          mode: (a["mode"]?.stringValue).flatMap(WatchMode.init(rawValue:)),
                                                          tell: WatchTell(text: a["tell"]?.stringValue ?? "mac"), afterMinutes: a["after_minutes"]?.doubleValue,
                                                          turn: context.turn, now: now())
-                        return .ok("Watching \(line(w)). Tell them briefly how you'll report and how often; don't check it now.")
+                        let slow = w.kind != .mail && w.interval < 60 ? " A page check can take longer than that; you look again as soon as each check is done." : ""
+                        return .ok("Watching \(line(w)), \(WatchAsk.often(w.interval)).\(slow) Tell them briefly how you'll report and how often; don't check it now.")
                     } catch WatchRefused.badTarget {
                         return refused(kind == .mail ? "Not watched: say whose mail, a name or address they said." : "Not watched: give the page's https address and a yes/no question.")
                     } catch WatchRefused.tooMany {

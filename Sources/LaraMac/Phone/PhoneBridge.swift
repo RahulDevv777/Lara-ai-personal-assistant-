@@ -47,7 +47,7 @@ public actor PhoneBridge {
     /// A call waiting to be placed. `ask`: "keep going?" put after the reading; `done` hears how it went, once.
     private struct Pending {
         let opening: String, reading: [String], at: Date, patience: TimeInterval
-        let ask: String?, defaultAnswer: WatchAnswer, everyMinutes: Int, done: Report
+        let ask: String?, defaultAnswer: WatchAnswer, every: TimeInterval, done: Report
     }
     private var pending: [Pending] = []
     private var dialed: [Date] = []
@@ -91,14 +91,14 @@ public actor PhoneBridge {
     /// `ask`: a "keep going?" question asked after the reading and read in code; `done` gets `.missed` when the owner
     /// didn't pick up (or the call was never placed once queued), else `.pickedUp` with their answer.
     public func callOwner(opening: String, reading: [String] = [], ask: String? = nil, defaultAnswer: WatchAnswer = .keep,
-                          everyMinutes: Int = 5, done: (@Sendable (CallOutcome) -> Void)? = nil) -> Bool {
+                          every: TimeInterval = 300, done: (@Sendable (CallOutcome) -> Void)? = nil) -> Bool {
         guard settings().isReady, registered, !stopped, canDial() else {
             onNote("phone: call not placed (\(!settings().isReady ? "phone not set up" : !registered ? "line not ready" : stopped ? "stopped" : "hourly limit"))")
             return false
         }
         // Asked for during a call, it rings once that call is over.
         pending.append(Pending(opening: opening, reading: reading, at: now(), patience: inCall ? 900 : 120,
-                               ask: ask, defaultAnswer: defaultAnswer, everyMinutes: everyMinutes, done: Report(done)))
+                               ask: ask, defaultAnswer: defaultAnswer, every: every, done: Report(done)))
         onNote(inCall ? "phone: call queued until this one ends" : "phone: call queued")
         box.push(.ready)   // wake the loop
         return true
@@ -152,7 +152,7 @@ public actor PhoneBridge {
             line.send(.hangup); _ = await wait(5) { _ in false }; return
         }
         onNote("phone: you picked up")
-        await converse(opening: opening, reading: p.reading, ask: p.ask.map { ($0, p.defaultAnswer, p.everyMinutes, p.done) } ?? nil, picked: p.done)
+        await converse(opening: opening, reading: p.reading, ask: p.ask.map { ($0, p.defaultAnswer, p.every, p.done) } ?? nil, picked: p.done)
         onNote("phone: call over")
         line.send(.hangup)   // whatever way the talk ended, the line is let go
     }
@@ -181,7 +181,7 @@ public actor PhoneBridge {
         }
     }
 
-    private func converse(opening: String?, reading: [String] = [], ask: (question: String, fallback: WatchAnswer, every: Int, done: Report)? = nil,
+    private func converse(opening: String?, reading: [String] = [], ask: (question: String, fallback: WatchAnswer, every: TimeInterval, done: Report)? = nil,
                           picked: Report? = nil) async {
         // Whatever happens next, they picked up: without a question that is all there is to tell.
         defer { picked?.send(.pickedUp(ask?.fallback)) }
@@ -220,7 +220,7 @@ public actor PhoneBridge {
             let a = answer ?? ask.fallback
             onNote(answer == nil ? "phone: no clear answer to keep going, so the usual" : "phone: you answered keep going or stop")
             ask.done.send(.pickedUp(a))
-            guard await speak(WatchAsk.reply(a, everyMinutes: ask.every)) else { return }
+            guard await speak(WatchAsk.reply(a, every: ask.every)) else { return }
         }
         while !stopped, now().timeIntervalSince(began) < limits.maxCallSeconds {
             if !cutIn { line.send(.listen(maxWaitMs: 12000, endSilenceMs: 900)) }
