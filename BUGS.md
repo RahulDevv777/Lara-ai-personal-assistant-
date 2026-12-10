@@ -1013,3 +1013,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   thread. Fix: the read runs off the main thread.
 - Final live try (00:46): first WhatsApp check 19 s after asking, then every 22–30 s; Lara's own heartbeat kept
   ticking every few seconds (no freeze); WhatsApp stayed minimized.
+- Owner's try (00:49–00:54): two WhatsApp watches ("call me if Uncle Sam messages", "tell me if Friend Bo
+  messages"). She asked for phone numbers and asked the check about numbers, but WhatsApp lists chats by name, so it
+  could never match. Fix: the tool says to ask about the name as they said it, never look up a number. The two watches
+  were corrected by hand. Also: the WhatsApp window was then closed (app still running, no window), so the checks
+  failed and she said once to leave it open — as designed. Asked the owner whether she may put the window back in the Dock herself.
