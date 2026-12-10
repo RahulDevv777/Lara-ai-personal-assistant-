@@ -1011,3 +1011,5 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Second live try (00:39): the WhatsApp watch worked (checked in the app, count said every 30 s, WhatsApp stayed
   minimized) but the first read took about 1 min 45 s and froze Lara for about 35 s: the window was walked on the main
   thread. Fix: the read runs off the main thread.
+- Final live try (00:46): first WhatsApp check 19 s after asking, then every 22–30 s; Lara's own heartbeat kept
+  ticking every few seconds (no freeze); WhatsApp stayed minimized.

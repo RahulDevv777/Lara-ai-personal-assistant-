@@ -228,3 +228,8 @@ it only if the build succeeded (otherwise a second Lara starts). Remove the swit
   web search falls back to a hidden Safari tab; spoken lines never repeat the request back.
 - Still open (locked mic, needs the owner's OK in words): the first words are lost when the owner talks over her.
 - Next: Part 2 (reading signed-in pages and apps like WhatsApp in the background) when the owner asks.
+
+### 11 Dec, just after midnight — watches part 2
+- App watches (kind `app`): any Mac app's window is read through Accessibility in the background, also when minimized,
+  never opened or touched. Checked live with WhatsApp. Design: docs/design/specs/2026-12-10-app-watches-design.md.
+- Still to try with the owner: "tell me when <someone> messages me on WhatsApp" with a real incoming message.
