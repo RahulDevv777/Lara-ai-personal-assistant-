@@ -985,3 +985,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   and was said 7 s after the stop. Fix: a report is said or rung only if the watch still exists and isn't paused.
 - Test 10 (call after a minute): the call came and was picked up; 17 s later the line ended while she listened for
   "keep checking?" — same note as the 22:15 silver call. Asked the owner what they heard before any change.
+- Retest of test 5 (23:25): a silver check running when the watch was stopped ended with "stopped during the check,
+  not told". Fixed. Owner confirmed test 10: heard the price on the call and hung up themself (not a bug).
+- Seen, not fixed (mic files locked): with two 30-second watches she talks almost nonstop, the owner's words are often
+  missed while she speaks, and the mic twice picked up words nobody said ("I have a orange color…", "We love you"),
+  once making her look at the screen. Told the owner.
