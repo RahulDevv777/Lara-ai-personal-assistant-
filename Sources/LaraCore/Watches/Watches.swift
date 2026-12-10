@@ -204,7 +204,7 @@ extension MemoryStore {
     /// The paused watch these words name, started again if just one matches.
     public func resume(_ words: String, id: Int64? = nil) throws -> [Watch] {
         let hits = try matching(words, id: id).filter(\.paused)
-        if hits.count == 1 { try db.run("UPDATE watches SET paused = 0 WHERE id = ?", [.int(hits[0].id)]) }
+        if hits.count == 1 { try db.run("UPDATE watches SET paused = 0, why = '', missed = 0, next = 0 WHERE id = ?", [.int(hits[0].id)]) }
         return hits
     }
 }
