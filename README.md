@@ -10,9 +10,15 @@ Tap **Right Shift**, say what you need, and Lara does it, then tells you out lou
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
 ![No telemetry](https://img.shields.io/badge/telemetry-none-2ea44f)
 
-[Download](../../releases/latest) · [Website](website/index.html) · [Build from source](#build-from-source) · [Report a bug](../../issues)
+[Download](../../releases/latest) · [Website](website/index.html) · [Demo video](docs/media/lara-demo.mp4) · [Build from source](#build-from-source) · [Report a bug](../../issues)
 
 </div>
+
+<p align="center">
+  <img src="docs/media/hero.png" alt="Lara, the orb that lives on your Mac" width="860">
+</p>
+
+<p align="center"><a href="docs/media/lara-demo.mp4"><b>▶ Watch the 24-second demo</b></a></p>
 
 ---
 
@@ -27,6 +33,16 @@ Tap **Right Shift**, say what you need, and Lara does it, then tells you out lou
 | **Call you** | Optional: she rings your phone to tell you a result and talk it through. |
 | **Any brain** | Use Google AI Studio, NVIDIA, or any OpenAI-style service with your own key. |
 | **Three looks** | Calm, Commander and Butler, each with its own voice. |
+
+<p align="center">
+  <img src="docs/media/abilities.png" alt="What Lara does: see and point, messages, calendar, focus mode" width="760">
+</p>
+
+## Three looks
+
+<p align="center">
+  <img src="docs/media/looks.png" alt="Lara, Commander and Butler looks" width="760">
+</p>
 
 ## Private and safe by design
 
