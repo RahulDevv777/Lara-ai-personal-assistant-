@@ -131,3 +131,7 @@ Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 m
 - Sign-in: "responding" means the owner answers Lara ("yes, I'm doing it") or signs in. When they've signed in and tell
   her, she continues the work. If the ladder ends with no answer, only that one job is paused with a Dashboard note;
   every other watch, call and check carries on as usual.
+
+## Owner's change (2026-12-10, before install)
+- How often is the owner's to say: "check gold every 1 minute" checks every minute (no 5-minute floor; 1 minute is the
+  least). No time said: 5 minutes. The call limit becomes only a runaway guard (60 an hour), not a rule on their watches.
