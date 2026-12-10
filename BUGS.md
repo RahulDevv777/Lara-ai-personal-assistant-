@@ -1031,3 +1031,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   text differed each time, every glance looked like a change, and every one asked the brain (20–30 s). Fix: the glance
   is the unread number on the app's Dock icon (one quick read of the Dock); a full look only when it changed, or once a
   minute (a message in an already-open chat may not change it).
+- After the Dock-badge glance (01:54): the Friend Bo watch "fired" at its first full look though no new message was
+  known: it was a "when" watch ("is there a new message from…"), which the chat list can seem to answer yes to.
+  Fix: an app watch asked as "when" is kept as "new" (reports only what changed since the last look). Test:
+  aMessageWatchOnAnAppLooksForNewThings. The owner's two watches were switched to "new" by hand.

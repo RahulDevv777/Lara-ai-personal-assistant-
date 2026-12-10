@@ -481,3 +481,11 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
                                  followUp: "", repeats: false, everyMinutes: 2, mode: .every, turn: 2, now: t0)
     #expect(e.interval == 120)
 }
+
+@Test func aMessageWatchOnAnAppLooksForNewThings() async throws {
+    let m = try store()
+    await m.heard("Tell me if Alex messages me on WhatsApp", turn: 1)
+    let w = try await m.addWatch(kind: .app, what: "a message from Alex", target: "WhatsApp", question: "Is there a new message from Alex?",
+                                 followUp: "", repeats: false, mode: .when, turn: 1, now: t0)
+    #expect(w.mode == .new)
+}

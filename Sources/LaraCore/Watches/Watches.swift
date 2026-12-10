@@ -141,7 +141,9 @@ extension MemoryStore {
             try db.run("DELETE FROM watches WHERE id = ?", [.int(old.id)])
         }
         guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
-        let mode = kind == .mail ? .new : mode ?? (onlyNew ? .new : .when)
+        // Mail, and anything in an app ("tell me if Alex messages me"), is about what is new since the last look.
+        let asked = mode ?? (onlyNew ? .new : .when)
+        let mode: WatchMode = kind == .mail || (kind == .app && asked == .when) ? .new : asked
         let after = mode == .once ? max(Watch.fastest, (afterMinutes ?? 5) * 60) : 0
         let onlyNew = mode == .new
         let repeats = kind == .mail ? repeats || mode == .new : mode != .when && mode != .once
