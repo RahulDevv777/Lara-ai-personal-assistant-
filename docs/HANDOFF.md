@@ -1,8 +1,91 @@
-# Handoff — 2026-12-05, about 02:45 (final state of the night)
+# Handoff — 2026-12-10, about 19:00
 
-Read after `CLAUDE.md`, then `ROADMAP.md` (WHERE WE STOPPED).
+Read after `CLAUDE.md`, then `ROADMAP.md`. Then read `BUGS.md` (append on every fix, never delete).
+Owner: non-technical. Short replies: what changed, what to do now, click by click. Messages are often dictated: when
+unclear, **check the log first** (see "Reading the log" below). The owner wants Lara to be a "super AI assistant" and
+expects you to work out the details yourself.
 
-## Where we are
+## Where we are (10 Dec)
+- **Installed: 10 Dec 18:58**, commit `a452709` on local `main`. 269 LaraMac + 405 LaraCore tests pass.
+- **Today's feature: Watches**, meaning "keep an eye on X and call me". Built, installed and **seen working by the owner**:
+  - Mail watch rang the iPhone and read the whole mail ("ok it working", "Yes, clear").
+  - Web watch: Bitcoin crossed $48,300 at 18:56; Lara called and the owner picked up and talked.
+- Design: `docs/design/specs/2026-12-10-watches-design.md`. Plan: `docs/design/plans/2026-12-10-watches.md`.
+- Nothing is pushed since `171703b` (19 local commits). Push only when the owner says "push it", after `scripts/check-public.py`.
+- Install: `MIC_CHANGE_APPROVED=1 scripts/install.sh` (runs all tests, builds, installs, restarts Lara, and ends any call).
+  Phone helper: `scripts/install-phone.sh`.
+
+## How watches work
+- **Three kinds:** `mail` (Apple Mail, by sender), `web` (a page read by a background job), `screen` (a signed-in page
+  read in the owner's Safari when the Mac is idle).
+- **Code:**
+  - `Sources/LaraCore/Watches/Watches.swift`: `Watch`, `addWatch`, `WatchCheck` (`decide`, `unreadable`, `summary`),
+    `MailMatch` (spoken and misheard addresses), `WatchTools` (the `watch` tool for the brain).
+  - Storage: the `watches` table in `MemoryStore`. Columns added by migration: `onlynew`, `lastseen`, `every`.
+  - Checker: `AppModel.checkWatches`, on its own beat (`tick % 4 == 2`) in its own Task. Busy flags are `watchBusy`
+    (mail and screen) and `pageBusy` (web). The watch that has waited longest goes first.
+  - Web checks: `runCheck` has a 280 s job budget and is raced against 300 s with `within`/`OnceBox`. The prompt is `pageAsk`.
+  - Answers go to `pageAnswered`, then `watchFired`. The call is retried for up to 2 minutes while the phone line comes up.
+  - Mail: `Sources/LaraMac/Apple/MailWatch.swift`. `forReading` splits the mail into clean pieces of 180 characters or
+    fewer, drops quoted replies, and says "a link" instead of URLs.
+  - Phone: `PhoneBridge.callOwner(opening:reading:)`. The opening is made before dialling. The opening and the reading
+    **cannot be cut**, because speakerphone echo was cutting them off.
+  - Type box: `Sources/LaraCore/TypeBox/TypeBox.swift` and `Sources/Lara/TypeBoxModel.swift`. A small box by the orb
+    lets the owner type an exact email address. Typed text counts as the owner's words.
+- **Rules:**
+  - Each sender gets one mail watch, and watching it again replaces the old one.
+  - A page gets one watch **per question**, so "BTC below 48,000" and "BTC above 48,300" are two watches.
+  - Page watches default to **only new things** (`onlyNew`). The first look remembers a SEEN list and says
+    "Right now: …" to the owner. Later looks call only when something new appears, then **keep watching**.
+  - Yes/no page watches ("call me when X") ring once and stop.
+  - How often: mail every 2 min, web every 20 min (or `every_minutes`, at least 5), screen at least every 20 min.
+  - Repeating watches call at most once per 10 min (`callGap`); a mail that arrives in between is told on the Mac.
+  - A blocked page (Cloudflare 403, "security check", "nothing visible") moves the watch to `screen` (Safari) and the
+    owner is told once.
+- **Privacy:** the activity log keeps watch ids and counts only, never words, senders or page text. The phone helper's
+  `calls.log` keeps states and times only.
+
+## The owner's live watches (memory.sqlite, 10 Dec 19:00)
+| id | kind | what | notes |
+|---|---|---|---|
+| 1 | mail | Prakadishwaran | repeats |
+| 2 | screen | US J1 visa appointment slots | **paused**; the owner must sign in, then resume |
+| 6 | mail | cribs.com | useless (no real sender); owner told to say "stop watching cribs.com" |
+| 9, 10, 11 | mail | three Gmail senders | repeat |
+| 14 | web | anthropic.com/news, new models or announcements | only-new |
+| 17 | web | gold price | only-new, every 5 min; may call often (owner warned) |
+| 18 | screen | US visa news (travel.state.gov, blocked) | moved to Safari today |
+| 19 | web | Bitcoin below $48,000 | yes-mode, restored by hand today |
+(16, Bitcoin above $48,300, fired and ended.)
+
+## Reading the log
+- Lara data folder: `~/Library/Application Support/Lara/`.
+  - `activity.sqlite`, table `events (at, data)`. Look for watch events with `data like '%"watch":%'` and phone events
+    with `data like '%phone:%'`.
+  - `memory.sqlite`, table `watches`.
+- Phone helper logs: `$(getconf DARWIN_USER_TEMP_DIR)lara-phone/calls.log` (call steps) and `levels.log`.
+- `lara-cli` cannot read Keychain keys, so test the brain through the app.
+
+## Open items and things noticed
+- **Video heard as a command (not fixed):** a video playing near the Mac was taken as a request. Lara looked up a
+  contact and opened the type box. Ask the owner before changing the listening.
+- **Gold watch:** it may call up to every 10 minutes. The owner may want "only if it moves more than 1%", which is not
+  built (only-new compares the list).
+- **Free brain:** the owner asked about free strong models. Researched: Gemini AI Studio free tier is the best;
+  Groq is fast with daily limits; OpenRouter `:free` allows about 50 a day. Offered to help add a Gemini key; no answer yet.
+- **Temporary "timing" note** in `AppModel` `stateChanged` (`helperNote("timing …")`, about line 916). Keep it until
+  the owner says to remove it.
+- **Do not move the `mic-locked-v1` tag** until the owner says "it's good". Do not change the Mac mic volume without approval.
+- Ideas not built: a watch on any app's screen, change thresholds (percent), a daily summary of all watches.
+
+## Hard rules (unchanged)
+- Never enter the owner's passwords or credentials, and never solve CAPTCHAs.
+- Lara never pays, never presses final booking buttons, and never sends, deletes or replies on her own.
+- Keys stay in the Keychain. The repo is public: use made-up names in tests and docs.
+- Commit messages end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+
+
+## Earlier state (5–9 Dec)
 - **Installed app: 5 Dec 02:25.** The code of 4 Dec 19:30, plus the long-conversation tidy-up and focus mode.
   241 LaraMac and 287 LaraCore tests, 3 passes by `scripts/install.sh`.
 - **M4 focus mode: accepted.** The owner confirmed the timer and nudges, the sterner lines, and adding distractions by
