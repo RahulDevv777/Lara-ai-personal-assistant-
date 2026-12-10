@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = OverlayPanel(content: OverlayView(model: m, lara: m.coordinator, confirmer: m.confirmer, typeBox: m.typeBox, open: { [weak self] in self?.dashboard?.show(page: $0) }), growsUp: true)
         self.panel = panel
         m.cards.bubble = panel
+        m.cards.look = { [weak m] in m?.config.voice.look ?? .calm }
         watch = m.coordinator.$state.combineLatest(m.confirmer.$question, m.typeBox.$question).sink { [weak panel] state, question, box in
             guard let panel else { return }
             // The type box takes the keyboard, so what they type goes straight into it.
