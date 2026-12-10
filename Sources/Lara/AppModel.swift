@@ -351,12 +351,12 @@ final class AppModel: ObservableObject {
 
     private func signInCallEnded(_ id: Int64, _ outcome: CallOutcome) async {
         guard let memory else { return }
-        if outcome == .missed {
-            // Nobody came: only this job waits, with a note on the Dashboard; everything else goes on as usual.
+        if case .pickedUp = outcome {
+            try? await memory.signIn(id, step: .replied, at: Date())
+        } else {
+            // Nobody came (or the call couldn't be made): only this job waits, with a note on the Dashboard; everything else goes on.
             try? await memory.signIn(id, step: .paused, at: Date())
             await watchNote("paused: waiting for sign-in", id)
-        } else {
-            try? await memory.signIn(id, step: .replied, at: Date())
         }
         watchList = (try? await memory.watches()) ?? []
     }
@@ -485,7 +485,7 @@ final class AppModel: ObservableObject {
                 if attempt < 11 { try? await Task.sleep(for: .seconds(10)) }
             }
             await watchNote(placed ? "call placed" : "call not placed", w.id)
-            if !placed { await watchCallEnded(id, mode: mode, .missed) }
+            if !placed { await watchCallEnded(id, mode: mode, .notPlaced) }
         }
         guard !w.followUp.isEmpty else { return }
         if w.kind == .screen {
@@ -500,6 +500,8 @@ final class AppModel: ObservableObject {
     private func watchCallEnded(_ id: Int64, mode: WatchMode, _ outcome: CallOutcome) async {
         guard let memory else { return }
         switch outcome {
+        case .notPlaced:
+            await watchNote("call not placed (line or hourly limit), not counted as missed", id)
         case .missed:
             let paused = (try? await memory.callResult(id, pickedUp: false)) ?? false
             await watchNote(paused ? "paused: missed calls" : "call missed", id)

@@ -31,4 +31,6 @@ public enum WatchRoute {
     /// Calls missed in a row that pause the watch.
     public static let missedLimit = 3
     public static func afterMissedCall(missed: Int) -> Bool { missed >= missedLimit }
+    /// Only a call that rang and wasn't picked up counts; one never placed (the hourly limit, the line down) doesn't.
+    public static func countsAsMissed(_ o: CallOutcome) -> Bool { o == .missed }
 }

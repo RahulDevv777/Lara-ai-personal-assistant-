@@ -191,6 +191,20 @@ final class PhoneBridgeTests: XCTestCase {
         await bridge.stop()
     }
 
+    func testACallOverTheHourlyLimitIsNotPlacedNotMissed() async {
+        let line = FakeLine(); line.heards = Array(repeating: "heard-3", count: 40)
+        var l = PhoneBridge.Limits(); l.settle = 0; l.maxOutgoingPerHour = 1
+        let bridge = make(line, limits: l)
+        await bridge.start()
+        await signedIn(bridge)
+        let got = Outcomes()
+        _ = await bridge.callOwner(opening: "First.", done: { got.add($0) })
+        _ = await bridge.callOwner(opening: "Second.", done: { got.add($0) })   // queued while the first is on
+        await until("two results") { got.list.count == 2 }
+        XCTAssertEqual(got.list, [.pickedUp(nil), .notPlaced])
+        await bridge.stop()
+    }
+
     func testTwelveCallsAnHour() { XCTAssertEqual(PhoneBridge.Limits().maxOutgoingPerHour, 12) }
 
     func testSilenceEndsTheCall() async {

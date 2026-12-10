@@ -109,7 +109,7 @@ public actor PhoneBridge {
 
     private func serve() async {
         while !stopped {
-            for p in pending where now().timeIntervalSince(p.at) > p.patience { p.done.send(.missed) }
+            for p in pending where now().timeIntervalSince(p.at) > p.patience { p.done.send(.notPlaced) }
             pending.removeAll { now().timeIntervalSince($0.at) > $0.patience }
             if registered, !inCall, !busy(), let p = pending.first {
                 pending.removeFirst()
@@ -134,7 +134,7 @@ public actor PhoneBridge {
 
     private func outgoing(_ p: Pending) async {
         let opening = p.opening
-        defer { p.done.send(.missed) }   // only if nothing was sent before
+        defer { p.done.send(.notPlaced) }   // only if nothing was sent before
         guard settings().isReady, canDial() else { return }
         // Her voice is made ready before the phone rings: just after she starts it can take seconds to load,
         // and the owner would pick up to silence and hang up.
@@ -145,7 +145,11 @@ public actor PhoneBridge {
         box.clear()
         onNote("phone: ringing you")
         line.send(.call(to: settings().ownerLine))
-        guard await connected(within: 45) else { onNote("phone: you didn't pick up, or it was refused"); line.send(.hangup); _ = await wait(5) { _ in false }; return }
+        guard await connected(within: 45) else {
+            onNote("phone: you didn't pick up, or it was refused")
+            p.done.send(.missed)
+            line.send(.hangup); _ = await wait(5) { _ in false }; return
+        }
         onNote("phone: you picked up")
         await converse(opening: opening, reading: p.reading, ask: p.ask.map { ($0, p.defaultAnswer, p.everyMinutes, p.done) } ?? nil, picked: p.done)
         onNote("phone: call over")
@@ -315,9 +319,6 @@ public actor PhoneBridge {
         return String(cut)
     }
 }
-
-/// How a call to the owner went: missed, or picked up with their answer to "keep going?" (nil: none was asked).
-public enum CallOutcome: Sendable, Equatable { case missed, pickedUp(WatchAnswer?) }
 
 /// Tells a call's result once, however many ways the call ends.
 final class Report: @unchecked Sendable {

@@ -110,3 +110,7 @@ private func bus(_ m: MemoryStore, tell: WatchTell = .call, mode: WatchMode = .w
     #expect(try await m.callResult(w.id, pickedUp: false) == false)
     #expect(try await m.watches()[0].missed == 1)
 }
+
+@Test func callsNeverPlacedAreNotCountedAsMissed() {
+    #expect(!WatchRoute.countsAsMissed(.notPlaced) && WatchRoute.countsAsMissed(.missed))
+}

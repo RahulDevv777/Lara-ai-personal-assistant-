@@ -2,9 +2,14 @@ import Foundation
 
 public enum WatchAnswer: String, Sendable, Equatable { case keep, stop }
 
+/// How a call to the owner went: not placed (the line or the hourly limit), missed (rang, no pick-up), or picked up
+/// with their answer to "keep going?" (nil: none was asked).
+public enum CallOutcome: Sendable, Equatable { case notPlaced, missed, pickedUp(WatchAnswer?) }
+
 /// "Is that enough, or should I keep checking?" and reading the owner's answer, in code.
 public enum WatchAsk {
-    public static let question = "Is that enough, or should I keep checking?"
+    /// Keep first, so a plain "yes" means keep checking.
+    public static let question = "Should I keep checking, or is that enough?"
     /// On the Mac a bare "stop" or "that's enough" only stops her talking (the locked listener), so the question
     /// invites an answer that reaches her: "keep going" or "stop watching".
     public static let macQuestion = "Should I keep checking, or stop watching it?"
@@ -15,10 +20,16 @@ public enum WatchAsk {
     private static let stops = ["that's enough", "thats enough", "that's fine", "that's all", "leave it", "no thanks", "enough", "stop",
                                 "cancel", "done", "no", "nope"]
 
-    /// The owner's answer; when both kinds are said, the last one wins. nil when it isn't clear.
+    /// "No need to keep checking", "don't keep going": a keep word that is turned down.
+    private static let declines = ["no need", "don't keep", "do not keep", "dont keep", "no more", "stop checking", "stop watching",
+                                   "stop looking", "not anymore", "don't need", "do not need"]
+
+    /// The owner's answer; a keep word turned down stops; otherwise, when both kinds are said, the last one wins.
+    /// nil when it isn't clear.
     public static func read(_ words: String) -> WatchAnswer? {
         var t = words.lowercased().replacingOccurrences(of: "’", with: "'")
         t = " " + String(t.map { $0.isLetter || $0.isNumber || $0 == "'" ? $0 : " " }).split(separator: " ").joined(separator: " ") + " "
+        if declines.contains(where: { t.contains(" \($0) ") }) { return .stop }
         func last(_ list: [String]) -> String.Index? {
             list.compactMap { t.range(of: " \($0) ", options: .backwards)?.lowerBound }.max()
         }

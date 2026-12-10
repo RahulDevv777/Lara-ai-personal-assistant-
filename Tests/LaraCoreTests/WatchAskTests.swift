@@ -24,3 +24,11 @@ func stopWordsStop(_ s: String) { #expect(WatchAsk.read(s) == .stop) }
     #expect(WatchAsk.reply(.keep, everyMinutes: 5) == "Okay, I'll keep checking every 5 minutes.")
     #expect(WatchAsk.reply(.stop, everyMinutes: 5) == "Okay, I've stopped watching that.")
 }
+
+@Test(arguments: ["no need to keep checking", "don't keep checking", "do not keep going", "no more", "stop checking", "stop watching it", "you can stop looking"])
+func negationsStop(_ s: String) { #expect(WatchAsk.read(s) == .stop) }
+
+@Test func theQuestionPutsKeepFirstSoYesMeansKeep() {
+    #expect(WatchAsk.question.hasPrefix("Should I keep checking"))
+    #expect(WatchAsk.read("yes") == .keep)
+}
