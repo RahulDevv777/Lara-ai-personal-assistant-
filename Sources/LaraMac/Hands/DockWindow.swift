@@ -39,3 +39,34 @@ public enum DockWindow {
         return false
     }
 }
+
+/// The unread number on an app's Dock icon ("3"), read from the Dock in one quick look. Nil when the app has no badge.
+public enum DockBadge {
+    public static func label(_ name: String) -> String? {
+        guard AXIsProcessTrusted(),
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
+        let app = AXUIElementCreateApplication(dock.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        let want = AppName.key(name)
+        for list in children(app) {
+            for item in children(list) {
+                guard AppName.key(string(item, kAXTitleAttribute)) == want else { continue }
+                let badge = string(item, "AXStatusLabel")
+                return badge.isEmpty ? nil : badge
+            }
+        }
+        return nil
+    }
+
+    static func children(_ e: AXUIElement) -> [AXUIElement] {
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v) == .success else { return [] }
+        return v as? [AXUIElement] ?? []
+    }
+
+    static func string(_ e: AXUIElement, _ attr: String) -> String {
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(e, attr as CFString, &v) == .success else { return "" }
+        return v as? String ?? ""
+    }
+}

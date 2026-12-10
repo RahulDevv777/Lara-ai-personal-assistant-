@@ -1027,3 +1027,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   about 01:24, call 01:29). Fix: app watches glance every 10 s when no time was given, and ask the brain only when the
   window's text changed since the last good check; the tool no longer suggests "default 5". Test:
   anAppWatchGlancesEveryFewSecondsUnlessTheyGaveATime.
+- After the 10 s glance (01:39): glances were really 1–2 minutes apart. The window read is cut off after 3 s, so its
+  text differed each time, every glance looked like a change, and every one asked the brain (20–30 s). Fix: the glance
+  is the unread number on the app's Dock icon (one quick read of the Dock); a full look only when it changed, or once a
+  minute (a message in an already-open chat may not change it).
