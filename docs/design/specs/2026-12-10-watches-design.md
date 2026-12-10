@@ -9,6 +9,16 @@ The owner's two examples:
 1. "Keep an eye on the US visa appointment dates. When one opens, open it and book it for me."
 2. "Keep an eye on my Gmail. When a mail comes from <person>, call me and tell me what it says."
 
+## It is general, not about visas
+The owner's words (2026-12-10): any thing they tell Lara to keep an eye on, she keeps an eye on, and afterwards she
+takes it forward. The two examples are only examples. So:
+- **What can be watched**: anything Lara can see. She picks the kind from the owner's words: an email (mail), a public
+  web page or search (web), or anything else on the Mac or behind a sign-in, in any app or site (screen).
+- **What happens after**: any task Lara can already do, in the owner's words ("book it", "send me the PDF", "add it
+  to my calendar", "tell me the price"). It runs like a background agent with the same safety rules: anything outward
+  (sending, buying, booking, deleting) needs the owner's yes, asked on the call while they are on it, otherwise on the
+  Mac. With no follow-up given, she calls and reports.
+
 ## Goals
 - A watch is made from the owner's own words, by voice, and saved: it survives Lara quitting and the Mac sleeping.
 - Two kinds of watch:
@@ -16,7 +26,7 @@ The owner's two examples:
     2 minutes. No model is used for the check. The owner's Gmail is in Apple Mail (owner confirmed).
   - **Web**: a page and a yes/no question ("is there an appointment date before March?"). Checked every 20 minutes by
     a small read-only model run (web_search and read_page only), which must answer YES or NO first.
-  - **Screen** (owner's choice for the visa): a page that only shows the thing after sign-in. Every 20 minutes Lara
+  - **Screen** (any app or signed-in site; the owner's choice for the visa): a page or app that only shows the thing after sign-in. Every 20 minutes Lara
     checks it in the owner's own signed-in Safari with the existing helper (hands on the Mac): open the page, read it,
     answer YES or NO first. She does this only when the Mac has been untouched for 2 minutes, and the owner touching
     the mouse or keyboard stops her at once (the helper already does this); a skipped check runs at the next idle
@@ -24,7 +34,9 @@ The owner's two examples:
     tells the owner once (call, or the Mac) to sign in again; the watch resumes when the owner says so.
 - When a watch fires, Lara **calls the owner** (existing phone line) and says what happened. Mail: who it is from, the
   subject, and a short summary of the message. Web: what changed.
-- After the call, the watch's **follow-up** runs, if it has one. For the visa: Lara opens the page in the browser and
+- After the call, the watch's **follow-up** runs, if it has one: any task, as a background agent with the fired
+  watch's finding as its brief; questions for the owner are asked on the call (existing yes/no on the call) while it
+  is still on, else on the Mac. For the visa: Lara opens the page in the browser and
   fills what she can with the existing helper (hands on the Mac), then **stops before any robot test, payment, or final
   confirm button** and tells the owner it is ready for them.
 - If the phone line is off or the owner doesn't pick up, she tells them on the Mac (the same way background agent news
@@ -78,7 +90,8 @@ The owner's two examples:
   Add refuses words that aren't the owner's, sends, more than 10, and private content, exactly like jobs.
 - **Checker** in the app: a loop every 60 s takes the watches that are due (mail: 2 min; web: 20 min), checks each, and
   on a fire: marks it fired, calls the owner with a short opening (existing `callOwner`, shortened like agent calls),
-  and then runs the follow-up through the existing helper with a plan made from the follow-up words.
+  and then starts the follow-up as a background agent (existing `BackgroundAgents`), or the existing helper when the
+  follow-up is hands-on in an app or the browser.
 - **Mail check**: one AppleScript that returns sender, subject, date and id of inbox messages newer than `seenUpTo`;
   code matches the sender; the matched message's text is read and summarised by the model in two sentences for the
   call (read-only, no web).
