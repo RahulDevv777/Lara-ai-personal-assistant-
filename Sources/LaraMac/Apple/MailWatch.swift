@@ -33,9 +33,14 @@ public enum MailWatch {
         fresh(parse(try await Script.run(newest, args: []), now: now), since: since)
     }
 
+    /// The 50 newest inbox messages, new or not.
+    public static func recent(now: Date = Date()) async throws -> [Message] {
+        parse(try await Script.run(newest, args: []), now: now)
+    }
+
     /// A message's time is worked out from whole seconds ago, so it can drift a little between looks:
     /// one already seen must not come back as new.
-    static func fresh(_ messages: [Message], since: Date) -> [Message] {
+    public static func fresh(_ messages: [Message], since: Date) -> [Message] {
         messages.filter { $0.received > since.addingTimeInterval(5) }
     }
 

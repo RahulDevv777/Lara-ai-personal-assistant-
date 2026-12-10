@@ -909,3 +909,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Causes: watches were picked in number order and five mail watches always came first; the checker ran inside the loop that also sends messages, so a slow brain held everything up; a background check had the 90 s limit of a spoken request; a job's answer comes as one line; travel.state.gov turns automatic readers away (Cloudflare 403).
 - Fix: the watch that has waited longest goes first; checks run on their own, page checks in their own turn (mail never waits), at most 5 minutes with a 280 s budget; "only something new" watches remember what the page showed (NEW: … SEEN: …) and ring only when the model says NEW and the list changed, never on the first look; a blocked page is not remembered and the watch moves to the owner's Safari, with one note to them.
 - Still: a slow free brain (NVIDIA) can make a page check take minutes or time out; a faster backup brain helps.
+
+## A watch gave no picture of where things stand, and page watches rang for old news by default
+- Seen: "keep an eye on Claude news" said nothing about what's there now, and rang for a post already on the page.
+- Fix: page watches look for new things by default (only a "ring once it's true" condition, like a slot open or a price below, uses yes/no). On the first look she tells them what it shows right now and what will ring; a mail watch tells when the last mail from that sender came and its subject. Dates are each item's own, not today's.

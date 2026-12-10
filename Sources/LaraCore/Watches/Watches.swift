@@ -180,6 +180,18 @@ public enum WatchCheck {
                             options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// What the page shows now, to tell the owner on the first look: the list after SEEN:, or the answer without its YES/NO.
+    public static func summary(_ answer: String) -> String? {
+        let t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !unreadable(t) else { return nil }
+        if let r = t.range(of: "SEEN:", options: .caseInsensitive) {
+            let list = t[r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+            return list.isEmpty ? nil : String(list.prefix(400))
+        }
+        let rest = t.replacingOccurrences(of: #"^\W*(yes|no|new|same)\b\W*"#, with: "", options: [.regularExpression, .caseInsensitive])
+        return rest.isEmpty ? nil : String(rest.prefix(400))
+    }
+
     public static func decide(onlyNew: Bool, last: String, answer: String) -> Outcome {
         guard !unreadable(answer) else { return Outcome(fire: false, remember: nil) }
         guard onlyNew else { return Outcome(fire: WatchVerdict.fired(answer), remember: nil) }
@@ -288,7 +300,7 @@ public enum WatchTools {
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
                     "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
-                    "only_new": .boolean("add, web/screen: ring only when something new appears there (news, a new date, a new post), not for what is already on the page"),
+                    "only_new": .boolean("add, web/screen: true (the default) rings only for what is new there since it was first looked at: news, posts, dates, changes. false only for a condition that should ring as soon as it is true, e.g. a slot is open or a price is below a number"),
                     "id": .integer("stop/resume: the watch's number"),
                 ], required: ["action"])),
             timeout: .seconds(10),
@@ -306,7 +318,7 @@ public enum WatchTools {
                     do {
                         let w = try await store.addWatch(kind: kind, what: what, target: target, question: a["question"]?.stringValue ?? "",
                                                          followUp: a["follow_up"]?.stringValue ?? "", repeats: a["repeat"]?.boolValue ?? false,
-                                                         onlyNew: a["only_new"]?.boolValue ?? false,
+                                                         onlyNew: a["only_new"]?.boolValue ?? (kind != .mail),
                                                          turn: context.turn, now: now())
                         return .ok("Watching \(line(w)). It ends once it happens, or in 30 days. Tell them briefly; don't check it now.")
                     } catch WatchRefused.badTarget {

@@ -236,3 +236,20 @@ func aBlockedPageIsNotRemembered(_ answer: String) {
     try await m.moveToScreen(w.id)
     #expect(try await m.watches().first?.kind == .screen)
 }
+
+@Test func aPageWatchLooksForNewThingsUnlessToldOtherwise() async throws {
+    let m = try store()
+    let tool = WatchTools.make(m, now: { t0 })
+    await m.heard("keep an eye on the news page https://example.org/news and the slots page https://example.org/slots", turn: 1)
+    let ctx = ToolContext(turn: 1, callID: "c")
+    _ = try await tool.run(args(#"{"action":"add","kind":"web","what":"the news page","url":"https://example.org/news","question":"news"}"#), ctx)
+    _ = try await tool.run(args(#"{"action":"add","kind":"web","what":"the slots page","url":"https://example.org/slots","question":"is a slot open","only_new":false}"#), ctx)
+    let all = try await m.watches()
+    #expect(all.map(\.onlyNew) == [true, false])
+}
+
+@Test func theFirstLookIsSummedUp() {
+    #expect(WatchCheck.summary("SAME SEEN: Opus 5.5 released; Haiku 5.5 released") == "Opus 5.5 released; Haiku 5.5 released")
+    #expect(WatchCheck.summary("NO. No slots are open until March.") == "No slots are open until March.")
+    #expect(WatchCheck.summary("") == nil)
+}
