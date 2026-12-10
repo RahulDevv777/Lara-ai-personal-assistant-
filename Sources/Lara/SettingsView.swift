@@ -28,15 +28,54 @@ struct SettingsView: View {
 
 struct BrainsTab: View {
     @ObservedObject var model: AppModel
-    @State private var nvidiaKey = ""
-    @State private var geminiKey = ""
+    @State private var typed: [String: String] = [:]
     @State private var catalog: [String: [String]] = [:]
+    @State private var newName = ""
+    @State private var newAddress = ""
+    @State private var newKey = ""
+    @State private var addNote = ""
+
+    private static let known: [(name: String, address: String)] = [
+        ("OpenAI", "https://api.openai.com/v1"),
+        ("OpenRouter", "https://openrouter.ai/api/v1"),
+        ("Groq", "https://api.groq.com/openai/v1"),
+        ("Mistral", "https://api.mistral.ai/v1"),
+        ("DeepSeek", "https://api.deepseek.com/v1"),
+        ("Together", "https://api.together.xyz/v1"),
+        ("Anthropic", "https://api.anthropic.com/v1"),
+    ]
+    /// Every brain that needs a key (the Mac's own Ollama does not).
+    private var keyed: [ProviderConfig] { model.config.providers.filter { $0.id != "ollama" } }
 
     var body: some View {
         Form {
             Section("Keys (kept in your Mac's Keychain)") {
-                keyRow("NVIDIA", id: "nvidia", text: $nvidiaKey, link: "https://build.nvidia.com")
-                keyRow("Google AI Studio", id: "gemini", text: $geminiKey, link: "https://aistudio.google.com/apikey")
+                ForEach(keyed, id: \.id) { p in
+                    keyRow(p.label, id: p.id, text: Binding(get: { typed[p.id] ?? "" }, set: { typed[p.id] = $0 }), link: Self.link(p.id))
+                }
+            }
+            Section("Add any other brain") {
+                Menu("Pick a service") {
+                    ForEach(Self.known, id: \.name) { k in
+                        Button(k.name) { newName = k.name; newAddress = k.address }
+                    }
+                }
+                TextField("Name", text: $newName)
+                TextField("Address (https://…/v1)", text: $newAddress)
+                SecureField("Paste key", text: $newKey)
+                HStack {
+                    Button("Add") {
+                        if let problem = model.addProvider(name: newName, address: newAddress, key: newKey) { addNote = problem }
+                        else {
+                            let id = String(newName.lowercased().filter { $0.isLetter || $0.isNumber })
+                            addNote = "Added."; newName = ""; newAddress = ""; newKey = ""
+                            Task { catalog[id] = await model.models(for: id) }
+                        }
+                    }
+                    if !addNote.isEmpty { Text(addNote).font(.caption).foregroundStyle(addNote == "Added." ? Color.secondary : Color.red) }
+                }
+                Text("Works with any service that follows the OpenAI style: OpenAI, OpenRouter, Groq, Mistral, DeepSeek, LM Studio, and more.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Which brain Lara uses") {
                 modelPicker("Main brain", ref: Binding(get: { model.config.routing.main }, set: { model.config.routing.main = $0; model.save() }))
@@ -48,7 +87,7 @@ struct BrainsTab: View {
             }
         }
         .formStyle(.grouped)
-        .task { for p in ["nvidia", "gemini"] where model.keys.key(for: p) != nil { catalog[p] = await model.models(for: p) } }
+        .task { for p in keyed.map(\.id) where model.keys.key(for: p) != nil { catalog[p] = await model.models(for: p) } }
     }
 
     private var problems: [String] {
@@ -63,20 +102,31 @@ struct BrainsTab: View {
             if let k = model.keys.key(for: id) {
                 Text(KeychainKeyStore.lastFour(k)).foregroundStyle(.secondary)
                 Spacer()
-                Button("Remove") { model.removeKey(for: id); catalog[id] = nil }
+                Button("Remove") {
+                    if ["gemini", "nvidia"].contains(id) { model.removeKey(for: id) } else { model.removeProvider(id) }
+                    catalog[id] = nil
+                }
             } else {
                 SecureField("Paste key", text: text)
                 Button("Save") {
                     model.saveKey(text.wrappedValue, for: id); text.wrappedValue = ""
                     Task { catalog[id] = await model.models(for: id) }
                 }
-                Link("Get one", destination: URL(string: link)!)
+                if let u = URL(string: link) { Link("Get one", destination: u) }
             }
         }
     }
 
+    private static func link(_ id: String) -> String {
+        switch id {
+        case "nvidia": "https://build.nvidia.com"
+        case "gemini": "https://aistudio.google.com/apikey"
+        default: ""
+        }
+    }
+
     private func modelPicker(_ label: String, ref: Binding<ModelRef?>) -> some View {
-        let options = ["nvidia", "gemini"].flatMap { p in (catalog[p] ?? []).map { ModelRef("\(p):\($0)")! } }
+        let options = keyed.map(\.id).flatMap { p in (catalog[p] ?? []).map { ModelRef("\(p):\($0)")! } }
         let all = Array(Set(options + [ref.wrappedValue].compactMap { $0 })).sorted { $0.description < $1.description }
         return HStack {
             Picker(label, selection: ref) {

@@ -588,6 +588,38 @@ final class AppModel: ObservableObject {
         objectWillChange.send()
     }
 
+    /// Adds any brain that speaks the OpenAI chat dialect (OpenAI, OpenRouter, Groq, Mistral, DeepSeek, LM Studio...).
+    /// Returns a plain-words problem, or nil when it was added.
+    func addProvider(name: String, address: String, key: String) -> String? {
+        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let id = String(label.lowercased().filter { $0.isLetter || $0.isNumber })
+        guard !id.isEmpty else { return "Give it a name." }
+        guard config.provider(id) == nil else { return "There is already a brain called \(label)." }
+        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.hasSuffix("/") { text.removeLast() }
+        if text.hasSuffix("/chat/completions") { text = String(text.dropLast("/chat/completions".count)) }
+        guard let url = URL(string: text), url.host != nil,
+              url.scheme == "https" || (url.scheme == "http" && Clients.isLocal(url)),
+              url.user == nil, url.password == nil
+        else { return "The address should start with https:// (copy it from the service's docs)." }
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty || Clients.isLocal(url) else { return "Paste the key." }
+        if !k.isEmpty { try? keys.save(k, for: id) }
+        config.providers.append(ProviderConfig(id: id, kind: .openAICompatible, baseURL: url, label: label))
+        save()
+        objectWillChange.send()
+        return nil
+    }
+
+    /// Takes away a brain the owner added (the built-in ones stay).
+    func removeProvider(_ id: String) {
+        guard !["gemini", "nvidia", "ollama"].contains(id) else { return }
+        try? keys.delete(for: id)
+        config.providers.removeAll { $0.id == id }
+        save()
+        objectWillChange.send()
+    }
+
     func models(for provider: String) async -> [String] {
         guard let p = config.provider(provider) else { return [] }
         return (try? await ModelCatalog.list(p, key: keys.key(for: provider), transport: transport)) ?? []

@@ -856,3 +856,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Cause: she spoke the instant the call connected, before the sound path was open. (Also, "Hello?" on picking up could now cut her off.)
 - Fix: she waits 1 s after the call connects before the opening; cut-in is not armed in the first 1.5 s of any sentence.
 - To confirm: the owner hears the whole opening. If words are still lost, raise `Limits.settle`.
+
+## Only NVIDIA and Google could be used as brains
+- Seen: owner wanted any API key (OpenAI, OpenRouter, Groq...), the Brains tab only had two key boxes.
+- Fix: "Add any other brain" in Settings > Brains (name, address, key, with a service picker). Any OpenAI-style service works; added brains get their own key row, can be chosen as Main/Backup, and can be removed.
