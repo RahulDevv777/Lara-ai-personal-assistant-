@@ -90,6 +90,7 @@ final class AppModel: ObservableObject {
     private var unpromptedCut = false
     /// Watch reports waiting to be said: only the newest per watch, never one of a stopped watch.
     private var watchNews = WatchNews()
+    private var wasOpen = false
     /// The background Safari tab each watch reads, by the address it ended on.
     private var safariTabs: [Int64: String] = [:]
     /// A Safari-tab check is running (its own turn, so mail and other pages never wait for it).
@@ -258,6 +259,10 @@ final class AppModel: ObservableObject {
         guard let memory else { return }
         await watchHousekeeping(memory)
         watchList = (try? await memory.watches()) ?? []
+        // They just closed her: status updates waiting to be said are old news now.
+        let open = coordinator.state != .hidden
+        if wasOpen && !open { watchNews.dropStatus() }
+        wasOpen = open
         await deliverWatchNews()
         // Mail and web checks are silent, so they run whether she is open or not. A signed-in page uses the screen:
         // only while she is put away, no helper runs, and the Mac has been left alone; it never holds up the others.
@@ -381,16 +386,40 @@ final class AppModel: ObservableObject {
     /// Says a watch's report on the Mac now, or keeps it (only the newest per watch) for the next quiet moment.
     /// Right Shift during it pauses that watch: they cut her off, so it shouldn't carry on talking.
     private func tellWatch(_ w: Watch, _ line: String) async {
-        guard await sayUnprompted(line) else { return watchNews.add(w.id, line) }
-        if unpromptedCut { await cutOff(w.id, w.what) }
+        if await sayWatch(w.id, w.what, line) { return }
+        // Busy (they are talking, or she is): a status update waits a few seconds at most; an alert waits until it can be said.
+        watchNews.add(w.id, line, keep: w.mode != .every)
+        await watchNote("update waiting", w.id)
+    }
+
+    /// Says a watch update now, open or closed: closed, on her own (no orb); open and free, through the orb like any reply.
+    /// Closing her (Right Shift) during it pauses that watch.
+    private func sayWatch(_ id: Int64, _ what: String, _ line: String) async -> Bool {
+        if coordinator.state == .hidden {
+            guard await sayUnprompted(line) else { return false }
+            await watchNote("said on the Mac", id)
+            if unpromptedCut { await cutOff(id, what) }
+            return true
+        }
+        guard helper == nil, !unprompted, !(await speech.isSpeaking), coordinator.tell(line) else { return false }
+        await watchNote("said on the Mac", id)
+        Task { [weak self] in
+            for _ in 0..<600 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self else { return }
+                if self.coordinator.state == .speaking { continue }
+                if self.coordinator.state == .hidden { await self.cutOff(id, what) }
+                return
+            }
+        }
+        return true
     }
 
     private func deliverWatchNews() async {
         guard let memory, !watchNews.isEmpty else { return }
         let all = (try? await memory.watches()) ?? []
-        guard let n = watchNews.next(existing: Set(all.map(\.id))) else { return }
-        guard await sayUnprompted(n.line) else { return watchNews.add(n.id, n.line) }
-        if unpromptedCut, let w = all.first(where: { $0.id == n.id }) { await cutOff(w.id, w.what) }
+        guard let n = watchNews.next(existing: Set(all.map(\.id))), let w = all.first(where: { $0.id == n.id }) else { return }
+        if !(await sayWatch(w.id, w.what, n.line)) { watchNews.add(n.id, n.line, keep: w.mode != .every) }
     }
 
     private func cutOff(_ id: Int64, _ what: String) async {
@@ -584,7 +613,7 @@ final class AppModel: ObservableObject {
                 try? await memory.asked(w.id, at: now)
                 brain.note("you just told the owner about watch \(w.id) (\(w.what)) and asked whether to keep checking. If they answer, use the watch tool: action answer, id \(w.id), keep true or false.")
             }
-            await watchNote("told on the Mac", w.id)
+            await watchNote("reported", w.id)
         }
         if channels.contains(.call) {
             let id = w.id, mode = w.mode

@@ -962,3 +962,13 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   says to add the watch straight away without looking anything up or opening anything; reports are asked for as one
   natural spoken sentence (units as words, no repeating the request). Test: aFollowUpThatOnlyReportsIsDropped.
 - NEVER AGAIN: one request makes one thing. A watch report must never start more work that talks.
+
+## Fourth try of watches: silent while Lara was open, then a burst after Right Shift — FIXED in code (2026-12-10 night), owner's try pending
+- Seen (owner, about 22:31–22:40): with Lara open, no gold or Bitcoin update was heard, though the log said "told on the
+  Mac". On closing her with Right Shift she read the waiting gold and Bitcoin updates. Cause: watch updates were only
+  spoken while Lara was closed; while open they waited, and the log line was written either way. Claude's own test ran
+  with Lara closed, so it missed this.
+- Fix (general): open and free, an update is said through the orb like any reply; closed, on her own. Closing her
+  during an update pauses that watch. A status update that waits more than 15 s is dropped, and closing Lara drops all
+  waiting status updates (alerts stay). The log now says "said on the Mac" only when it was said, "update waiting" otherwise.
+- NEVER AGAIN: test with Lara open AND closed; a log line must say what happened, not what was meant to happen.

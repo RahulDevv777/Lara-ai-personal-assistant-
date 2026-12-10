@@ -3,22 +3,31 @@ import Foundation
 /// Watch reports that couldn't be said yet (she was talking or busy). A report is only worth hearing while it is
 /// current: only the newest per watch waits, and one whose watch was stopped is never said.
 public struct WatchNews: Sendable {
-    private var waiting: [(id: Int64, line: String)] = []
+    /// A status update ("gold is at ...") that couldn't be said within this many seconds is no longer news.
+    public static let fresh: TimeInterval = 15
+    private struct Item { let id: Int64; let line: String; let at: Date; let keep: Bool }
+    private var waiting: [Item] = []
     public init() {}
 
     public var isEmpty: Bool { waiting.isEmpty }
 
-    public mutating func add(_ id: Int64, _ line: String) {
+    /// keep: an alert (a condition came true, something new) waits until it can be said; a status update goes stale.
+    public mutating func add(_ id: Int64, _ line: String, at: Date = Date(), keep: Bool = false) {
         waiting.removeAll { $0.id == id }
-        waiting.append((id, line))
+        waiting.append(Item(id: id, line: line, at: at, keep: keep))
     }
 
     public mutating func drop(_ id: Int64) { waiting.removeAll { $0.id == id } }
 
-    /// The next report to say, oldest first; reports of watches that no longer exist are thrown away.
-    public mutating func next(existing: Set<Int64>) -> (id: Int64, line: String)? {
-        waiting.removeAll { !existing.contains($0.id) }
-        return waiting.isEmpty ? nil : waiting.removeFirst()
+    /// They closed Lara: status updates waiting to be said are thrown away, alerts stay.
+    public mutating func dropStatus() { waiting.removeAll { !$0.keep } }
+
+    /// The next update to say, oldest first; stale status updates and those of stopped watches are thrown away.
+    public mutating func next(existing: Set<Int64>, now: Date = Date()) -> (id: Int64, line: String)? {
+        waiting.removeAll { !existing.contains($0.id) || (!$0.keep && now.timeIntervalSince($0.at) > Self.fresh) }
+        guard !waiting.isEmpty else { return nil }
+        let i = waiting.removeFirst()
+        return (i.id, i.line)
     }
 }
 
