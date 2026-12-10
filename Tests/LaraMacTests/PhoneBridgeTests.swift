@@ -205,7 +205,7 @@ final class PhoneBridgeTests: XCTestCase {
         await bridge.stop()
     }
 
-    func testTwelveCallsAnHour() { XCTAssertEqual(PhoneBridge.Limits().maxOutgoingPerHour, 12) }
+    func testAMinuteWatchCanCallEveryMinute() { XCTAssertEqual(PhoneBridge.Limits().maxOutgoingPerHour, 60) }
 
     func testSilenceEndsTheCall() async {
         let line = FakeLine(); line.heards = [nil, nil]

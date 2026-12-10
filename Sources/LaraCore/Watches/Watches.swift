@@ -68,8 +68,9 @@ public struct Watch: Sendable, Equatable {
     /// (so no site locks them out); a signed-in page never under 20, since it uses their screen.
     public var interval: TimeInterval {
         switch kind {
-        case .mail: return 120
-        case .web, .screen: return every > 0 ? max(every, 300) : 300
+        case .mail: return every > 0 ? max(every, 60) : 120
+        // How often is the owner's to say (10 Dec), down to every minute; 5 minutes when they didn't say.
+        case .web, .screen: return every > 0 ? max(every, 60) : 300
         }
     }
 }
@@ -364,7 +365,7 @@ public enum WatchTools {
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
                     "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
-                    "every_minutes": .number("add: how often to look, only if they said (at least 5; default 5)"),
+                    "every_minutes": .number("add: how often to look, exactly as they said (every minute = 1); leave out if they didn't say (default 5)"),
                     "only_new": .boolean("add, web/screen: true (the default) rings only for what is new there since it was first looked at: news, posts, dates, changes. false only for a condition that should ring as soon as it is true, e.g. a slot is open or a price is below a number"),
                     "id": .integer("stop/resume: the watch's number"),
                 ], required: ["action"])),

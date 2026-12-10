@@ -10,7 +10,8 @@ public actor PhoneBridge {
 
     public struct Limits: Sendable {
         public var maxCallSeconds = 600.0
-        public var maxOutgoingPerHour = 12
+        /// Only a guard against a runaway: how often a watch calls is the owner's to say (down to every minute).
+        public var maxOutgoingPerHour = 60
         /// Silent turns in a row before she says goodbye and hangs up.
         public var quietTurns = 2
         /// Seconds the line is given to settle after the owner picks up, so her first words aren't lost.

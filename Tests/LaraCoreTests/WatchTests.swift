@@ -280,7 +280,7 @@ func aBlockedPageIsNotRemembered(_ answer: String) {
     let w = try await m.addWatch(kind: .web, what: "gold", target: "https://example.org/gold", question: "gold price", followUp: "", repeats: false, everyMinutes: 5, turn: 1, now: t0)
     #expect(w.interval == 300)
     let slow = try await m.addWatch(kind: .web, what: "gold", target: "https://example.org/gold2", question: "gold price", followUp: "", repeats: false, everyMinutes: 1, turn: 1, now: t0)
-    #expect(slow.interval == 300)   // never more often than every 5 minutes
+    #expect(slow.interval == 60)   // owner (10 Dec): every minute if they say so (it was never under 5 minutes)
 }
 
 @Test func aNewThingsWatchKeepsWatchingAfterItRings() async throws {
@@ -305,7 +305,10 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
     #expect(try await page(m, "watch the bitcoin price", turn: 1).interval == 300)
     #expect(try await page(m, "watch my bus page", kind: .screen, url: "https://example.com/bus", turn: 2).interval == 300)
     #expect(try await page(m, "check the gold price every 10 minutes", url: "https://example.com/gold", every: 10, turn: 3).interval == 600)
-    #expect(try await page(m, "check the silver price every minute", url: "https://example.com/silver", every: 1, turn: 4).interval == 300)
+    // Owner (10 Dec): how often is theirs to say, down to every minute.
+    #expect(try await page(m, "check the silver price every minute", url: "https://example.com/silver", every: 1, turn: 4).interval == 60)
+    #expect(try await page(m, "check my bus page every 2 minutes", kind: .screen, url: "https://example.com/bus2", every: 2, turn: 5).interval == 120)
+    #expect(try await mail(m, "check my mail from Omar every minute", sender: "Omar", turn: 6).interval == 120)
 }
 
 @Test func aOnceWatchFirstLooksAfterItsDelay() async throws {
