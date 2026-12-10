@@ -1044,3 +1044,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Fix (owner said yes): "new" app watches decide what is new in code, line by line (AppLines); the brain is only asked
   whether the newly appeared lines answer the question, so an old chat can't set off a call. Full look every 20 s at
   most when the Dock number doesn't change. Tests: onlyLinesNeverSeenBeforeCountAsNew, blankAndRepeatedLinesAreIgnored.
+- Owner's test (02:11): the test message was sent from the owner's own number, so WhatsApp shows it as "Your message".
+  Both watches saw the new lines within ~20 s and correctly said it wasn't from either person. Not a bug: a message
+  the owner sends never counts as one from someone else. Live check with a real sender still to do.
