@@ -925,3 +925,14 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Not fixed (the mic files are locked). Workaround in code: on the Mac she asks "Should I keep checking, or stop
   watching it?", and "stop watching" / "keep going" reach her. On a call the answer is read in code and any wording works.
   No answer in 10 minutes takes the watch's usual (keep for news/every, stop for when-it-happens).
+
+## First try of watches v2: gold never called, setup refused 6 times, question every 30 s — FIXED in code (2026-12-10), owner's try pending
+- Seen (log): "after one minute call me with the gold price" — the page was too big to read; she took it as blocked,
+  moved it to Safari (waits for an idle Mac) and wrote on the Mac although a call was asked. Setting up "bitcoin every
+  30 seconds" was refused 6 times (a follow-up the model made up; no yes/no question; the request said a sentence earlier).
+  The keep-going question came every 30 s.
+- Owner: fixes must be general, never per case.
+- Fix (general): any failed check retries another way in 30 s (web search), then Safari, then the owner is told once on
+  their channel; setup drops made-up parts instead of refusing and reads their last five sentences; question at most
+  every 10 minutes. Tests: WatchTroubleTests, aFollowUpThatIsntTheirWordsIsDroppedNotRefused,
+  whatTheySaidAFewSentencesAgoStillCounts, theQuestionIsAskedAtMostEveryTenMinutes.

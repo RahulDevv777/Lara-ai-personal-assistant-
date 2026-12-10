@@ -138,3 +138,7 @@ Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 m
 - Owner (2026-12-10): the examples are only examples; any request fits one of the kinds, and any time works: seconds,
   minutes, hours. The watch beat runs every 5 s (fastest look); a page check that takes longer runs again as soon as it
   is done, and she says so when the watch is made.
+- Owner (2026-12-10, after the first try): nothing may need a fix per case. Built in general: setup never refuses over
+  small details (no yes/no question needed, a made-up follow-up is dropped, their last five sentences count); any failed
+  check, for any reason, tries another way 30 s later (web search), then a page moves to their Safari, then the owner is
+  told once the way they asked to hear, then she keeps trying quietly; "keep going?" at most every 10 minutes per watch.
