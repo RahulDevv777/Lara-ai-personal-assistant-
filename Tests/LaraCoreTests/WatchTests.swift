@@ -429,3 +429,12 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
                              followUp: "", repeats: false, mode: .every, turn: 4, now: t0)
     }
 }
+
+@Test func aFollowUpThatOnlyReportsIsDropped() {
+    for s in ["tell me the updated gold price", "Call them with the silver price per gram", "let me know", "notify me", "just report it", "say the new price", "update me on it", "give me the price"] {
+        #expect(WatchFollowUp.isJustReporting(s), "\(s)")
+    }
+    for s in ["book the cheapest seat", "reply to it with a thank-you draft", "add it to my calendar"] {
+        #expect(!WatchFollowUp.isJustReporting(s), "\(s)")
+    }
+}

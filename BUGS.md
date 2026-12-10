@@ -952,3 +952,13 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Checked from the shell: the Safari tab read got the gold page (3 s, then 2 s reusing the tab) and the Bitcoin page
   (5 s); Safari stayed behind; tab count back to the start after closing.
 - NEVER AGAIN: a watch update that is late is worthless — never queue it behind others or read it after the watch ended.
+
+## Third try of watches: "research 21, 22" chatter, a Safari page in front, robotic updates — FIXED in code (2026-12-10 night), owner's try pending
+- Seen (log 22:10–22:15): setting up "gold every 30 seconds", the brain first looked the price up itself (search failed → it
+  opened a Google page in front and looked at the screen). The watch was made with follow-up "tell me the updated gold
+  price", so every report also started a background research job that announced itself ("research 21", "research 22").
+  Right Shift did pause the watch (22:12:39); the talking that went on was those jobs. The silver call came on time.
+- Fix (general): a follow-up that only tells, calls or lets them know is dropped (the watch already reports); the watch tool
+  says to add the watch straight away without looking anything up or opening anything; reports are asked for as one
+  natural spoken sentence (units as words, no repeating the request). Test: aFollowUpThatOnlyReportsIsDropped.
+- NEVER AGAIN: one request makes one thing. A watch report must never start more work that talks.

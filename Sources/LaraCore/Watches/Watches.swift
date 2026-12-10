@@ -112,6 +112,8 @@ extension MemoryStore {
         var follow = followUp.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         // A follow-up that isn't in their words is dropped, not a reason to refuse the watch: with none, she just reports.
         if follow.count > 300 || !MemoryFilter.saidByOwner(follow, in: words) { follow = "" }
+        // Telling or calling them is what the watch itself does: a follow-up is only for doing something more.
+        if WatchFollowUp.isJustReporting(follow) { follow = "" }
         // No yes/no question needed: what they asked for is what she looks for.
         let question = question.trimmingCharacters(in: .whitespaces).isEmpty ? what : question
 
@@ -367,7 +369,7 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on anything until it happens, then report it. Read from what the owner means, not exact words: the examples below are only examples, and any request to keep an eye on something fits one of these kinds. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
+                description: "Keep an eye on anything until it happens, then report it. Add the watch straight away: don't look anything up, search, or open any page or app first; the watch makes its own first check quietly in the background. Read from what the owner means, not exact words: the examples below are only examples, and any request to keep an eye on something fits one of these kinds. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "stop", "resume", "answer", "signing_in", "done"]),
                     "mode": .string("add: once, every, when or new", oneOf: WatchMode.allCases.map(\.rawValue)),
@@ -441,5 +443,16 @@ public enum WatchTools {
                     return .failed("I can add, list, stop, resume or answer watches.")
                 }
             })
+    }
+}
+
+
+public enum WatchFollowUp {
+    /// "tell me the new price", "call them with it", "let me know": the report itself, not something more to do.
+    public static func isJustReporting(_ s: String) -> Bool {
+        let t = s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        if t.isEmpty { return true }
+        return t.range(of: #"^(just |then |and |please )*(tell|call|ring|let (me|them) know|notify|inform|report|say|update|give|read|announce|ping|message me|text me|alert)\b"#,
+                       options: .regularExpression) != nil
     }
 }

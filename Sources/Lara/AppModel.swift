@@ -497,12 +497,16 @@ final class AppModel: ObservableObject {
     }
 
     /// What a page check asks. A "new things" watch is shown what the page had last time; "every" and "once" ask for the status.
+    /// How a report should sound: like a person telling them, not a machine reading a page.
+    static let spoken = "Answer the way a friendly human assistant would say it out loud, in one short natural sentence of at most 15 words, "
+        + "e.g. \"Gold's at 12,626 rupees a gram right now.\" Give the figures as shown, but write currencies and units as words "
+        + "(rupees, dollars, a gram), no symbols or slashes. Don't repeat their request, don't say \"you asked\" or \"as requested\", no lists, no labels."
     private static func pageAsk(_ w: Watch, fromText: Bool = false) -> String {
         // Any way that works, for any watch: the page if it reads, otherwise a web search; give up only if nothing worked.
         let anyWay = fromText ? " Say UNREADABLE only if the text doesn't show it." : (w.fails > 0 ? " Last time that page couldn't be read, so search the web for it first." : "")
             + " Use any read-only way to find it: read the page; if it can't be read, is too big or is blocked, search the web and answer from what you find. Say UNREADABLE only if nothing worked."
         if w.mode == .every || w.mode == .once {
-            return "In one short sentence of at most 15 words, say what it shows now about: \(w.question) Give figures exactly as shown." + anyWay
+            return "Say what it shows now about: \(w.question) " + Self.spoken + anyWay
         }
         guard w.onlyNew || w.mode == .new else { return "Answer YES or NO first to: \(w.question) Then one short sentence quoting what you found." + anyWay }
         let last = w.lastSeen.isEmpty ? "nothing yet: this is the first look, so answer SAME" : "«\(w.lastSeen)»"
