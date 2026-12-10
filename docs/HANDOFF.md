@@ -215,3 +215,9 @@ it only if the build succeeded (otherwise a second Lara starts). Remove the swit
   `scripts/check-public.py` before every push; its "name" lines for plain words (bug, handoff, skill…) are false alarms,
   phone, email, memory or key lines are not.
 - Commits carry the author's git email. Use a GitHub no-reply address for new commits if that should stay private.
+
+### 10 Dec, night — watches second fix (installed)
+- Mac updates are one short sentence; only the newest waiting update per watch is kept, and it's dropped when the watch stops.
+- Right Shift during an update pauses that watch ("resume watching X" brings it back). Not yet tried by the owner.
+- Pages the quiet read can't get (and signed-in pages) are read in a background Safari tab (SafariTab.swift), reused, closed when the watch ends.
+- Checked by Claude on the Mac: gold every 10 s → a report about every 18 s (check plus about 9 s of speaking); stopping a watch silenced it and closed its tab.
