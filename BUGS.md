@@ -998,3 +998,5 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   never said or shown, not kept in the conversation and not learned from (Overheard.swift, AgentBrain).
   Tests: OverheardTests.
 - Not fixed (locked, needs the owner's OK in words): her first words being lost when the owner talks over her.
+- Checked live (23:34): an ad and a garbled sentence played near the Mac were ignored (no reply, no tool);
+  "what time is it?" and "open Notes" still worked.
