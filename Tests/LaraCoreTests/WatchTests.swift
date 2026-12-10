@@ -438,3 +438,25 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
         #expect(!WatchFollowUp.isJustReporting(s), "\(s)")
     }
 }
+
+@Test func anAppCanBeWatchedWhenTheOwnerNamedIt() async throws {
+    let m = try store()
+    await m.heard("Tell me when Alex messages me on WhatsApp", turn: 1)
+    let w = try await m.addWatch(kind: .app, what: "a message from Alex", target: "WhatsApp", question: "Is there a new message from Alex?",
+                                 followUp: "", repeats: false, mode: .new, turn: 1, now: t0)
+    #expect(w.kind == .app && w.target == "WhatsApp" && w.interval == 300)
+}
+
+@Test func anAppTheOwnerNeverNamedIsRefused() async throws {
+    let m = try store()
+    await m.heard("Tell me when Alex messages me", turn: 1)
+    await #expect(throws: (any Error).self) {
+        try await m.addWatch(kind: .app, what: "a message from Alex", target: "Terminal", question: "new message?",
+                             followUp: "", repeats: false, mode: .new, turn: 1, now: t0)
+    }
+}
+
+@Test func aMissingAppWindowIsToldAfterTwoTries() {
+    #expect(WatchTrouble.next(fails: 2, kind: .app) == .retrySoon)
+    #expect(WatchTrouble.next(fails: 3, kind: .app) == .tellOnce)
+}

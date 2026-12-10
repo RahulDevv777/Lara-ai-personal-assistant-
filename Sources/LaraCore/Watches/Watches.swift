@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a watch looks at: a mail in Apple Mail, a public web page, or anything on the Mac or behind a sign-in.
-public enum WatchKind: String, Sendable, CaseIterable { case mail, web, screen }
+public enum WatchKind: String, Sendable, CaseIterable { case mail, web, screen, app }
 
 /// What kind of request it is: report once after a delay, report at every look, report when a condition becomes true,
 /// or report only what is new or changed.
@@ -76,7 +76,7 @@ public struct Watch: Sendable, Equatable {
         // How often is the owner's to say (10 Dec): seconds, minutes, hours. 5 s is as fast as she looks (her beat);
         // a check that takes longer simply runs again as soon as it is done. Not said: mail 2 min, pages 5 min.
         case .mail: return every > 0 ? max(every, Self.fastest) : 120
-        case .web, .screen: return every > 0 ? max(every, Self.fastest) : 300
+        case .web, .screen, .app: return every > 0 ? max(every, Self.fastest) : 300
         }
     }
 }
@@ -122,6 +122,10 @@ extension MemoryStore {
         case .mail:
             // The sender must be someone they named, so a mail can't plant a watch on itself.
             guard !target.isEmpty, target.count <= 120, MemoryFilter.saidByOwner(target, in: words) || MailMatch.spelled(target, in: words) else { throw WatchRefused.badTarget }
+        case .app:
+            // An app they named themselves (a message or page can't plant a watch on another app).
+            guard !target.isEmpty, target.count <= 60, target.allSatisfy({ $0.isLetter || $0.isNumber || $0 == " " || $0 == "." || $0 == "-" }),
+                  MemoryFilter.saidByOwner(target, in: words), !question.trimmingCharacters(in: .whitespaces).isEmpty else { throw WatchRefused.badTarget }
         case .web, .screen:
             guard let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false,
                   url.user == nil, url.password == nil, !question.trimmingCharacters(in: .whitespaces).isEmpty else { throw WatchRefused.badTarget }
@@ -369,14 +373,14 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on anything until it happens, then report it. Add the watch straight away: don't look anything up, search, or open any page or app first; the watch makes its own first check quietly in the background. Read from what the owner means, not exact words: the examples below are only examples, and any request to keep an eye on something fits one of these kinds. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
+                description: "Keep an eye on anything until it happens, then report it. Add the watch straight away: don't look anything up, search, or open any page or app first; the watch makes its own first check quietly in the background. Read from what the owner means, not exact words: the examples below are only examples, and any request to keep an eye on something fits one of these kinds. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind app: anything shown in a Mac app's window, e.g. a new WhatsApp or Messages message from someone, or something in Slack (target: the app's name as they said it); it is read in the background and the app is never opened, clicked or typed in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
                 parameters: .object([
                     "action": .string("What to do", oneOf: ["add", "list", "stop", "resume", "answer", "signing_in", "done"]),
                     "mode": .string("add: once, every, when or new", oneOf: WatchMode.allCases.map(\.rawValue)),
                     "tell": .string("add: call, mac or both", oneOf: ["call", "mac", "both"]),
                     "after_minutes": .number("add, once: minutes from now to look (30 seconds = 0.5)"),
                     "keep": .boolean("answer: true keep checking, false stop"),
-                    "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),
+                    "kind": .string("add: mail, web, screen or app", oneOf: WatchKind.allCases.map(\.rawValue)),
                     "what": .string("add: what to keep an eye on, in their words. stop/resume: words from it"),
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
@@ -395,7 +399,7 @@ public enum WatchTools {
                 let what = a["what"]?.stringValue ?? ""
                 switch a["action"]?.stringValue ?? "" {
                 case "add":
-                    guard let kind = WatchKind(rawValue: a["kind"]?.stringValue ?? "") else { return refused("Say which kind: mail, web or screen.") }
+                    guard let kind = WatchKind(rawValue: a["kind"]?.stringValue ?? "") else { return refused("Say which kind: mail, web, screen or app.") }
                     let target = kind == .mail ? (a["sender"]?.stringValue ?? "") : (a["url"]?.stringValue ?? "")
                     do {
                         let w = try await store.addWatch(kind: kind, what: what, target: target, question: a["question"]?.stringValue ?? "",

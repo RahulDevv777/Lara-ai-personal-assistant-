@@ -1000,3 +1000,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Not fixed (locked, needs the owner's OK in words): her first words being lost when the owner talks over her.
 - Checked live (23:34): an ad and a garbled sentence played near the Mac were ignored (no reply, no tool);
   "what time is it?" and "open Notes" still worked.
+
+## App watches added (2026-12-10 night)
+- New: "keep an eye on" an app (WhatsApp, Messages, Slack…) reads its window through Accessibility in the background,
+  also when minimized; never opens, clicks or types. Tests: anAppCanBeWatchedWhenTheOwnerNamedIt,
+  anAppTheOwnerNeverNamedIsRefused, aMissingAppWindowIsToldAfterTwoTries.
