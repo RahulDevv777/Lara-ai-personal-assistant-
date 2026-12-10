@@ -1021,3 +1021,5 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Owner allowed (00:58): when a watched app is running but its window was closed, Lara reopens the window without
   bringing the app forward and minimizes it into the Dock, then reads it (DockWindow.swift). An app that isn't running
   is never started; blocked apps are never touched.
+- Checked live (01:03): the owner closed WhatsApp's window; the next check put it back minimized in the Dock
+  ("window put back in the Dock"), read it, and nothing came to the front.
