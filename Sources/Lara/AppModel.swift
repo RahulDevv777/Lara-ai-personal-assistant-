@@ -307,7 +307,7 @@ final class AppModel: ObservableObject {
             guard free else { return await watchNote("waiting: every brain is busy", w.id) }
             try? await memory.checked(w.id, next: next, seenUpTo: nil)
             // The quiet read failed last time: read it the way a person would, in Safari.
-            if w.fails > 0, let page = await readInSafari(w) { return await checkFromSafari(w, page) }
+            if w.fails > 0 || safariTabs[w.id] != nil, let page = await readInSafari(w) { return await checkFromSafari(w, page) }
             let ask = "Read the page \(w.target). " + Self.pageAsk(w)
             // At most five minutes: a brain that doesn't answer is tried again at the next turn.
             let r = await Self.within(seconds: 300) { await runCheck(ask) }
