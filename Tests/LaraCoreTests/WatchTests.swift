@@ -39,6 +39,18 @@ private func mail(_ m: MemoryStore, _ words: String, sender: String = "Priya", w
     }
 }
 
+@Test func watchingTheSameSenderAgainReplacesTheOldWatch() async throws {
+    let m = try store()
+    await m.heard("keep an eye on my mail from nova not sss at gmail.com", turn: 1)
+    _ = try await m.addWatch(kind: .mail, what: "mail from nova", target: "nova not sss@gmail.com", question: "", followUp: "", repeats: true, turn: 1, now: t0)
+    await m.heard("watch my mail from novanotsss@gmail.com and call me", turn: 2)
+    let w = try await m.addWatch(kind: .mail, what: "mail from novanotsss@gmail.com", target: "novanotsss@gmail.com", question: "", followUp: "", repeats: true, turn: 2, now: t0)
+    #expect(try await m.watches().map(\.id) == [w.id])
+    await m.heard("watch my mail from Omar too", turn: 3)
+    _ = try await m.addWatch(kind: .mail, what: "mail from Omar", target: "Omar", question: "", followUp: "", repeats: true, turn: 3, now: t0)
+    #expect(try await m.watches().count == 2)
+}
+
 @Test func aWatchWithNoTurnWordsIsRefused() async throws {
     let m = try store()
     await #expect(throws: MemoryStore.Refused.notYourWords) {

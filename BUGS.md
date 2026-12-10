@@ -898,3 +898,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: "Lara here… new email from … the subject …" then nothing.
 - Cause: levels.log showed the line loud (about −11 dB) all through the call — her own voice echoing back from a phone on speaker. 1.7 s into the reading that counted as the owner talking over her, so she stopped and listened in silence.
 - Fix: the mail reading plays to the end (hanging up stops it); only her replies afterwards can be talked over.
+
+## Two watches for one address: double calls, then a call lost
+- Seen: the same mail rang twice; later a new mail brought no call, only a note on the Mac.
+- Cause: each "keep an eye on…" added a new watch, so one sender had two (one under a misheard spelling). Both fired for one mail; then one's 10-minute call gap swallowed the next mail's call.
+- Fix: watching the same sender (or page) again replaces the old watch, however the address was written.

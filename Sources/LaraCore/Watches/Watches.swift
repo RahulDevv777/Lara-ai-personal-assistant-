@@ -66,6 +66,10 @@ extension MemoryStore {
             guard let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false,
                   url.user == nil, url.password == nil, !question.trimmingCharacters(in: .whitespaces).isEmpty else { throw WatchRefused.badTarget }
         }
+        // One watch per sender or page: a second would ring twice for one mail, or take the first one's call.
+        for old in try watches() where old.kind == kind && MailMatch.sameTarget(old.target, target) {
+            try db.run("DELETE FROM watches WHERE id = ?", [.int(old.id)])
+        }
         guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
         try db.run("""
             INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused)
@@ -157,6 +161,15 @@ public enum MailMatch {
 }
 
 extension MailMatch {
+    /// The same sender or page, however it was written down.
+    static func sameTarget(_ a: String, _ b: String) -> Bool {
+        let x = spoken(a.lowercased()), y = spoken(b.lowercased())
+        let keep: (String) -> String = { String($0.filter { $0.isLetter || $0.isNumber }) }
+        if keep(x) == keep(y) { return true }
+        guard x.contains("@"), y.contains("@") else { return false }
+        return sameAddress(heard: x, in: y.replacingOccurrences(of: " ", with: "")) || sameAddress(heard: y, in: x.replacingOccurrences(of: " ", with: ""))
+    }
+
     /// An address the owner spelled out ("r-a-h-u-l 19 at the rate gmail.com"): its name and domain are in their words,
     /// letter for letter, once spaces, dashes and dots are set aside.
     static func spelled(_ address: String, in words: String) -> Bool {
