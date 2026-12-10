@@ -135,3 +135,6 @@ Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 m
 ## Owner's change (2026-12-10, before install)
 - How often is the owner's to say: "check gold every 1 minute" checks every minute (no 5-minute floor; 1 minute is the
   least). No time said: 5 minutes. The call limit becomes only a runaway guard (60 an hour), not a rule on their watches.
+- Owner (2026-12-10): the examples are only examples; any request fits one of the kinds, and any time works: seconds,
+  minutes, hours. The watch beat runs every 5 s (fastest look); a page check that takes longer runs again as soon as it
+  is done, and she says so when the watch is made.
