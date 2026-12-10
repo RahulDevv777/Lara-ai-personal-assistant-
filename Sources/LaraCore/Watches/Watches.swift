@@ -34,6 +34,8 @@ public enum WatchRefused: Error, Equatable { case tooMany, badTarget }
 
 extension MemoryStore {
     static let maxWatches = 10
+    /// A repeating watch rings at most once in this long; mail in between is told on the Mac.
+    public static let callGap: TimeInterval = 600
     static let watchDays: TimeInterval = 30 * 86400
 
     /// Made only from the owner's words, like a job: it runs for days with nobody watching.
@@ -110,10 +112,10 @@ extension MemoryStore {
     }
 
     /// It happened. A one-time watch ends; a repeating one stays. False when the owner was already called
-    /// about this watch within the hour, so nothing rings them twice.
+    /// about this watch in the last ten minutes, so nothing rings them over and over.
     public func fired(_ id: Int64, now: Date) throws -> Bool {
         guard let w = try watches().first(where: { $0.id == id }) else { return false }
-        if let last = w.lastCall, now.timeIntervalSince(last) < 3600 { return false }
+        if let last = w.lastCall, now.timeIntervalSince(last) < Self.callGap { return false }
         if w.repeats { try db.run("UPDATE watches SET lastcall = ? WHERE id = ?", [.double(now.timeIntervalSince1970), .int(id)]) }
         else { try db.run("DELETE FROM watches WHERE id = ?", [.int(id)]) }
         return true

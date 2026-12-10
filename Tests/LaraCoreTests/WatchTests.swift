@@ -82,8 +82,8 @@ private func mail(_ m: MemoryStore, _ words: String, sender: String = "Priya", w
     #expect(try await m.watches().isEmpty)
     let again = try await mail(m, "every time Omar mails me tell me", sender: "Omar", repeats: true, turn: 2)
     #expect(try await m.fired(again.id, now: t0))
-    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(1800)) == false)
-    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(3700)))
+    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(300)) == false)
+    #expect(try await m.fired(again.id, now: t0.addingTimeInterval(700)))
     #expect(try await m.watches().count == 1)
 }
 

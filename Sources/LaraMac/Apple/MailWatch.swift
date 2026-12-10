@@ -30,7 +30,13 @@ public enum MailWatch {
 
     /// Messages received after `since`, newest first.
     public static func newMessages(since: Date, now: Date = Date()) async throws -> [Message] {
-        parse(try await Script.run(newest, args: []), now: now).filter { $0.received > since }
+        fresh(parse(try await Script.run(newest, args: []), now: now), since: since)
+    }
+
+    /// A message's time is worked out from whole seconds ago, so it can drift a little between looks:
+    /// one already seen must not come back as new.
+    static func fresh(_ messages: [Message], since: Date) -> [Message] {
+        messages.filter { $0.received > since.addingTimeInterval(5) }
     }
 
     static func parse(_ out: String, now: Date) -> [Message] {

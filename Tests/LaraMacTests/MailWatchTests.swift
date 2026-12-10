@@ -20,3 +20,10 @@ func aWatchRequestIsNotACallAfterAnAgent(_ words: String, _ watch: Bool) {
     #expect(PhoneTool.isWatchRequest(words) == watch)
     #expect(PhoneTool.asksForCallAfter(words))
 }
+
+@Test func aMailAlreadySeenIsNotNewAgainWhenItsTimeDrifts() {
+    let seen = Date(timeIntervalSince1970: 1_800_000_000)
+    let old = MailWatch.Message(id: "1", sender: "a", subject: "", received: seen.addingTimeInterval(1))
+    let new = MailWatch.Message(id: "2", sender: "a", subject: "", received: seen.addingTimeInterval(60))
+    #expect(MailWatch.fresh([new, old], since: seen) == [new])
+}

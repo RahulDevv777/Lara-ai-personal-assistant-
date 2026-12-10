@@ -289,7 +289,12 @@ final class AppModel: ObservableObject {
 
     /// It happened: one call (or news on the Mac), then the owner's follow-up.
     private func watchFired(_ w: Watch, says: String, finding: String) async {
-        guard let memory, (try? await memory.fired(w.id, now: Date())) == true else { return }
+        guard let memory else { return }
+        guard (try? await memory.fired(w.id, now: Date())) == true else {
+            // Rang about this a moment ago: this one is told on the Mac rather than lost.
+            if w.repeats { jobNews.append("Also about \(w.what): \(says)"); await watchNote("told on the Mac", w.id) }
+            return
+        }
         await watchNote("fired", w.id)
         watchList = (try? await memory.watches()) ?? []
         let then = w.followUp.isEmpty ? "" : " I'm on it: \(w.followUp)."

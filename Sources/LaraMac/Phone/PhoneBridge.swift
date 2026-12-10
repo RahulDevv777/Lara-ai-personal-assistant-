@@ -123,6 +123,9 @@ public actor PhoneBridge {
 
     private func outgoing(_ opening: String) async {
         guard settings().isReady, canDial() else { return }
+        // Her voice is made ready before the phone rings: just after she starts it can take seconds to load,
+        // and the owner would pick up to silence and hang up.
+        guard (try? await synth.audio(for: opening)) != nil else { onNote("phone: call not placed (her voice isn't ready)"); return }
         dialed.append(now())
         begin()
         defer { end() }

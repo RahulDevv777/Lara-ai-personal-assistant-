@@ -879,3 +879,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: "keep an eye on mail from novanotsss@gmail.com" — the mail came, no call.
 - Cause: speech to text wrote the address as "novaot sss@gmail.com" / "NOVA NOVA NOTSSS@gmail.com", and matching wanted it exact. Also a watch firing right after Lara restarted found the phone line not up yet and fell straight back to telling on the Mac.
 - Fix: spoken addresses match the real one when the domain is the same and the name is a close mishearing (spaces, "at"/"dot", a letter lost, a part said twice; names under 6 letters must be exact). A watch with no "what" uses the owner's sentence. A fired watch waits up to 2 minutes for the phone line before telling on the Mac.
+
+## Mail watch: old mail called again, new mail held back, silent call
+- Seen: a second call came for an old mail; the owner's new test mail brought no call; one call was silent and the owner hung up.
+- Cause: a mail's time is worked out from whole seconds ago and drifted, so a seen mail looked new; the once-an-hour limit then swallowed the real new mail with no word; and just after a restart her voice took seconds to load after pickup.
+- Fix: a mail must be over 5 s newer than the last seen to count; a repeating watch rings at most once in 10 minutes, and mail in between is told on the Mac, never dropped; her opening line is made before the phone rings.
