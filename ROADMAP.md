@@ -5,7 +5,12 @@ Read with `docs/PRD.md` (how Lara must behave) and `BUGS.md` (what broke, and th
 
 ---
 
-## ▶ WHERE WE STOPPED (2026-12-05)
+## ▶ WHERE WE STOPPED (2026-12-10, evening)
+
+- **Watches v2 part 1 built and installed** (see `docs/HANDOFF.md` "Latest"); waiting for the owner's try. Next: part 2
+  (background Safari/app reading, self-fixing ladder) once the owner says part 1 is OK.
+
+## Earlier stop (2026-12-05)
 
 - **Start with `docs/HANDOFF.md`.**
 - **M4 focus mode: ✅ accepted by the owner (5 Dec)**, with sterner lines and adding distractions by voice. Chrome

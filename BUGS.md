@@ -918,3 +918,10 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: "Bitcoin below 48,000" vanished when "above 48,300" was added on the same page; "gold, any change in five minutes" could only be looked at every 20; the visa news page's "blocked by a security check" was saved as what it showed; the gold list had titles but no price; a new-things watch ended after one call.
 - Fix: same page with a different question is its own watch; page watches take every_minutes (at least 5; signed-in pages at least 20); a blocked or empty page is caught in the list too and the watch moves to Safari; prices are kept as figures; new-things watches keep watching after they ring (one call per 10 minutes).
 - Seen working: Bitcoin crossed 48,300 at 18:56 and she called.
+
+## On the Mac, a bare "stop" or "that's enough" can't answer "keep checking?" — KNOWN LIMIT (2026-12-10, found while building, not by the owner)
+- Seen in code: the locked listener (`TurnCoordinator.handle`) turns a bare "stop", "that's enough" or "cancel" into
+  "stop talking" before the brain hears it, so it can't stop a watch.
+- Not fixed (the mic files are locked). Workaround in code: on the Mac she asks "Should I keep checking, or stop
+  watching it?", and "stop watching" / "keep going" reach her. On a call the answer is read in code and any wording works.
+  No answer in 10 minutes takes the watch's usual (keep for news/every, stop for when-it-happens).

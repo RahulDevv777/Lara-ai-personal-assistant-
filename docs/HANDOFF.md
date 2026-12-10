@@ -5,6 +5,22 @@ Owner: non-technical. Short replies: what changed, what to do now, click by clic
 unclear, **check the log first** (see "Reading the log" below). The owner wants Lara to be a "super AI assistant" and
 expects you to work out the details yourself.
 
+## Latest (10 Dec, evening): Watches v2, part 1
+- Design `docs/design/specs/2026-12-10-watches-v2-design.md` (owner approved, with their later changes at the end).
+  Plan `docs/design/plans/2026-12-10-watches-v2.md`. Commits `cb70075`..HEAD on local `main`, not pushed.
+- What it does: kind of request from the owner's meaning (`mode` once/every/when/new); channel only as asked (`tell`
+  call/mac/both, default mac; rows from before keep `call`); any timing (seconds to hours, fastest 5 s, default 5 min;
+  watch beat now every 5 s); "keep going?" from the 2nd report (call: in code via `WatchAsk`; Mac:
+  `WatchAsk.macQuestion`, answered through the `watch` tool `answer`, 10-min default); missed calls counted only when it
+  rang (`CallOutcome.missed`; `notPlaced` isn't), 3 in a row pause; sign-in ladder (`SignInLadder`: open page in front
+  + ask → 1 min → ask again → 1 min → call → missed → pause that watch only; `signing_in`/`done` tool actions; "go"
+  marks a look right after "done"). Phone call cap 60/hour (runaway guard only).
+- Known limit: on the Mac a bare "stop"/"that's enough" only stops her talking (locked listener) — answer "keep going"
+  or "stop watching".
+- **Part 2 (not started, owner wants it next):** read signed-in Safari pages and apps (WhatsApp) in the background
+  without taking the screen; one ladder of ways to check (public page → background Safari tab → screen), telling the
+  owner once only when every way failed.
+
 ## Where we are (10 Dec)
 - **Installed: 10 Dec 18:58**, commit `a452709` on local `main`. 269 LaraMac + 405 LaraCore tests pass.
 - **Today's feature: Watches**, meaning "keep an eye on X and call me". Built, installed and **seen working by the owner**:
