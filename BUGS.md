@@ -1023,3 +1023,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   is never started; blocked apps are never touched.
 - Checked live (01:03): the owner closed WhatsApp's window; the next check put it back minimized in the Dock
   ("window put back in the Dock"), read it, and nothing came to the front.
+- Owner's try (01:23–01:30): "call me on any new WhatsApp message" rang, but only at the next 5-minute look (message
+  about 01:24, call 01:29). Fix: app watches glance every 10 s when no time was given, and ask the brain only when the
+  window's text changed since the last good check; the tool no longer suggests "default 5". Test:
+  anAppWatchGlancesEveryFewSecondsUnlessTheyGaveATime.

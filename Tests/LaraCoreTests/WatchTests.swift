@@ -444,7 +444,7 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
     await m.heard("Tell me when Alex messages me on WhatsApp", turn: 1)
     let w = try await m.addWatch(kind: .app, what: "a message from Alex", target: "WhatsApp", question: "Is there a new message from Alex?",
                                  followUp: "", repeats: false, mode: .new, turn: 1, now: t0)
-    #expect(w.kind == .app && w.target == "WhatsApp" && w.interval == 300)
+    #expect(w.kind == .app && w.target == "WhatsApp" && w.interval == Watch.glance)
 }
 
 @Test func anAppTheOwnerNeverNamedIsRefused() async throws {
@@ -468,4 +468,16 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
     let r = try await tool.run(args(#"{"action":"add","kind":"app","app":"WhatsApp","mode":"every","every_minutes":0.5,"what":"unread WhatsApp chats"}"#), ToolContext(turn: 1, callID: "c"))
     #expect(r.status == .ok)
     #expect(try await m.watches().first?.target == "WhatsApp")
+}
+
+@Test func anAppWatchGlancesEveryFewSecondsUnlessTheyGaveATime() async throws {
+    let m = try store()
+    await m.heard("Call me when Alex messages me on WhatsApp", turn: 1)
+    let w = try await m.addWatch(kind: .app, what: "a message from Alex", target: "WhatsApp", question: "Is there a new message from Alex?",
+                                 followUp: "", repeats: false, mode: .new, turn: 1, now: t0)
+    #expect(w.interval == Watch.glance)
+    await m.heard("Every 2 minutes tell me how many WhatsApp chats are unread", turn: 2)
+    let e = try await m.addWatch(kind: .app, what: "unread chats", target: "WhatsApp", question: "How many unread chats?",
+                                 followUp: "", repeats: false, everyMinutes: 2, mode: .every, turn: 2, now: t0)
+    #expect(e.interval == 120)
 }
