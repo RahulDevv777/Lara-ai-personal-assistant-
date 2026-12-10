@@ -1041,3 +1041,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   CALLED the owner with nothing new (his last message was 9 Dec): the brain judged "new" wrongly from two text blocks.
   Proposed (not installed yet, waiting for the owner's OK): decide "new" in code, line by line (AppLines), and only
   ask the brain about the new lines.
+- Fix (owner said yes): "new" app watches decide what is new in code, line by line (AppLines); the brain is only asked
+  whether the newly appeared lines answer the question, so an old chat can't set off a call. Full look every 20 s at
+  most when the Dock number doesn't change. Tests: onlyLinesNeverSeenBeforeCountAsNew, blankAndRepeatedLinesAreIgnored.
