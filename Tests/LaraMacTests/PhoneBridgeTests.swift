@@ -130,6 +130,69 @@ final class PhoneBridgeTests: XCTestCase {
         await bridge.stop()
     }
 
+    // MARK: Watches v2: the call reports back and asks "keep going?"
+
+    final class Outcomes: @unchecked Sendable {
+        private let lock = NSLock(); private var all: [CallOutcome] = []
+        var list: [CallOutcome] { lock.withLock { all } }
+        func add(_ o: CallOutcome) { lock.withLock { all.append(o) } }
+    }
+
+    func testAMissedCallIsReported() async {
+        let line = FakeLine(); line.rings = false
+        let bridge = make(line)
+        await bridge.start()
+        await signedIn(bridge)
+        let got = Outcomes()
+        _ = await bridge.callOwner(opening: "Gold moved.", ask: WatchAsk.question, done: { got.add($0) })
+        await until("result") { !got.list.isEmpty }
+        XCTAssertEqual(got.list, [.missed])
+        await bridge.stop()
+    }
+
+    func testTheQuestionIsAskedAndAnswered() async {
+        let line = FakeLine(); line.heards = ["heard-2", "heard-3"]
+        let bridge = make(line, transcribe: { s in s == [2] ? "no, that's enough" : "goodbye" })
+        await bridge.start()
+        await signedIn(bridge)
+        let got = Outcomes()
+        _ = await bridge.callOwner(opening: "Gold is up.", ask: WatchAsk.question, done: { got.add($0) })
+        await until("hang up") { self.hungUp(line) }
+        XCTAssertEqual(got.list, [.pickedUp(.stop)])
+        XCTAssertEqual(Array(sayings(line).prefix(3)), ["say:Gold is up.", "say:\(WatchAsk.question)", "say:Okay, I've stopped watching that."])
+        await bridge.stop()
+    }
+
+    func testSilenceAfterTheQuestionTakesTheDefault() async {
+        let line = FakeLine(); line.heards = [nil, nil, nil, nil]
+        let bridge = make(line)
+        await bridge.start()
+        await signedIn(bridge)
+        let got = Outcomes()
+        _ = await bridge.callOwner(opening: "Gold is up.", ask: WatchAsk.question, defaultAnswer: .keep, everyMinutes: 5, done: { got.add($0) })
+        await until("result") { !got.list.isEmpty }
+        XCTAssertEqual(got.list, [.pickedUp(.keep)])
+        await until("hang up") { self.hungUp(line) }
+        XCTAssertTrue(sayings(line).contains("say:\(WatchAsk.again)"))
+        XCTAssertTrue(sayings(line).contains("say:Okay, I'll keep checking every 5 minutes."))
+        await bridge.stop()
+    }
+
+    func testNoQuestionWhenNoneIsGiven() async {
+        let line = FakeLine(); line.heards = ["heard-1", "heard-2"]
+        let bridge = make(line)
+        await bridge.start()
+        await signedIn(bridge)
+        let got = Outcomes()
+        _ = await bridge.callOwner(opening: "Hi, it is Lara.", done: { got.add($0) })
+        await until("hang up") { self.hungUp(line) }
+        XCTAssertEqual(got.list, [.pickedUp(nil)])
+        XCTAssertEqual(sayings(line), ["say:Hi, it is Lara.", "say:It is noon.", "say:Okay, bye!"])
+        await bridge.stop()
+    }
+
+    func testTwelveCallsAnHour() { XCTAssertEqual(PhoneBridge.Limits().maxOutgoingPerHour, 12) }
+
     func testSilenceEndsTheCall() async {
         let line = FakeLine(); line.heards = [nil, nil]
         let bridge = make(line)
