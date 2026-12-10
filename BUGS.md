@@ -936,3 +936,19 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   their channel; setup drops made-up parts instead of refusing and reads their last five sentences; question at most
   every 10 minutes. Tests: WatchTroubleTests, aFollowUpThatIsntTheirWordsIsDroppedNotRefused,
   whatTheySaidAFewSentencesAgoStillCounts, theQuestionIsAskedAtMostEveryTenMinutes.
+
+## Second try of watches v2: stale updates after stopping, Right Shift didn't stop updates, gold every 10 s never checked, silver by call_me — FIXED in code (2026-12-10), owner's try pending
+- Seen (log 21:04–21:11): each Mac update took about 20 s to say (long lines), so with a 30 s watch she talked almost
+  without pause; updates she couldn't say went to the general news queue and were read out later, one by one, even
+  after the watches were stopped. Right Shift only cut the current line; the next came 30 s later. Gold: the quiet page
+  read had no prices (the page draws them with scripts) and the web search refused robots; after two tries the watch
+  moved to Safari, which only ran with the Mac left alone, so it never ran. "After one minute call me with the silver
+  price" used call_me with a price looked up at once.
+- Fix (general): Mac updates are one short sentence; waiting updates keep only the newest per watch and are dropped when
+  the watch is gone; Right Shift during an update pauses that watch (resume brings it back); pages that fail the quiet
+  read, and every signed-in page, are read in a background Safari tab (reused, never the tab in front, closed when the
+  watch ends) at any time; the screen is only the last resort; call_me's description sends "later, with something that
+  changes" to a watch. Tests: WatchNewsTests, SafariTabTests, aMacReportIsOneShortSentence.
+- Checked from the shell: the Safari tab read got the gold page (3 s, then 2 s reusing the tab) and the Bitcoin page
+  (5 s); Safari stayed behind; tab count back to the start after closing.
+- NEVER AGAIN: a watch update that is late is worthless — never queue it behind others or read it after the watch ended.

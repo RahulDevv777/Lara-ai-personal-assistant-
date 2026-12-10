@@ -214,7 +214,7 @@ extension MemoryStore {
         try db.run("UPDATE watches SET kind = 'screen' WHERE id = ? AND kind = 'web'", [.int(id)])
     }
 
-    public func pause(_ id: Int64) throws { try db.run("UPDATE watches SET paused = 1 WHERE id = ?", [.int(id)]) }
+    public func pause(_ id: Int64, why: String = "") throws { try db.run("UPDATE watches SET paused = 1, why = ? WHERE id = ?", [.text(why), .int(id)]) }
 
     /// The paused watch these words name, started again if just one matches.
     public func resume(_ words: String, id: Int64? = nil) throws -> [Watch] {

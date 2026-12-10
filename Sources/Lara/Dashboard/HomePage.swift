@@ -166,6 +166,7 @@ extension HomePage {
             default: return "Needs you to sign in on the page she opened"
             }
         }
+        if w.paused, w.why == "cut" { return "Paused: you stopped her mid-update. Say \"resume watching\" to bring it back" }
         if w.paused { return w.why == "missed" ? "Paused after 3 missed calls: tell her to resume" : "Paused: tell her to resume" }
         let often = WatchAsk.often(w.interval).capitalizedFirst
         let kind: String
