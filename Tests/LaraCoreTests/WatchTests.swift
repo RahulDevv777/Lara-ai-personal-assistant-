@@ -460,3 +460,12 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
     #expect(WatchTrouble.next(fails: 2, kind: .app) == .retrySoon)
     #expect(WatchTrouble.next(fails: 3, kind: .app) == .tellOnce)
 }
+
+@Test func theToolMakesAnAppWatchFromTheAppsName() async throws {
+    let m = try store()
+    let tool = WatchTools.make(m, now: { t0 })
+    await m.heard("every 30 seconds, tell me how many WhatsApp chats have unread messages", turn: 1)
+    let r = try await tool.run(args(#"{"action":"add","kind":"app","app":"WhatsApp","mode":"every","every_minutes":0.5,"what":"unread WhatsApp chats"}"#), ToolContext(turn: 1, callID: "c"))
+    #expect(r.status == .ok)
+    #expect(try await m.watches().first?.target == "WhatsApp")
+}

@@ -1005,3 +1005,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - New: "keep an eye on" an app (WhatsApp, Messages, Slack…) reads its window through Accessibility in the background,
   also when minimized; never opens, clicks or types. Tests: anAppCanBeWatchedWhenTheOwnerNamedIt,
   anAppTheOwnerNeverNamedIsRefused, aMissingAppWindowIsToldAfterTwoTries.
+- First live try (23:56): the watch tool had no field for the app's name, so the add was refused and she fell back to
+  WhatsApp Web in Safari (opened in front, asked to sign in). Fix: an `app` field; the refusal says to give the app's
+  name; the description says never use the web version of an app on the Mac. Test: theToolMakesAnAppWatchFromTheAppsName.
