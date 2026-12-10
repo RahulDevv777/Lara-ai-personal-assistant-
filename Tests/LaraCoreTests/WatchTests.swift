@@ -22,6 +22,13 @@ private func mail(_ m: MemoryStore, _ words: String, sender: String = "Priya", w
     #expect(w.kind == .mail && w.target == "Priya" && w.expires == t0.addingTimeInterval(30 * 86400))
 }
 
+@Test func aWatchWithNoWhatUsesTheOwnersSentence() async throws {
+    let m = try store()
+    await m.heard("keep an eye on my mail from priya@example.com and call me", turn: 1)
+    let w = try await m.addWatch(kind: .mail, what: "", target: "priya@example.com", question: "", followUp: "", repeats: false, turn: 1, now: t0)
+    #expect(w.what == "keep an eye on my mail from priya@example.com and call me")
+}
+
 @Test func aWatchWithNoTurnWordsIsRefused() async throws {
     let m = try store()
     await #expect(throws: MemoryStore.Refused.notYourWords) {
@@ -102,7 +109,12 @@ func onlyALeadingYesFires(_ answer: String, _ want: Bool) {
 
 @Test(arguments: [("Priya Shah <priya@example.com>", "priya@example.com", true), ("Priya Shah <priya@example.com>", "PRIYA", true),
                   ("Priya Shah <priya@example.com>", "priya shah", true), ("Priya Rao <p@x.org>", "priya shah", false),
-                  ("Omar <omar@x.org>", "priya", false), ("noreply@bank.com", "bank.com", true)])
+                  ("Omar <omar@x.org>", "priya", false), ("noreply@bank.com", "bank.com", true),
+                  // Heard through speech to text: spaces, a letter lost, a word said twice.
+                  ("Nova <novanotsss@gmail.com>", "novaot sss@gmail.com", true), ("Nova <novanotsss@gmail.com>", "NOVA NOVA NOTSSS@gmail.com", true),
+                  ("Nova <novanotsss@gmail.com>", "nova notsss at gmail.com", true),
+                  ("Bob <bob@gmail.com>", "rob@gmail.com", false), ("Ann <annasmith@gmail.com>", "annasmith@yahoo.com", false),
+                  ("X <novanotsss@gmail.com>", "priyashah@gmail.com", false)])
 func mailSendersMatch(_ sender: String, _ want: String, _ ok: Bool) {
     #expect(MailMatch.matches(sender: sender, want: want) == ok)
 }

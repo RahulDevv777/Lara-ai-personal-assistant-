@@ -295,7 +295,13 @@ final class AppModel: ObservableObject {
         let then = w.followUp.isEmpty ? "" : " I'm on it: \(w.followUp)."
         let opening = PhoneTool.shortOpening("Lara here, about \(w.what). \(says)\(then)", limit: 300)
         var called = false
-        if let phone { called = await phone.callOwner(opening: opening) }
+        // The line may still be coming up (just after she starts, or the network came back): wait up to two minutes for it.
+        for attempt in 0..<12 {
+            if let phone { called = await phone.callOwner(opening: opening) }
+            if called || phoneOnCall { break }
+            if attempt < 11 { try? await Task.sleep(for: .seconds(10)) }
+        }
+        await watchNote(called ? "call placed" : "told on the Mac", w.id)
         if !called { jobNews.append(opening.replacingOccurrences(of: "Lara here, ", with: "")) }
         guard !w.followUp.isEmpty else { return }
         if w.kind == .screen {

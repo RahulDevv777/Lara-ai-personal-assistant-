@@ -44,7 +44,8 @@ extension MemoryStore {
         guard !current.isEmpty else { throw Refused.notYourWords }
         let words = recentWords(turn)
         var what = what.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        if what.isEmpty || !MemoryFilter.saidByOwner(what, in: words) {
+        if what.isEmpty { what = current }
+        if !MemoryFilter.saidByOwner(what, in: words) {
             // The model reworded it: their own sentence stands in, if it is about the same thing.
             guard !Set(MemoryFilter.telling(current)).isDisjoint(with: MemoryFilter.words(what)) else { throw Refused.notYourWords }
             what = current
@@ -143,12 +144,54 @@ public enum WatchVerdict {
 /// Whether a mail's sender ("Name <a@b.c>" or an address) is the one being watched for.
 public enum MailMatch {
     public static func matches(sender: String, want: String) -> Bool {
-        let s = sender.lowercased(), w = want.lowercased().trimmingCharacters(in: .whitespaces)
+        let s = sender.lowercased(), w = spoken(want.lowercased())
         guard !w.isEmpty else { return false }
-        if w.contains("@") || w.contains(".") { return s.contains(w) }
+        if w.contains("@") { return sameAddress(heard: w, in: s) }
+        if w.contains(".") { return s.contains(w.replacingOccurrences(of: " ", with: "")) }
         let name = s.split(separator: "<").first.map(String.init) ?? s
         let have = Set(name.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
         return w.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).allSatisfy { have.contains(String($0)) }
+    }
+}
+
+extension MailMatch {
+    /// "nova notsss at gmail dot com" → "nova notsss@gmail.com": an address as speech to text writes it.
+    static func spoken(_ w: String) -> String {
+        w.replacingOccurrences(of: #"\s+at\s+"#, with: "@", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+dot\s+"#, with: ".", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The same domain, and a name before the @ that is the same, or close enough to be a mishearing of it:
+    /// spaces dropped, a letter lost or doubled, or a part said twice. Short names must match exactly.
+    static func sameAddress(heard: String, in sender: String) -> Bool {
+        let parts = heard.split(separator: "@", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return false }
+        let keep: (String) -> String = { String($0.filter { $0.isLetter || $0.isNumber }) }
+        let domain = parts[1].replacingOccurrences(of: " ", with: ""), name = keep(parts[0])
+        let address = sender.split(separator: "<").last.map { $0.replacingOccurrences(of: ">", with: "") } ?? sender
+        let have = address.split(separator: "@", maxSplits: 1).map(String.init)
+        guard have.count == 2, have[1].trimmingCharacters(in: .whitespaces) == domain, !name.isEmpty else { return false }
+        let real = keep(have[0])
+        if real == name { return true }
+        let short = min(real.count, name.count), long = max(real.count, name.count)
+        guard short >= 6 else { return false }
+        if real.contains(name) || name.contains(real) { return true }
+        return distance(real, name) <= max(1, long / 6)
+    }
+
+    static func distance(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        var row = Array(0...b.count)
+        for i in 1...max(a.count, 1) where !a.isEmpty {
+            var prev = row[0]; row[0] = i
+            for j in stride(from: 1, through: b.count, by: 1) {
+                let cur = row[j]
+                row[j] = min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] == b[j - 1] ? 0 : 1))
+                prev = cur
+            }
+        }
+        return a.isEmpty ? b.count : row[b.count]
     }
 }
 

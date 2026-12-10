@@ -874,3 +874,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Seen: owner set three watches; the log showed one check, then nothing for 15+ minutes.
 - Cause: checks ran only inside the "quiet moment", which needs Lara put away and idle; while the owner kept talking to her, it never ran. Also the visa site was saved as a public "web" watch, though it needs sign-in.
 - Fix: watches have their own 20-second beat. Mail and web checks run whether she's open or not; only signed-in page checks wait for her to be put away and the Mac idle 2 min. The tool now says sign-in sites (visa, bank, orders) are "screen" watches. The saved visa watch was switched to screen.
+
+## Mail watch never called for an address said aloud
+- Seen: "keep an eye on mail from novanotsss@gmail.com" — the mail came, no call.
+- Cause: speech to text wrote the address as "novaot sss@gmail.com" / "NOVA NOVA NOTSSS@gmail.com", and matching wanted it exact. Also a watch firing right after Lara restarted found the phone line not up yet and fell straight back to telling on the Mac.
+- Fix: spoken addresses match the real one when the domain is the same and the name is a close mishearing (spaces, "at"/"dot", a letter lost, a part said twice; names under 6 letters must be exact). A watch with no "what" uses the owner's sentence. A fired watch waits up to 2 minutes for the phone line before telling on the Mac.
