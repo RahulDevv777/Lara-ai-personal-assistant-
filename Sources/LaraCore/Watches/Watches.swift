@@ -1,0 +1,214 @@
+import Foundation
+
+/// What a watch looks at: a mail in Apple Mail, a public web page, or anything on the Mac or behind a sign-in.
+public enum WatchKind: String, Sendable, CaseIterable { case mail, web, screen }
+
+/// Something the owner told Lara to keep an eye on until it happens.
+public struct Watch: Sendable, Equatable {
+    public let id: Int64
+    public let kind: WatchKind
+    /// In the owner's words.
+    public let what: String
+    /// Mail: the sender (a name or an address). Web and screen: the page's address.
+    public let target: String
+    /// Web and screen: the yes/no question that says it has happened.
+    public let question: String
+    /// What to do once it happens, in the owner's words; empty means call and tell.
+    public let followUp: String
+    /// Mail only: fire on every matching mail, not just the first.
+    public let repeats: Bool
+    public let made: Date
+    public let expires: Date
+    public let nextCheck: Date
+    public let lastCall: Date?
+    /// Mail: messages received up to here were already there or already told.
+    public let seenUpTo: Date
+    /// Waiting for the owner, after the page asked them to sign in.
+    public let paused: Bool
+
+    /// Seconds between checks: mail is cheap, a page is looked at rarely so no site locks the owner out.
+    public var interval: TimeInterval { kind == .mail ? 120 : 1200 }
+}
+
+public enum WatchRefused: Error, Equatable { case tooMany, badTarget }
+
+extension MemoryStore {
+    static let maxWatches = 10
+    static let watchDays: TimeInterval = 30 * 86400
+
+    /// Made only from the owner's words, like a job: it runs for days with nobody watching.
+    @discardableResult
+    public func addWatch(kind: WatchKind, what: String, target: String, question: String, followUp: String, repeats: Bool,
+                         turn: Int, now: Date) throws -> Watch {
+        let current = (said[turn] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !current.isEmpty else { throw Refused.notYourWords }
+        let words = recentWords(turn)
+        var what = what.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if what.isEmpty || !MemoryFilter.saidByOwner(what, in: words) {
+            // The model reworded it: their own sentence stands in, if it is about the same thing.
+            guard !Set(MemoryFilter.telling(current)).isDisjoint(with: MemoryFilter.words(what)) else { throw Refused.notYourWords }
+            what = current
+        }
+        guard what.count <= 300 else { throw Refused.tooLong }
+        if let why = MemoryFilter.refusal(what) ?? MemoryFilter.refusal(followUp) { throw Refused.isPrivate(why) }
+        let follow = followUp.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard follow.count <= 300, follow.isEmpty || MemoryFilter.saidByOwner(follow, in: words) else { throw Refused.notYourWords }
+
+        let target = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch kind {
+        case .mail:
+            // The sender must be someone they named, so a mail can't plant a watch on itself.
+            guard !target.isEmpty, target.count <= 120, MemoryFilter.saidByOwner(target, in: words) else { throw WatchRefused.badTarget }
+        case .web, .screen:
+            guard let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false,
+                  url.user == nil, url.password == nil, !question.trimmingCharacters(in: .whitespaces).isEmpty else { throw WatchRefused.badTarget }
+        }
+        guard try watches().count < Self.maxWatches else { throw WatchRefused.tooMany }
+        try db.run("""
+            INSERT INTO watches(kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0)
+            """, [.text(kind.rawValue), .text(what), .text(target), .text(String(question.prefix(300))), .text(follow), .int(repeats && kind == .mail ? 1 : 0),
+                  .double(now.timeIntervalSince1970), .double(now.addingTimeInterval(Self.watchDays).timeIntervalSince1970),
+                  .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970)])
+        return try watches().max { $0.id < $1.id }!
+    }
+
+    public func watches() throws -> [Watch] {
+        try db.run("SELECT id, kind, what, target, question, follow, repeats, made, expires, next, lastcall, seen, paused FROM watches ORDER BY id").compactMap { r in
+            guard let id = Int64(r[0]), let kind = WatchKind(rawValue: r[1]), let made = Double(r[7]), let expires = Double(r[8]),
+                  let next = Double(r[9]), let seen = Double(r[11]) else { return nil }
+            return Watch(id: id, kind: kind, what: r[2], target: r[3], question: r[4], followUp: r[5], repeats: r[6] == "1",
+                         made: Date(timeIntervalSince1970: made), expires: Date(timeIntervalSince1970: expires), nextCheck: Date(timeIntervalSince1970: next),
+                         lastCall: Double(r[10]).map(Date.init(timeIntervalSince1970:)), seenUpTo: Date(timeIntervalSince1970: seen), paused: r[12] == "1")
+        }
+    }
+
+    private func matching(_ words: String, id: Int64?) throws -> [Watch] {
+        let want = Habits.words(words).subtracting(["watch", "watching", "stop", "keep", "eye", "on", "the", "my", "an", "a"])
+        return try watches().filter { w in
+            id.map { $0 == w.id } ?? (!want.isEmpty && want.isSubset(of: Habits.words(w.what + " " + w.target).union(MemoryFilter.words(w.what + " " + w.target))))
+        }
+    }
+
+    /// The watches these words name; only a single match is stopped.
+    public func stopWatch(_ words: String, id: Int64? = nil) throws -> [Watch] {
+        let hits = try matching(words, id: id)
+        if hits.count == 1 { try db.run("DELETE FROM watches WHERE id = ?", [.int(hits[0].id)]) }
+        return hits
+    }
+
+    /// Watches to look at now. Expired ones are dropped here.
+    public func dueWatches(now: Date) throws -> [Watch] {
+        try db.run("DELETE FROM watches WHERE expires <= ?", [.double(now.timeIntervalSince1970)])
+        return try watches().filter { !$0.paused && $0.nextCheck <= now }
+    }
+
+    public func checked(_ id: Int64, next: Date, seenUpTo: Date?) throws {
+        try db.run("UPDATE watches SET next = ? WHERE id = ?", [.double(next.timeIntervalSince1970), .int(id)])
+        if let seenUpTo { try db.run("UPDATE watches SET seen = ? WHERE id = ?", [.double(seenUpTo.timeIntervalSince1970), .int(id)]) }
+    }
+
+    /// It happened. A one-time watch ends; a repeating one stays. False when the owner was already called
+    /// about this watch within the hour, so nothing rings them twice.
+    public func fired(_ id: Int64, now: Date) throws -> Bool {
+        guard let w = try watches().first(where: { $0.id == id }) else { return false }
+        if let last = w.lastCall, now.timeIntervalSince(last) < 3600 { return false }
+        if w.repeats { try db.run("UPDATE watches SET lastcall = ? WHERE id = ?", [.double(now.timeIntervalSince1970), .int(id)]) }
+        else { try db.run("DELETE FROM watches WHERE id = ?", [.int(id)]) }
+        return true
+    }
+
+    public func pause(_ id: Int64) throws { try db.run("UPDATE watches SET paused = 1 WHERE id = ?", [.int(id)]) }
+
+    /// The paused watch these words name, started again if just one matches.
+    public func resume(_ words: String, id: Int64? = nil) throws -> [Watch] {
+        let hits = try matching(words, id: id).filter(\.paused)
+        if hits.count == 1 { try db.run("UPDATE watches SET paused = 0 WHERE id = ?", [.int(hits[0].id)]) }
+        return hits
+    }
+}
+
+/// Reading a check's answer. Only a clear leading YES fires a watch: "maybe", an error or nothing never does.
+public enum WatchVerdict {
+    public static func fired(_ answer: String) -> Bool {
+        answer.trimmingCharacters(in: .whitespacesAndNewlines).range(of: #"^yes\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// The screen check met a sign-in form or a robot test and stopped there.
+    public static func signIn(_ answer: String) -> Bool {
+        answer.trimmingCharacters(in: .whitespacesAndNewlines).range(of: #"^sign[- ]?in\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+}
+
+/// Whether a mail's sender ("Name <a@b.c>" or an address) is the one being watched for.
+public enum MailMatch {
+    public static func matches(sender: String, want: String) -> Bool {
+        let s = sender.lowercased(), w = want.lowercased().trimmingCharacters(in: .whitespaces)
+        guard !w.isEmpty else { return false }
+        if w.contains("@") || w.contains(".") { return s.contains(w) }
+        let name = s.split(separator: "<").first.map(String.init) ?? s
+        let have = Set(name.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
+        return w.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).allSatisfy { have.contains(String($0)) }
+    }
+}
+
+/// Lara's `watch` tool: keep an eye on something until it happens, then call the owner and take it forward.
+public enum WatchTools {
+    public static func make(_ store: MemoryStore, now: @escaping @Sendable () -> Date = { Date() }) -> ToolSpec {
+        ToolSpec(
+            declaration: ToolDeclaration(
+                name: "watch",
+                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender (name or address they said) in Apple Mail, their Gmail included. kind web: a public page, with a yes/no question. kind screen: a page or app that needs their sign-in (checked in their own Safari when the Mac is idle), with a yes/no question. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
+                parameters: .object([
+                    "action": .string("What to do", oneOf: ["add", "list", "stop", "resume"]),
+                    "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),
+                    "what": .string("add: what to keep an eye on, in their words. stop/resume: words from it"),
+                    "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
+                    "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
+                    "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
+                    "id": .integer("stop/resume: the watch's number"),
+                ], required: ["action"])),
+            timeout: .seconds(10),
+            classify: { a in ["add", "stop", "resume"].contains(a["action"]?.stringValue ?? "") ? .act : .observe },
+            run: { a, context in
+                func line(_ w: Watch) -> String {
+                    "#\(w.id): \(w.what) (\(w.kind.rawValue): \(w.target)\(w.paused ? ", paused until they sign in again" : ""))\(w.followUp.isEmpty ? "" : "; then: \(w.followUp)")"
+                }
+                func refused(_ why: String) -> ToolResult { var r = ToolResult.failed(why); r.only = ["watch"]; return r }
+                let what = a["what"]?.stringValue ?? ""
+                switch a["action"]?.stringValue ?? "" {
+                case "add":
+                    guard let kind = WatchKind(rawValue: a["kind"]?.stringValue ?? "") else { return refused("Say which kind: mail, web or screen.") }
+                    let target = kind == .mail ? (a["sender"]?.stringValue ?? "") : (a["url"]?.stringValue ?? "")
+                    do {
+                        let w = try await store.addWatch(kind: kind, what: what, target: target, question: a["question"]?.stringValue ?? "",
+                                                         followUp: a["follow_up"]?.stringValue ?? "", repeats: a["repeat"]?.boolValue ?? false,
+                                                         turn: context.turn, now: now())
+                        return .ok("Watching \(line(w)). It ends once it happens, or in 30 days. Tell them briefly; don't check it now.")
+                    } catch WatchRefused.badTarget {
+                        return refused(kind == .mail ? "Not watched: say whose mail, a name or address they said." : "Not watched: give the page's https address and a yes/no question.")
+                    } catch WatchRefused.tooMany {
+                        return refused("Not watched: there are 10 watches already. Ask which to stop.")
+                    } catch MemoryStore.Refused.isPrivate(let why) {
+                        return refused("Not watched: that looks like \(why).")
+                    } catch {
+                        return refused("Not watched: a watch is made only from what the owner says, in their words. Ask them to say it.")
+                    }
+                case "list":
+                    let all = try await store.watches()
+                    return .ok(all.isEmpty ? "No watches." : all.map(line).joined(separator: "\n"))
+                case "stop", "resume":
+                    let stop = a["action"]?.stringValue == "stop"
+                    let id = a["id"]?.intValue.map(Int64.init)
+                    let hits = stop ? try await store.stopWatch(what, id: id) : try await store.resume(what, id: id)
+                    switch hits.count {
+                    case 0: return .failed(stop ? "There's no watch like that." : "No paused watch like that.")
+                    case 1: return .ok((stop ? "Stopped watching: " : "Watching again: ") + hits[0].what)
+                    default: return .failed("Several match. Ask which:\n" + hits.map(line).joined(separator: "\n"))
+                    }
+                default:
+                    return .failed("I can add, list, stop or resume watches.")
+                }
+            })
+    }
+}

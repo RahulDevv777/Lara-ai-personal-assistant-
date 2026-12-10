@@ -40,6 +40,7 @@ public actor MemoryStore {
         CREATE TABLE IF NOT EXISTS agents(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL, folder TEXT NOT NULL, state TEXT NOT NULL, line TEXT NOT NULL, at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS skills_ok(name TEXT PRIMARY KEY, hash TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS shortcuts(phrase TEXT PRIMARY KEY, steps TEXT NOT NULL, at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS watches(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, what TEXT NOT NULL, target TEXT NOT NULL, question TEXT NOT NULL, follow TEXT NOT NULL, repeats INTEGER NOT NULL, made REAL NOT NULL, expires REAL NOT NULL, next REAL NOT NULL, lastcall REAL, seen REAL NOT NULL, paused INTEGER NOT NULL);
         """)
         // Files from the first version (told facts only) gain a column; their facts stay.
         if try !db.run("PRAGMA table_info(facts)").contains(where: { $0.count > 1 && $0[1] == "source" }) {
