@@ -246,12 +246,15 @@ final class AppModel: ObservableObject {
     /// owner's Safari only when the Mac has been left alone for two minutes, and their touch stops it at once.
     private func checkWatches() async {
         guard let memory else { return }
+        await watchHousekeeping(memory)
         watchList = (try? await memory.watches()) ?? []
         // Mail and web checks are silent, so they run whether she is open or not. A signed-in page uses the screen:
         // only while she is put away, no helper runs, and the Mac has been left alone; it never holds up the others.
+        // Right after the owner says they've signed in ("go"), it is looked at at once.
         let screenFree = helper == nil && coordinator.state == .hidden && Self.idleSeconds() >= 120
+        let goFree = helper == nil && coordinator.state != .thinking && coordinator.state != .speaking
         guard !phoneOnCall, let w = try? await memory.dueWatches(now: Date()).first(where: {
-            $0.kind == .web ? !pageBusy : !watchBusy && ($0.kind != .screen || screenFree)
+            $0.kind == .web ? !pageBusy : !watchBusy && ($0.kind != .screen || screenFree || ($0.why == "go" && goFree))
         }) else { return }
         if w.kind == .web { pageBusy = true } else { watchBusy = true }
         defer { if w.kind == .web { pageBusy = false } else { watchBusy = false } }
@@ -268,8 +271,9 @@ final class AppModel: ObservableObject {
                 try? await memory.remember(w.id, seen: "told")
                 let last = all.filter { MailMatch.matches(sender: $0.sender, want: w.target) }.max { $0.received < $1.received }
                 let when = RelativeDateTimeFormatter().localizedString(for: last?.received ?? now, relativeTo: now)
-                await tellNow(last.map { "I'm watching your mail from \(w.target). The last one from them came \(when): \(MailWatch.forReading($0.subject, limit: 150).joined(separator: " ")) I'll call you when a new one comes." }
-                              ?? "I'm watching your mail from \(w.target). There's nothing from them in your recent inbox; I'll call you when something comes.")
+                let how = w.tell.contains(.call) ? "call" : "tell"
+                await firstLook(w, last.map { "I'm watching your mail from \(w.target). The last one from them came \(when): \(MailWatch.forReading($0.subject, limit: 150).joined(separator: " ")) I'll \(how) you when a new one comes." }
+                                ?? "I'm watching your mail from \(w.target). There's nothing from them in your recent inbox; I'll \(how) you when something comes.")
             }
             try? await memory.checked(w.id, next: next, seenUpTo: messages.map(\.received).max())
             guard let hit = messages.first(where: { MailMatch.matches(sender: $0.sender, want: w.target) }) else { return }
@@ -282,6 +286,7 @@ final class AppModel: ObservableObject {
             let reading = MailWatch.forReading(body)
             await watchFired(w, says: "New email from \(name): \(hit.subject). \(MailWatch.gist(body))",
                              finding: "Email from \(hit.sender), subject: \(hit.subject). \(body)",
+                             armed: true, ends: false,
                              headline: reading.isEmpty ? headline : headline + " Here it is.", reading: reading)
         case .web:
             guard let runCheck else { return await watchNote("waiting: no brain yet", w.id) }
@@ -299,7 +304,7 @@ final class AppModel: ObservableObject {
             await pageAnswered(w, r.spoken)
         case .screen:
             try? await memory.checked(w.id, next: next, seenUpTo: nil)
-            let plan = HelperPlan(task: "Open \(w.target) in Safari and read it. Do not click links or buttons, type, or sign in; scrolling is fine. If the page shows a sign-in form or a robot test, answer SIGN-IN. Otherwise: " + Self.pageAsk(w),
+            let plan = HelperPlan(task: "Open \(w.target) in Safari and read it. Do not click links or buttons, type, or sign in; scrolling is fine. If the page shows a sign-in form, asks for access or permission, or shows a robot test, answer SIGN-IN. Otherwise: " + Self.pageAsk(w),
                                   apps: ["Safari"], words: w.target)
             guard let line = await runScreenCheck(plan) else {
                 try? await memory.checked(w.id, next: Date().addingTimeInterval(60), seenUpTo: nil)   // they touched the Mac: try at the next quiet moment
@@ -307,14 +312,72 @@ final class AppModel: ObservableObject {
             }
             await watchNote("checked", w.id)
             let said = line.hasPrefix("Done. ") ? String(line.dropFirst(6)) : ""
-            if WatchVerdict.signIn(said) {
-                try? await memory.pause(w.id)
-                await watchNote("paused", w.id)
-                jobNews.append("I'm watching \(w.what), but the page wants you to sign in again. Sign in in Safari, then tell me to resume watching.")
-                return
+            if WatchVerdict.signIn(said) { return await needsSignIn(w) }
+            // It reads fine again after a sign-in: say so, and carry on.
+            if w.signIn != nil || w.why == "go" {
+                _ = try? await memory.signedIn(w.id)
+                try? await memory.clearGo(w.id)
+                await watchNote("signed in, carrying on", w.id)
+                await tellNow("Thanks, I've got it from here.")
             }
             await pageAnswered(w, said)
         }
+    }
+
+    /// Every watch beat: unanswered "keep going?" questions take their default; the sign-in ladder moves on.
+    private func watchHousekeeping(_ memory: MemoryStore) async {
+        let now = Date()
+        for (w, _) in (try? await memory.expireAnswers(now: now)) ?? [] { await watchNote("no answer, the usual", w.id) }
+        for w in (try? await memory.watches()) ?? [] {
+            guard let s = w.signIn else { continue }
+            switch SignInLadder.next(step: s.step, since: s.since, now: now) {
+            case .wait: break
+            case .remind:
+                try? await memory.signIn(w.id, step: .reminded, at: now)
+                await watchNote("sign-in asked again", w.id)
+                await tellNow("I still need you to sign in on the page I opened, for \(w.what). Once you have, tell me and I'll carry on.")
+            case .call:
+                try? await memory.signIn(w.id, step: .called, at: now)
+                await watchNote("sign-in: calling", w.id)
+                let id = w.id
+                let opening = PhoneTool.shortOpening("Lara here. To keep watching \(w.what), I need you to sign in on the page I left open on your Mac. Once you have, tell me and I'll carry on.", limit: 300)
+                let placed = await phone?.callOwner(opening: opening, done: { [weak self] outcome in
+                    Task { @MainActor in await self?.signInCallEnded(id, outcome) }
+                }) ?? false
+                if !placed { await signInCallEnded(id, .missed) }
+            }
+        }
+    }
+
+    private func signInCallEnded(_ id: Int64, _ outcome: CallOutcome) async {
+        guard let memory else { return }
+        if outcome == .missed {
+            // Nobody came: only this job waits, with a note on the Dashboard; everything else goes on as usual.
+            try? await memory.signIn(id, step: .paused, at: Date())
+            await watchNote("paused: waiting for sign-in", id)
+        } else {
+            try? await memory.signIn(id, step: .replied, at: Date())
+        }
+        watchList = (try? await memory.watches()) ?? []
+    }
+
+    /// A page wants a sign-in, access or a robot check: open it in front and ask, once (the ladder takes it from there).
+    private func needsSignIn(_ w: Watch) async {
+        guard let memory, (try? await memory.signIn(w.id, step: .asked, at: Date())) == true else { return }
+        await watchNote("sign-in asked", w.id)
+        if let url = URL(string: w.target) {
+            let safari = URL(fileURLWithPath: "/Applications/Safari.app")
+            _ = try? await NSWorkspace.shared.open([url], withApplicationAt: safari, configuration: NSWorkspace.OpenConfiguration())
+        }
+        await tellNow("To keep watching \(w.what), I need you to sign in or give access on the page I just opened. Once you have, tell me and I'll take it from there.")
+        brain.note("watch \(w.id) (\(w.what)) needs the owner to sign in on the page you opened in Safari. When they say they're doing it, use the watch tool: action signing_in, id \(w.id). When they say they've done it, action done, id \(w.id).")
+        watchList = (try? await memory.watches()) ?? []
+    }
+
+    /// The first look, on the channels asked for. Nothing to report yet doesn't ring a call-only watch: it stays on the Dashboard.
+    private func firstLook(_ w: Watch, _ line: String) async {
+        if WatchRoute.channels(w.tell, firstLook: true, mode: w.mode).contains(.mac) { await tellNow(line) }
+        else { await watchNote("first look kept on the dashboard", w.id) }
     }
 
     /// The answer, or nil once the time is up; the late answer is let go (and told to stop).
@@ -327,9 +390,12 @@ final class AppModel: ObservableObject {
         return v
     }
 
-    /// What a page check asks. A "new things" watch is shown what the page had last time.
+    /// What a page check asks. A "new things" watch is shown what the page had last time; "every" and "once" ask for the status.
     private static func pageAsk(_ w: Watch) -> String {
-        guard w.onlyNew else { return "Answer YES or NO first to: \(w.question) Then one short sentence quoting what the page says." }
+        if w.mode == .every || w.mode == .once {
+            return "In one or two short sentences, say what the page shows now about: \(w.question) Give figures exactly as shown. If the page can't be read, say UNREADABLE."
+        }
+        guard w.onlyNew || w.mode == .new else { return "Answer YES or NO first to: \(w.question) Then one short sentence quoting what the page says." }
         let last = w.lastSeen.isEmpty ? "nothing yet: this is the first look, so answer SAME" : "«\(w.lastSeen)»"
         return """
             Your whole answer must be in this form, nothing else: NEW: <what is new> SEEN: <list>, or SAME SEEN: <list>. Use NEW: and one short sentence saying what is new, if the page now shows something about \
@@ -347,41 +413,80 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        let o = WatchCheck.decide(onlyNew: w.onlyNew, last: w.lastSeen, answer: answer)
-        if let seen = o.remember { try? await memory?.remember(w.id, seen: seen) }
-        // First look: tell them what the page shows now, and what will ring.
-        if w.lastSeen.isEmpty, !o.fire, let now = WatchCheck.summary(answer) {
-            if !w.onlyNew { try? await memory?.remember(w.id, seen: now) }
-            await tellNow("I'm watching \(w.what). Right now: \(now). I'll call you when \(w.onlyNew ? "something new appears there" : "that changes").")
+        let how = w.tell.contains(.call) ? "call" : "tell"
+        switch w.mode {
+        case .every, .once:
+            guard let now = WatchCheck.summary(answer) else { return }
+            let r = WatchRoute.report(mode: w.mode, armed: w.armed, verdictYes: false, isNew: false)
+            await watchFired(w, says: now, finding: answer, armed: r.armed, ends: r.ends)
+        case .when:
+            let yes = WatchVerdict.fired(answer)
+            let r = WatchRoute.report(mode: .when, armed: w.armed, verdictYes: yes, isNew: false)
+            if w.lastSeen.isEmpty, !r.report, let now = WatchCheck.summary(answer) {
+                try? await memory?.remember(w.id, seen: now)
+                await firstLook(w, "I'm watching \(w.what). Right now: \(now). I'll \(how) you when that changes.")
+            }
+            if r.armed != w.armed, !r.report { try? await memory?.arm(w.id, r.armed) }
+            guard r.report else { return }
+            let first = answer.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").first.map(String.init) ?? answer
+            let says = first.replacingOccurrences(of: #"^\W*(yes|new)\b\W*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            await watchFired(w, says: says, finding: answer, armed: r.armed, ends: false)
+        case .new:
+            let o = WatchCheck.decide(onlyNew: true, last: w.lastSeen, answer: answer)
+            if let seen = o.remember { try? await memory?.remember(w.id, seen: seen) }
+            if w.lastSeen.isEmpty, !o.fire, let now = WatchCheck.summary(answer) {
+                await firstLook(w, "I'm watching \(w.what). Right now: \(now). I'll \(how) you when something new appears there.")
+            }
+            guard o.fire else { return }
+            let first = answer.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").first.map(String.init) ?? answer
+            let says = first.replacingOccurrences(of: #"^\W*(yes|new)\b\W*"#, with: "", options: [.regularExpression, .caseInsensitive])
+                .components(separatedBy: "SEEN:").first?.trimmingCharacters(in: .whitespaces) ?? first
+            await watchFired(w, says: says, finding: answer, armed: true, ends: false)
         }
-        guard o.fire else { return }
-        let first = answer.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").first.map(String.init) ?? answer
-        let says = first.replacingOccurrences(of: #"^\W*(yes|new)\b\W*"#, with: "", options: [.regularExpression, .caseInsensitive])
-        await watchFired(w, says: says, finding: answer)
     }
 
-    /// It happened: one call (or news on the Mac), then the owner's follow-up.
+    /// A report: only on the channels the owner asked for, then "keep going?" from the second report on, then the follow-up.
     /// `headline` and `reading`: for a mail, the call opens with who and the subject and then reads the mail itself.
-    private func watchFired(_ w: Watch, says: String, finding: String, headline: String? = nil, reading: [String] = []) async {
+    private func watchFired(_ w: Watch, says: String, finding: String, armed: Bool, ends: Bool, headline: String? = nil, reading: [String] = []) async {
         guard let memory else { return }
-        guard (try? await memory.fired(w.id, now: Date())) == true else {
-            // Rang about this a moment ago: this one is told on the Mac rather than lost.
-            if w.repeats { jobNews.append("Also about \(w.what): \(says)"); await watchNote("told on the Mac", w.id) }
-            return
+        let now = Date()
+        let channels = WatchRoute.channels(w.tell, firstLook: false, mode: w.mode)
+        // Rang about this a moment ago (mail comes more often than a call may): told on the Mac only if they asked for the Mac.
+        // (Pages are spaced by their own interval, so only mail is held back here.)
+        if w.kind == .mail, let last = w.lastCall, now.timeIntervalSince(last) < MemoryStore.callGap {
+            if channels.contains(.mac) { jobNews.append("Also about \(w.what): \(says)") }
+            return await watchNote(channels.contains(.mac) ? "told on the Mac" : "kept on the dashboard", w.id)
         }
+        try? await memory.reported(w.id, armed: armed, ends: ends, now: now)
         await watchNote("fired", w.id)
         watchList = (try? await memory.watches()) ?? []
+        let asks = !ends && WatchRoute.asks(mode: w.mode, reportNumber: w.reports + 1)
         let then = w.followUp.isEmpty ? "" : " I'm on it: \(w.followUp)."
         let opening = headline.map { PhoneTool.shortOpening($0 + then, limit: 300) } ?? PhoneTool.shortOpening("Lara here, about \(w.what). \(says)\(then)", limit: 300)
-        var called = false
-        // The line may still be coming up (just after she starts, or the network came back): wait up to two minutes for it.
-        for attempt in 0..<12 {
-            if let phone { called = await phone.callOwner(opening: opening, reading: reading) }
-            if called || phoneOnCall { break }
-            if attempt < 11 { try? await Task.sleep(for: .seconds(10)) }
+        if channels.contains(.mac) {
+            // With a call too, the question is asked on the call; on the Mac alone, it is asked here and waits ten minutes.
+            let ask = asks && !channels.contains(.call)
+            await tellNow((headline == nil ? opening.replacingOccurrences(of: "Lara here, ", with: "") : "About \(w.what): \(says)") + (ask ? " " + WatchAsk.macQuestion : ""))
+            if ask {
+                try? await memory.asked(w.id, at: now)
+                brain.note("you just told the owner about watch \(w.id) (\(w.what)) and asked whether to keep checking. If they answer, use the watch tool: action answer, id \(w.id), keep true or false.")
+            }
+            await watchNote("told on the Mac", w.id)
         }
-        await watchNote(called ? "call placed" : "told on the Mac", w.id)
-        if !called { jobNews.append(headline == nil ? opening.replacingOccurrences(of: "Lara here, ", with: "") : "About \(w.what): \(says)") }
+        if channels.contains(.call) {
+            let id = w.id, mode = w.mode
+            let done: @Sendable (CallOutcome) -> Void = { [weak self] outcome in Task { @MainActor in await self?.watchCallEnded(id, mode: mode, outcome) } }
+            var placed = false
+            // The line may still be coming up (just after she starts, or the network came back): wait up to two minutes for it.
+            for attempt in 0..<12 {
+                if let phone { placed = await phone.callOwner(opening: opening, reading: reading, ask: asks ? WatchAsk.question : nil,
+                                                              defaultAnswer: WatchAsk.default(for: mode), everyMinutes: Int(w.interval / 60), done: done) }
+                if placed || phoneOnCall { break }
+                if attempt < 11 { try? await Task.sleep(for: .seconds(10)) }
+            }
+            await watchNote(placed ? "call placed" : "call not placed", w.id)
+            if !placed { await watchCallEnded(id, mode: mode, .missed) }
+        }
         guard !w.followUp.isEmpty else { return }
         if w.kind == .screen {
             startHelper(HelperPlan(task: "\(w.followUp). The page: \(w.target). Fill in what you can, but stop before any robot test, password, payment, or final confirm or book button, and say it is ready for them.",
@@ -389,6 +494,20 @@ final class AppModel: ObservableObject {
         } else {
             _ = try? await agents?.startForWatch(followUp: w.followUp, finding: finding)
         }
+    }
+
+    /// A watch call ended. Missed: counted (three in a row pause it), with nothing said on the Mac. Picked up: their answer.
+    private func watchCallEnded(_ id: Int64, mode: WatchMode, _ outcome: CallOutcome) async {
+        guard let memory else { return }
+        switch outcome {
+        case .missed:
+            let paused = (try? await memory.callResult(id, pickedUp: false)) ?? false
+            await watchNote(paused ? "paused: missed calls" : "call missed", id)
+        case .pickedUp(let a):
+            _ = try? await memory.callResult(id, pickedUp: true)
+            if let a { _ = try? await memory.answer(id, keep: a == .keep); await watchNote(a == .keep ? "keep going" : "stopped by the owner", id) }
+        }
+        watchList = (try? await memory.watches()) ?? []
     }
 
     /// The helper, quietly: no start line, since nobody is at the Mac. Nil when the owner's touch stopped it.

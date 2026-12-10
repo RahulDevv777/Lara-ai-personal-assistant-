@@ -5,6 +5,9 @@ public enum WatchAnswer: String, Sendable, Equatable { case keep, stop }
 /// "Is that enough, or should I keep checking?" and reading the owner's answer, in code.
 public enum WatchAsk {
     public static let question = "Is that enough, or should I keep checking?"
+    /// On the Mac a bare "stop" or "that's enough" only stops her talking (the locked listener), so the question
+    /// invites an answer that reaches her: "keep going" or "stop watching".
+    public static let macQuestion = "Should I keep checking, or stop watching it?"
     public static let again = "Sorry, should I keep checking, or stop?"
 
     private static let keeps = ["keep going", "keep checking", "keep looking", "keep watching", "keep an eye", "look again", "carry on",

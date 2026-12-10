@@ -344,3 +344,51 @@ private func page(_ m: MemoryStore, _ words: String, kind: WatchKind = .web, url
     #expect(ws.map(\.mode) == [.new, .when, .new])
     #expect(ws.allSatisfy { $0.tell == .call && $0.armed && $0.missed == 0 && $0.reports == 0 && $0.why.isEmpty })
 }
+
+@Test func theToolTakesModeAndChannel() async throws {
+    let m = try store()
+    let tool = WatchTools.make(m, now: { t0 })
+    await m.heard("after 5 minutes call me with the bitcoin price", turn: 1)
+    let ctx = ToolContext(turn: 1, callID: "c")
+    let r = try await tool.run(args(#"{"action":"add","kind":"web","what":"after 5 minutes call me with the bitcoin price","url":"https://example.com/btc","question":"the bitcoin price","mode":"once","tell":"call","after_minutes":5}"#), ctx)
+    #expect(r.status == .ok)
+    let w = try await m.watches()[0]
+    #expect(w.mode == .once && w.tell == .call && w.nextCheck == t0.addingTimeInterval(300))
+    await m.heard("watch the gold price", turn: 2)
+    _ = try await tool.run(args(#"{"action":"add","kind":"web","what":"watch the gold price","url":"https://example.com/gold","question":"the gold price"}"#), ToolContext(turn: 2, callID: "d"))
+    let g = try await m.watches()[1]
+    #expect(g.tell == .mac && g.interval == 300)
+}
+
+@Test func answerKeepsOrStopsTheWatchBeingAsked() async throws {
+    let m = try store()
+    let tool = WatchTools.make(m, now: { t0 })
+    await m.heard("every 5 minutes tell me the gold price", turn: 1)
+    _ = try await tool.run(args(#"{"action":"add","kind":"web","what":"every 5 minutes tell me the gold price","url":"https://example.com/gold","question":"gold price","mode":"every"}"#), ToolContext(turn: 1, callID: "c"))
+    let w = try await m.watches()[0]
+    try await m.asked(w.id, at: t0)
+    let keep = try await tool.run(args(#"{"action":"answer","keep":true}"#), ToolContext(turn: 2, callID: "d"))
+    #expect(keep.status == .ok && keep.text.contains("keep"))
+    #expect(try await m.watches()[0].asking == nil)
+    try await m.asked(w.id, at: t0)
+    let stop = try await tool.run(args(#"{"action":"answer","keep":false}"#), ToolContext(turn: 3, callID: "e"))
+    #expect(stop.status == .ok)
+    #expect(try await m.watches().isEmpty)
+}
+
+@Test func doneResumesASignInWatch() async throws {
+    let m = try store()
+    let tool = WatchTools.make(m, now: { t0 })
+    await m.heard("watch my bus page and call me when it is near", turn: 1)
+    let w = try await m.addWatch(kind: .screen, what: "watch my bus page and call me when it is near", target: "https://example.com/bus", question: "near?",
+                                 followUp: "", repeats: false, tell: .call, turn: 1, now: t0)
+    _ = try await m.signIn(w.id, step: .asked, at: t0)
+    let doing = try await tool.run(args(#"{"action":"signing_in"}"#), ToolContext(turn: 2, callID: "d"))
+    #expect(doing.status == .ok)
+    let replied = try await m.watches()[0].signIn?.step
+    #expect(replied == .replied)
+    let done = try await tool.run(args(#"{"action":"done"}"#), ToolContext(turn: 3, callID: "e"))
+    #expect(done.status == .ok)
+    let after = try await m.watches()[0]
+    #expect(after.signIn == nil && after.why == "go" && !after.paused)
+}

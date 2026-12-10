@@ -352,23 +352,27 @@ public enum WatchTools {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "watch",
-                description: "Keep an eye on something for days until it happens, then call the owner and do the follow-up. kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: only a public page anyone can read without signing in, with a yes/no question. kind screen: anything that needs their sign-in or an app (visa or other appointment sites, bank, orders, accounts), read in their own Safari when the Mac is idle, with a yes/no question; when unsure, use screen. For news, posts or anything that keeps changing (any new visa news, a new date), set only_new true: it rings only for what wasn't there before. For a price or number they want to hear about whenever it moves, also only_new true. If they say how often (every 5 minutes), give every_minutes. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens, e.g. open it and book it; empty means just call and tell), repeat true for every mail. list: their watches. stop: words from it, or id. resume: a watch paused because the page asked them to sign in.",
+                description: "Keep an eye on anything until it happens, then report it. Read from what the owner means, not exact words. mode: once = check one time after a delay and report the status ('after 5 minutes tell me the Bitcoin price'; give after_minutes); every = report the status at every check ('every 5 minutes tell me the gold price'); when = report only once a condition is true ('call me if Bitcoin goes below 46,000', 'when a slot opens'); new = report only what is new or changed ('call me for any new AI model news', 'if the gold price changes'). tell: call if they asked to be called ('call me'), mac if they said tell me or didn't say how, both if they asked for both. every_minutes only if they said how often (default 5). kind mail: a new email from a sender in Apple Mail, their Gmail included; for an email address, get it from type_box first and use what they typed. kind web: a public page anyone can read without signing in. kind screen: anything that needs their sign-in or an app (bus or order tracking, bookings, bank, accounts, appointment sites), read in their own Safari; when unsure, use screen. Each question is its own watch, even on the same page. add: what in their words, follow_up in their words (what to do once it happens; empty means just report). list: their watches. stop: words from it, or id. resume: a paused watch. answer: their reply to 'Is that enough, or should I keep checking?' (keep true for keep going, false for that's enough). signing_in: they said they are signing in or giving access now. done: they said they've signed in or given access.",
                 parameters: .object([
-                    "action": .string("What to do", oneOf: ["add", "list", "stop", "resume"]),
+                    "action": .string("What to do", oneOf: ["add", "list", "stop", "resume", "answer", "signing_in", "done"]),
+                    "mode": .string("add: once, every, when or new", oneOf: WatchMode.allCases.map(\.rawValue)),
+                    "tell": .string("add: call, mac or both", oneOf: ["call", "mac", "both"]),
+                    "after_minutes": .number("add, once: minutes from now to look"),
+                    "keep": .boolean("answer: true keep checking, false stop"),
                     "kind": .string("add: mail, web or screen", oneOf: WatchKind.allCases.map(\.rawValue)),
                     "what": .string("add: what to keep an eye on, in their words. stop/resume: words from it"),
                     "sender": .string("add, mail: who the mail is from"), "url": .string("add, web/screen: the page's address, https"),
                     "question": .string("add, web/screen: yes/no question that is yes once it has happened"),
                     "follow_up": .string("add: what to do once it happens, in their words"), "repeat": .boolean("add, mail: every matching mail"),
-                    "every_minutes": .number("add, web: how often to look, if they said (at least 5; default 20)"),
+                    "every_minutes": .number("add: how often to look, only if they said (at least 5; default 5)"),
                     "only_new": .boolean("add, web/screen: true (the default) rings only for what is new there since it was first looked at: news, posts, dates, changes. false only for a condition that should ring as soon as it is true, e.g. a slot is open or a price is below a number"),
                     "id": .integer("stop/resume: the watch's number"),
                 ], required: ["action"])),
             timeout: .seconds(10),
-            classify: { a in ["add", "stop", "resume"].contains(a["action"]?.stringValue ?? "") ? .act : .observe },
+            classify: { a in ["add", "stop", "resume", "answer", "signing_in", "done"].contains(a["action"]?.stringValue ?? "") ? .act : .observe },
             run: { a, context in
                 func line(_ w: Watch) -> String {
-                    "#\(w.id): \(w.what) (\(w.kind.rawValue): \(w.target)\(w.paused ? ", paused until they sign in again" : ""))\(w.followUp.isEmpty ? "" : "; then: \(w.followUp)")"
+                    "#\(w.id): \(w.what) (\(w.kind.rawValue): \(w.target); \(w.mode.rawValue); \(w.tell.text)\(w.paused ? ", paused" : ""))\(w.followUp.isEmpty ? "" : "; then: \(w.followUp)")"
                 }
                 func refused(_ why: String) -> ToolResult { var r = ToolResult.failed(why); r.only = ["watch"]; return r }
                 let what = a["what"]?.stringValue ?? ""
@@ -380,8 +384,10 @@ public enum WatchTools {
                         let w = try await store.addWatch(kind: kind, what: what, target: target, question: a["question"]?.stringValue ?? "",
                                                          followUp: a["follow_up"]?.stringValue ?? "", repeats: a["repeat"]?.boolValue ?? false,
                                                          onlyNew: a["only_new"]?.boolValue ?? (kind != .mail), everyMinutes: a["every_minutes"]?.doubleValue,
+                                                         mode: (a["mode"]?.stringValue).flatMap(WatchMode.init(rawValue:)),
+                                                         tell: WatchTell(text: a["tell"]?.stringValue ?? "mac"), afterMinutes: a["after_minutes"]?.doubleValue,
                                                          turn: context.turn, now: now())
-                        return .ok("Watching \(line(w)). It ends once it happens, or in 30 days. Tell them briefly; don't check it now.")
+                        return .ok("Watching \(line(w)). Tell them briefly how you'll report and how often; don't check it now.")
                     } catch WatchRefused.badTarget {
                         return refused(kind == .mail ? "Not watched: say whose mail, a name or address they said." : "Not watched: give the page's https address and a yes/no question.")
                     } catch WatchRefused.tooMany {
@@ -403,8 +409,20 @@ public enum WatchTools {
                     case 1: return .ok((stop ? "Stopped watching: " : "Watching again: ") + hits[0].what)
                     default: return .failed("Several match. Ask which:\n" + hits.map(line).joined(separator: "\n"))
                     }
+                case "answer":
+                    let keep = a["keep"]?.boolValue ?? true
+                    guard let w = try await store.answer(a["id"]?.intValue.map(Int64.init), keep: keep) else { return .failed("No watch is waiting for an answer.") }
+                    return .ok(keep ? "They want you to keep checking: \(w.what). Say briefly that you'll keep checking." : "Stopped watching: \(w.what)")
+                case "signing_in":
+                    let waiting = try await store.watches().filter { $0.signIn != nil }
+                    guard let w = a["id"]?.intValue.flatMap({ i in waiting.first { $0.id == Int64(i) } }) ?? waiting.first else { return .failed("No watch is waiting for a sign-in.") }
+                    try await store.signIn(w.id, step: .replied, at: now())
+                    return .ok("Waiting for them to sign in for: \(w.what). Tell them to say done when they have.")
+                case "done":
+                    guard let w = try await store.signedIn(a["id"]?.intValue.map(Int64.init)) else { return .failed("No watch is waiting for a sign-in.") }
+                    return .ok("They've signed in; you'll look at the page for \(w.what) now and carry on. Say so briefly.")
                 default:
-                    return .failed("I can add, list, stop or resume watches.")
+                    return .failed("I can add, list, stop, resume or answer watches.")
                 }
             })
     }

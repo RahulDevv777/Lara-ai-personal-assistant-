@@ -55,7 +55,8 @@ extension MemoryStore {
     public func signedIn(_ id: Int64?) throws -> Watch? {
         let waiting = try watches().filter { $0.signIn != nil }
         guard let w = id.map({ i in waiting.first { $0.id == i } }) ?? waiting.min(by: { $0.signIn!.since < $1.signIn!.since }) else { return nil }
-        try db.run("UPDATE watches SET why = '', paused = 0, next = 0 WHERE id = ?", [.int(w.id)])
+        // "go": looked at once, without waiting for the Mac to be left alone.
+        try db.run("UPDATE watches SET why = 'go', paused = 0, next = 0 WHERE id = ?", [.int(w.id)])
         return w
     }
 
@@ -106,4 +107,9 @@ extension MemoryStore {
         try db.run("UPDATE watches SET paused = 1, why = 'missed' WHERE id = ?", [.int(id)])
         return true
     }
+}
+
+extension MemoryStore {
+    /// The look right after a sign-in is done: back to normal.
+    public func clearGo(_ id: Int64) throws { try db.run("UPDATE watches SET why = '' WHERE id = ? AND why = 'go'", [.int(id)]) }
 }

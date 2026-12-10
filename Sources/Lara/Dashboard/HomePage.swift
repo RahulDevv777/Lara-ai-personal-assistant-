@@ -49,8 +49,8 @@ struct HomePage: View {
                                         Image(systemName: w.kind == .mail ? "envelope" : w.kind == .web ? "globe" : "macwindow")
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(w.what)
-                                            Text(w.paused ? "Paused: sign in again, then tell her to resume" : w.followUp.isEmpty ? "Then: call you" : "Then: \(w.followUp)")
-                                                .font(.caption).foregroundStyle(w.paused ? .orange : .secondary)
+                                            Text(Self.caption(w))
+                                                .font(.caption).foregroundStyle(w.paused || w.signIn != nil || w.missed > 0 ? .orange : .secondary)
                                         }
                                         Spacer()
                                         Button("Stop") { model.stopWatch(w.id) }
@@ -152,5 +152,33 @@ struct HistoryList: View {
     }
     private func word(_ r: HistoryRow) -> String {
         switch r.result { case .worked: "Worked"; case .failed: "Didn't work"; case .notSure: "Not sure"; case .note: "" }
+    }
+}
+
+
+extension HomePage {
+    /// One line under a watch: how often, what kind, how she reports, and anything waiting on the owner.
+    static func caption(_ w: Watch) -> String {
+        if let s = w.signIn {
+            switch s.step {
+            case .paused: return "Paused: sign in on the page, then tell her \"done\""
+            case .replied: return "Waiting for you to sign in"
+            default: return "Needs you to sign in on the page she opened"
+            }
+        }
+        if w.paused { return w.why == "missed" ? "Paused after 3 missed calls: tell her to resume" : "Paused: tell her to resume" }
+        let minutes = Int(w.interval / 60)
+        let kind: String
+        switch w.mode {
+        case .once: kind = "once, then done"
+        case .every: kind = "every \(minutes) min"
+        case .when: kind = "every \(minutes) min, when it happens"
+        case .new: kind = "every \(minutes) min, only new things"
+        }
+        let how = w.tell == [.call, .mac] ? "calls you and tells you on the Mac" : w.tell.contains(.call) ? "calls you" : "tells you on the Mac"
+        var line = "\(kind) · \(how)"
+        if w.missed > 0 { line += " · \(w.missed) missed call\(w.missed == 1 ? "" : "s")" }
+        if !w.followUp.isEmpty { line += " · then: \(w.followUp)" }
+        return line
     }
 }
