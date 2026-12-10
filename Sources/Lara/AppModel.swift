@@ -234,7 +234,8 @@ final class AppModel: ObservableObject {
         guard let memory else { return }
         watchList = (try? await memory.watches()) ?? []
         guard !watchBusy, helper == nil, coordinator.state == .hidden, !phoneOnCall,
-              let w = try? await memory.dueWatches(now: Date()).first else { return }
+              // A signed-in page waits for the Mac to be left alone; it must not hold up the others meanwhile.
+              let w = try? await memory.dueWatches(now: Date()).first(where: { $0.kind != .screen || Self.idleSeconds() >= 120 }) else { return }
         watchBusy = true
         defer { watchBusy = false }
         let now = Date(), next = now.addingTimeInterval(w.interval)
@@ -259,7 +260,6 @@ final class AppModel: ObservableObject {
             guard r.completed, WatchVerdict.fired(r.spoken) else { return }
             await watchFired(w, says: Self.afterYes(r.spoken), finding: r.spoken)
         case .screen:
-            guard Self.idleSeconds() >= 120 else { return }   // stays due until the Mac is left alone
             try? await memory.checked(w.id, next: next, seenUpTo: nil)
             let plan = HelperPlan(task: "Open \(w.target) in Safari and read it. Do not click links or buttons, type, or sign in; scrolling is fine. If the page shows a sign-in form or a robot test, answer SIGN-IN. Otherwise answer YES or NO first to: \(w.question) Then one short sentence quoting what the page says.",
                                   apps: ["Safari"], words: w.target)
