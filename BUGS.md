@@ -1008,3 +1008,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - First live try (23:56): the watch tool had no field for the app's name, so the add was refused and she fell back to
   WhatsApp Web in Safari (opened in front, asked to sign in). Fix: an `app` field; the refusal says to give the app's
   name; the description says never use the web version of an app on the Mac. Test: theToolMakesAnAppWatchFromTheAppsName.
+- Second live try (00:39): the WhatsApp watch worked (checked in the app, count said every 30 s, WhatsApp stayed
+  minimized) but the first read took about 1 min 45 s and froze Lara for about 35 s: the window was walked on the main
+  thread. Fix: the read runs off the main thread.

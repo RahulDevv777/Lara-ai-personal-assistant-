@@ -400,9 +400,13 @@ final class AppModel: ObservableObject {
         guard let runCheck else { return await watchNote("waiting: no brain yet", w.id) }
         let text: String
         do {
-            let win = try await MacDriver().window(w.target)
-            let r = UITree.controls(from: win.root)
-            text = String(UITree.describe(r.controls, text: r.text, truncated: r.truncated).prefix(6000))
+            // Read off the main thread: a big window can take a while, and Lara must never freeze for it.
+            let target = w.target
+            text = try await Task.detached(priority: .utility) { () async throws -> String in
+                let win = try await MacDriver().window(target)
+                let r = UITree.controls(from: win.root)
+                return String(UITree.describe(r.controls, text: r.text, truncated: r.truncated).prefix(6000))
+            }.value
         } catch {
             await watchNote("app not readable", w.id)
             return await checkTrouble(w)
