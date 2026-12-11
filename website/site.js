@@ -29,7 +29,7 @@
   window.addEventListener('resize', onScroll);
 
   // Things appear as they come into view.
-  $$('.film .wrap > *, .how-right > *, .can .wrap > *, .looks .wrap > *, .reach-grid > div, .safe .wrap > *, .dl .wrap > *, .setup .wrap > *, .guide li, .tile, .look, .two > div').forEach(function (e) { e.classList.add('rv'); });
+  $$('.movie .wrap > *, .movie-frame, .film .wrap > *, .how-right > *, .can .wrap > *, .looks .wrap > *, .reach-grid > div, .safe .wrap > *, .dl .wrap > *, .setup .wrap > *, .guide li, .tile, .look, .two > div').forEach(function (e) { e.classList.add('rv'); });
   var rv = $$('.rv');
   if ('IntersectionObserver' in window && !reduce) {
     var io = new IntersectionObserver(function (es) {

@@ -1,7 +1,7 @@
-# Lara capabilities film soundtrack: 100 BPM, A minor, 64.8 s (108 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
+# Lara capabilities film soundtrack: 80 BPM, A minor, 81 s (108 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
 # all on one beat grid counted from frame 0.
 import numpy as np, wave
-SR, BPM, DUR = 44100, 100, 64.8
+SR, BPM, DUR = 44100, 80, 81.0
 BEAT = 60 / BPM
 N = int(SR * DUR)
 t = np.arange(N) / SR
@@ -68,7 +68,7 @@ def bell(m, at, gain):
     n = int(1.8 * SR); t2 = np.arange(n) / SR
     s = sum(a * np.sin(2 * np.pi * note(m) * h * t2) for h, a in ((1, 1), (2.01, .4), (3.02, .15))) * np.exp(-t2 * 3)
     put(s, at, gain=gain)
-w0 = 1.55 / BEAT
+w0 = 1.55 * 1.25 / BEAT
 bell(81, w0 * BEAT, .12); bell(88, w0 * BEAT + .02, .06)
 cuts = [8, 16, 24, 32, 40, 52, 60, 68, 76, 84, 92, 100]
 for cut in cuts:

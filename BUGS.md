@@ -1093,3 +1093,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   (media/lara-film.mp4, source in docs/design/film/film.html) in the old site's style, a live pencil-board tile with
   Caveman/Intermediate/Pro, "Keeps watch and calls you" and "Orders food" tiles, and the real list of connections.
   Not published: push only on "push it".
+- Website/film follow-up (owner: "a little faster, reduce speed"; check everything): film slowed 25% (81 s, music 80 BPM).
+  Fixed: heading said "one minute"; Safety list said she asks before "Paying" while the food tile says she never pays
+  (now "Placing an order or buying"); the watch tile now says the phone call needs her phone line; the film section
+  now fades in like the others; play button moved off the poster title; file version tags so browsers load new copies.
+  Orb left as it is (owner: "leave the orb").

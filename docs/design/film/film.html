@@ -371,8 +371,10 @@ let built = -1, woke = false;
 
 function stateAt(sc, lt) { let a = ['idle', -1]; for (const [t, act, st] of sc.acts) if (lt >= t) a = [act, st]; return a; }
 
-window.frame = function (t) {
-  window.__vt = t;
+const SLOW = 1.25;                 // everything plays 25% slower than it was first timed
+window.frame = function (real) {
+  window.__vt = real;
+  const t = real / SLOW;
   let i = 0; while (i < scenes.length - 1 && t >= starts[i + 1]) i++;
   const lt = t - starts[i], sc = scenes[i];
   if (built !== i) { $('desk').innerHTML = ''; sc.build(); built = i; }
@@ -397,7 +399,7 @@ window.frame = function (t) {
   const [act, st] = stateAt(sc, lt);
   if (!woke && t >= 1.55) { orb.wake(); woke = true; }
   if (woke) orb.setActivity(act);
-  orb.level = act === 'listening' ? .3 + .35 * Math.abs(Math.sin(t * 9)) : act === 'speaking' ? .35 + .35 * Math.abs(Math.sin(t * 7.3)) * Math.abs(Math.sin(t * 2.1 + 1)) : 0;
+  orb.level = act === 'listening' ? .3 + .35 * Math.abs(Math.sin(real * 9)) : act === 'speaking' ? .35 + .35 * Math.abs(Math.sin(real * 7.3)) * Math.abs(Math.sin(real * 2.1 + 1)) : 0;
   $('mic').style.opacity = act === 'listening' ? 1 : 0;
   const sk = i === 0 || i === scenes.length - 1 ? 0 : vis(lt, .05, sc.len, .4, .3);
   $('stages').style.opacity = sk;
@@ -409,7 +411,7 @@ window.frame = function (t) {
   const ob = $('orbbox');
   ob.style.transform = `translate(${(960 - 1764) * ok}px, ${(390 - 932) * ok}px) scale(${1 + .6 * ok})`;
   ob.style.opacity = ease(t / .8);
-  orb.renderAt(t);
+  orb.renderAt(real);
 
   // Outro words
   place($('o1'), vis(t, end + .9, TOTAL + 1, .6), { y: 20, s: 1 });
@@ -417,7 +419,7 @@ window.frame = function (t) {
   place($('o3'), vis(t, end + 1.7, TOTAL + 1, .6), { y: 20, s: 1 });
   return true;
 };
-window.TOTAL = TOTAL;
+window.TOTAL = TOTAL * SLOW;
 window.ready = document.fonts.ready.then(() => true);
 </script>
 </body></html>

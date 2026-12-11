@@ -652,3 +652,9 @@ h2 { margin-bottom: 16px; }
 
 /* The orb as on the Mac: no rings around her, only the little dots that circle her */
 .hero-orb .orbit ellipse { stroke: none; }
+/* Play button: a pill in the corner, clear of the picture */
+.movie-play { left: 28px; top: auto; bottom: 26px; width: auto; height: auto; margin: 0; padding: 13px 22px 13px 18px; border-radius: 999px; gap: 10px; display: flex; align-items: center; font: 500 16px var(--font); background: #f6f5fb; color: #0b0b12; border: 0; box-shadow: 0 14px 40px rgba(0,0,0,.4); }
+.movie-play svg { margin-left: 0; }
+.movie-play span { color: #6b6890; font-weight: 400; font-size: 14px; }
+.movie-play:hover { transform: translateY(-2px); background: #fff; }
+@media (max-width: 560px) { .movie-play { left: 12px; bottom: 12px; padding: 9px 14px 9px 12px; font-size: 14px; } .movie-play span { display: none; } }
