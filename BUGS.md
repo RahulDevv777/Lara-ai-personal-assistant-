@@ -1080,3 +1080,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   UPI + QR on place_food_order, refuses cash, opens only a swiggy.com/.in payment page, asks yes before placing or
   confirming, hides delete_address. Swiggy stays offered for 8 requests after it is named (others: 2). Not yet tried
   with the owner's real account.
+- 11 Dec 14:59–15:01, first live Swiggy test (owner answering): signed in fine; get_addresses → owner picked
+  "the PG2" → search_restaurants → search_menu (first try failed, retry ok) → update_food_cart ×3 + get_food_cart.
+  No place_food_order call. To check: the owner had to say "the first one" twice (15:00:26 got no action), and why
+  three cart updates for one item.
