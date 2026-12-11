@@ -1108,3 +1108,9 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   when idle); the orb and the pill look straight ahead while the owner talks and while she talks (no glancing, no
   following the mouse, no sway). The voice line is eased. New switch: Settings, Voice, "Show what we say on screen"
   (on by default; off = voice only). Tests: OrbTests sheLooksStraight…, herBlinkIsSmooth…, PresenceTests wordsShow….
+- Lesson notes (owner, 2026-12-11): after explaining (anything drawn) she asks "Should I save this as a note?"; only on
+  a yes she calls `save_lesson` (LaraCore `Lessons`), which writes detailed markdown notes to
+  ~/Documents/Lara Notes/Lessons/<topic>.md (same topic adds to the same note; secrets refused; stays in the folder).
+  Dashboard, Tutor: a Notes list under the levels, newest first, click to read, "Open folder". Tests: LessonsTests.
+  Tried live: "Explain what a Python list is", then "Yes, save it" saved "Python list.md" with summary, code, example
+  and key terms, and it showed in the Tutor tab. Her spoken question itself is not in the log (replies aren't kept).

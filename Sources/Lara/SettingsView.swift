@@ -232,8 +232,131 @@ struct TutorTab: View {
                 Text("When \(model.config.persona.name) explains or teaches, she draws it on her board and says it at this level.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            LessonNotesSection(name: model.config.persona.name)
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Lesson notes she saved after explaining (she asks first). Newest first; click one to read it.
+struct LessonNotesSection: View {
+    let name: String
+    private let lessons = Lessons(home: NSHomeDirectory())
+    @State private var items: [Lessons.Item] = []
+    @State private var open: Lessons.Item?
+
+    var body: some View {
+        Section {
+            if items.isEmpty {
+                Text("No notes yet. After \(name) explains something, she asks \"Should I save this as a note?\" Say yes and it appears here.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(items, id: \.path) { item in
+                Button { open = item } label: {
+                    HStack {
+                        Image(systemName: "doc.text").foregroundStyle(.secondary)
+                        Text(item.title)
+                        Spacer()
+                        Text(item.modified, format: .dateTime.day().month().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            HStack {
+                Text("Notes")
+                Spacer()
+                Button("Open folder") {
+                    try? FileManager.default.createDirectory(atPath: lessons.folder, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(URL(fileURLWithPath: lessons.folder))
+                }
+                .buttonStyle(.link).font(.caption)
+            }
+        }
+        .onAppear { items = lessons.list() }
+        .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
+            let now = lessons.list()
+            if now != items { items = now }
+        }
+        .sheet(item: Binding(get: { open.map(LessonSheetItem.init) }, set: { open = $0?.item })) { s in
+            LessonReader(title: s.item.title, text: lessons.text(s.item)) { open = nil }
+        }
+    }
+}
+
+private struct LessonSheetItem: Identifiable {
+    let item: Lessons.Item
+    var id: String { item.path }
+}
+
+/// Reads one lesson note: headings, paragraphs and code, laid out plainly.
+struct LessonReader: View {
+    let title: String, text: String
+    let done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(title).font(.title2.bold())
+                Spacer()
+                Button("Done", action: done).keyboardShortcut(.defaultAction)
+            }
+            .padding(20)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(Self.blocks(text).enumerated()), id: \.offset) { _, block in
+                        switch block {
+                        case .heading(let t, let level):
+                            Text(t).font(level <= 1 ? .title3.bold() : .headline).padding(.top, 6)
+                        case .code(let t):
+                            Text(t).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                        case .rule:
+                            Divider().padding(.vertical, 6)
+                        case .text(let t):
+                            Text((try? AttributedString(markdown: t, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(t))
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+            }
+        }
+        .frame(minWidth: 560, minHeight: 480)
+    }
+
+    enum Block { case heading(String, Int), code(String), rule, text(String) }
+
+    static func blocks(_ s: String) -> [Block] {
+        var out: [Block] = [], para: [String] = [], code: [String]?, first = true
+        func flush() { if !para.isEmpty { out.append(.text(para.joined(separator: "\n"))); para = [] } }
+        for line in s.components(separatedBy: "\n") {
+            if line.hasPrefix("```") {
+                if let c = code { out.append(.code(c.joined(separator: "\n"))); code = nil } else { flush(); code = [] }
+                continue
+            }
+            if code != nil { code!.append(line); continue }
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty { flush(); continue }
+            if t == "---" { flush(); out.append(.rule); continue }
+            if t.hasPrefix("#") {
+                flush()
+                let level = t.prefix { $0 == "#" }.count
+                // The file's own title is already at the top of the reader.
+                if !(first && level == 1) { out.append(.heading(t.dropFirst(level).trimmingCharacters(in: .whitespaces), level)) }
+                first = false
+                continue
+            }
+            first = false
+            para.append(line)
+        }
+        if let c = code { out.append(.code(c.joined(separator: "\n"))) }
+        flush()
+        return out
     }
 }
 

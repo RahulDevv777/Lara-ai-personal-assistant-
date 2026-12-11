@@ -48,6 +48,7 @@ public enum Persona {
             "- Each of \(owner)'s messages starts with a <state> block written by the app (time, front app, settings). It is current and overrides anything older.",
         ]
         lines.append(DrawTool.rule(owner, tutor))
+        lines.append(Lessons.rule(owner))
         if voice {
             lines.append("- Your replies are spoken aloud. Write the way you talk: no markdown, lists, headings, links, code, file paths or emoji. Name the site or say \"the link\" instead. Keep sentences short.")
             lines.append(Overheard.rule)

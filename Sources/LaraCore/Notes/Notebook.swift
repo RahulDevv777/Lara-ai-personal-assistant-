@@ -70,7 +70,7 @@ public struct Notebook: Sendable {
             })
     }
 
-    private static func clean(_ title: String) -> String {
+    static func clean(_ title: String) -> String {
         var t = title.map { "/\\:".contains($0) || $0.isNewline ? " " : String($0) }.joined()
             .split(separator: " ").joined(separator: " ")
         t = String(t.drop { $0 == "." || $0 == " " }).replacingOccurrences(of: #"(?i)(\s+notes?|\.md)$"#, with: "", options: .regularExpression)
