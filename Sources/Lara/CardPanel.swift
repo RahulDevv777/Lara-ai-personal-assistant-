@@ -10,6 +10,8 @@ final class CardPanel: CardShower {
     /// Her persona's look, for the Ink colour.
     var look: @MainActor () -> Look = { .calm }
     private var panel: OverlayPanel?
+    /// Tells whether a card is up, so the orb comes down for it.
+    var shown: @MainActor (Bool) -> Void = { _ in }
 
     func show(_ card: Card) async -> Bool {
         hide()
@@ -36,11 +38,13 @@ final class CardPanel: CardShower {
         p.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         p.orderFrontRegardless()
         panel = p
+        shown(true)
         return true
     }
 
     func hide() {
         panel?.orderOut(nil)
         panel = nil
+        shown(false)
     }
 }

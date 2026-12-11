@@ -14,6 +14,8 @@ final class SketchBoard: SketchShower {
     var clip: @Sendable () async -> SpokenClip? = { nil }
     /// Writes what the board did to her activity log (never the words).
     var note: @MainActor (String) -> Void = { _ in }
+    /// Tells whether the board is up, so the orb comes down for it.
+    var shown: @MainActor (Bool) -> Void = { _ in }
     private var panel: OverlayPanel?
     private var follow: Task<Void, Never>?
     private var pages: [(sketch: Sketch, plan: SketchPlan)] = []
@@ -68,6 +70,7 @@ final class SketchBoard: SketchShower {
         p.orderFrontRegardless()
         panel?.orderOut(nil)
         panel = p
+        shown(true)
         page = i
         live = fresh
         return true
@@ -114,6 +117,7 @@ final class SketchBoard: SketchShower {
         follow = nil
         panel?.orderOut(nil)
         panel = nil
+        shown(false)
     }
 }
 

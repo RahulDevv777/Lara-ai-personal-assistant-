@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import SwiftUI
+import LaraCore
 import LaraMac
 
 @main
@@ -22,10 +23,42 @@ struct LaraApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var model = AppModel()
     private var panel: OverlayPanel?
+    private var notch: NotchPanel?
+    private let presence = PresenceModel()
+    private var presenceWatch: AnyCancellable?
     private var watch: AnyCancellable?
     private var corner: OverlayPanel?
     private(set) var dashboard: DashboardController?
     private var cornerWatch: AnyCancellable?
+
+    /// Puts up the notch pill, the orb, or neither.
+    private func showPresence() {
+        guard let panel, let notch else { return }
+        let m = model, state = m.coordinator.state
+        if state == .hidden, presence.pinned { presence.pinned = false }
+        var big: Presence.Big = []
+        if presence.boardUp { big.insert(.board) }
+        if presence.cardUp { big.insert(.card) }
+        if m.confirmer.question != nil { big.insert(.question) }
+        if m.typeBox.question != nil { big.insert(.typeBox) }
+        if case .error = state { big.insert(.error) }
+        if m.status != nil || m.agentNews.notice != nil { big.insert(.notice) }
+        if presence.pinned { big.insert(.pinned) }
+        switch Presence.choose(awake: state != .hidden, mode: m.config.voice.presence, big: big) {
+        case .none:
+            notch.shrink()
+            panel.orderOut(nil)
+        case .notch:
+            panel.orderOut(nil)
+            notch.grow()
+        case .orb:
+            notch.shrink()
+            if !panel.isVisible {
+                panel.place()
+                panel.orderFrontRegardless()
+            }
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Never bring back windows from the last run: only the dashboard opens, once, at launch.
@@ -41,17 +74,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.board.note = { [weak m] in m?.boardNote($0) }
         // Swiggy's payment page (the QR code the owner scans) opens in their default browser.
         m.connections.onOpen { url in Task { @MainActor in NSWorkspace.shared.open(url) } }
-        watch = m.coordinator.$state.combineLatest(m.confirmer.$question, m.typeBox.$question).sink { [weak panel] state, question, box in
+        watch = m.typeBox.$question.sink { [weak panel] box in
             guard let panel else { return }
             // The type box takes the keyboard, so what they type goes straight into it.
-            if box != nil { DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true); panel.makeKeyAndOrderFront(nil) } }
-            if state == .hidden && question == nil && box == nil {
-                panel.orderOut(nil)
-            } else if !panel.isVisible {
-                panel.place()
-                panel.orderFrontRegardless()
-            }
+            if box != nil { DispatchQueue.main.async { if !panel.isVisible { panel.place() }; NSApp.activate(ignoringOtherApps: true); panel.makeKeyAndOrderFront(nil) } }
         }
+        // Notch or orb: quick things in the pill out of the notch, big things bring the orb down (Settings can keep
+        // the orb only). Read after the change has landed, so every value is the new one.
+        let presence = self.presence
+        m.board.shown = { [weak presence] up in presence?.boardUp = up }
+        m.cards.shown = { [weak presence] up in presence?.cardUp = up }
+        let notch = NotchPanel(lara: m.coordinator) { [weak presence] in presence?.pinned = true }
+        self.notch = notch
+        let changes: [AnyPublisher<Void, Never>] = [
+            m.coordinator.$state.map { _ in () }.eraseToAnyPublisher(),
+            m.confirmer.$question.map { _ in () }.eraseToAnyPublisher(),
+            m.typeBox.$question.map { _ in () }.eraseToAnyPublisher(),
+            m.$status.map { _ in () }.eraseToAnyPublisher(),
+            m.$agentNews.map { _ in () }.eraseToAnyPublisher(),
+            m.$config.map { _ in () }.eraseToAnyPublisher(),
+            presence.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+        ]
+        presenceWatch = Publishers.MergeMany(changes).receive(on: DispatchQueue.main).sink { [weak self] in self?.showPresence() }
         let corner = OverlayPanel(content: AgentCornerView(model: m))
         self.corner = corner
         // After the change has been drawn, so the panel is sized to what is in it now.

@@ -32,7 +32,9 @@ When the report is a dead mic, slow answers or a dead Right Shift, in this order
    and quick at 21 (BUG-47). Offer the slider in System Settings → Sound → Input first.
 3. Recording lengths, read at once (these log lines vanish within hours): `/usr/bin/log show --info --last 10m
    --predicate 'subsystem == "ai.lara.app"'`, lines `Decoding 0.00s - N`. 30.00 means she never heard silence.
-4. Her bubble: list Lara's on-screen windows (`CGWindowListCopyWindowInfo`). Width and height 0 means she is on but
+4. Her bubble: list Lara's on-screen windows (`CGWindowListCopyWindowInfo`). Since the notch (2026-12-11) a quick
+   turn shows only the notch pill (layer 26, top centre, y 0); the orb (layer 25) comes down for the board, cards,
+   questions, notices and errors, or when the pill is clicked. Settings, Voice, "Where she shows" can set Orb only. Width and height 0 means she is on but
    unseen, and a tap then closes her (BUG-44, open). The mic restarting about every 8 s means she is listening.
 5. Right Shift: ask for two taps and watch that window go off and on.
 Code changes to the locked files still need the owner's OK in words.

@@ -178,6 +178,11 @@ struct VoiceTab: View {
             Picker("Look", selection: Binding(get: { model.config.voice.look }, set: { model.wear($0) })) {
                 ForEach(Look.allCases, id: \.self) { Text($0.title).tag($0) }
             }
+            Picker("Where she shows", selection: Binding(get: { model.config.voice.presence }, set: { model.config.voice.presence = $0; model.save() })) {
+                ForEach(PresenceMode.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Text("Notch and orb: quick answers come out of the notch, and the orb comes down for drawings, cards and questions.")
+                .font(.caption).foregroundStyle(.secondary)
             Picker("Voice", selection: Binding(get: { model.config.voice.voice }, set: { model.config.voice.voice = $0; model.save() })) {
                 ForEach(KokoroSynthesizer.voices, id: \.self) { Text($0).tag($0) }
             }

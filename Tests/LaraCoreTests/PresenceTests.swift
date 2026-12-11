@@ -1,0 +1,42 @@
+import Foundation
+import Testing
+@testable import LaraCore
+
+private func pick(awake: Bool = true, mode: PresenceMode = .notchAndOrb, _ big: Presence.Big = []) -> Presence {
+    Presence.choose(awake: awake, mode: mode, big: big)
+}
+
+@Test func asleepShowsNothing() {
+    #expect(pick(awake: false) == .none)
+    #expect(pick(awake: false, mode: .orbOnly) == .none)
+}
+
+@Test func quickThingsStayInTheNotch() {
+    #expect(pick() == .notch)
+}
+
+@Test func bigThingsBringTheOrbDown() {
+    for big: Presence.Big in [.board, .card, .question, .typeBox, .error, .notice, .pinned] {
+        #expect(pick(big) == .orb, "\(big)")
+    }
+}
+
+@Test func aQuestionShowsEvenWhileSheIsAsleep() {
+    // A yes/no card or the type box can be waiting while her state is hidden: she must still be seen.
+    #expect(pick(awake: false, .question) == .orb)
+    #expect(pick(awake: false, .typeBox) == .orb)
+}
+
+@Test func orbOnlyIsTheOldWay() {
+    #expect(pick(mode: .orbOnly) == .orb)
+    #expect(pick(mode: .orbOnly, .board) == .orb)
+}
+
+@Test func anOlderSettingsFileStartsInTheNotch() throws {
+    let old = #"{"voice":"af_heart","speed":1,"wakeWord":true,"interrupt":true,"look":"calm"}"#
+    let v = try JSONDecoder().decode(VoiceSettings.self, from: Data(old.utf8))
+    #expect(v.presence == .notchAndOrb)
+    var s = VoiceSettings(); s.presence = .orbOnly
+    let back = try JSONDecoder().decode(VoiceSettings.self, from: JSONEncoder().encode(s))
+    #expect(back.presence == .orbOnly)
+}

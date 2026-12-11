@@ -21,6 +21,8 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     /// The owner can cut in by talking while she speaks.
     public var interrupt = true
     public var look = Look.calm
+    /// Where she shows herself: the notch with the orb for big things, or the orb alone.
+    public var presence = PresenceMode.notchAndOrb
     public init() {}
 
     /// Puts on a look: its voice and speed go into the one voice record.
@@ -40,6 +42,7 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
         interrupt = try c.decodeIfPresent(Bool.self, forKey: .interrupt) ?? d.interrupt
         // An unknown look must never cost the rest of the settings.
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? d.look
+        presence = (try? c.decodeIfPresent(PresenceMode.self, forKey: .presence)) ?? d.presence
     }
 }
 

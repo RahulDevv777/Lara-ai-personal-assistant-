@@ -1098,3 +1098,9 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   (now "Placing an order or buying"); the watch tile now says the phone call needs her phone line; the film section
   now fades in like the others; play button moved off the poster title; file version tags so browsers load new copies.
   Orb left as it is (owner: "leave the orb").
+- Notch and orb (owner picked option 18, 2026-12-11): quick turns show a black pill that grows out of the notch (eyes,
+  voice line, a small card with what she heard and says); the board, cards, yes/no questions, the type box, notices and
+  errors bring the orb down to the corner; clicking the pill brings the orb down until she sleeps. Settings, Voice,
+  "Where she shows": Notch and orb (default) or Orb only. Rule in LaraCore `Presence.choose` (PresenceTests).
+  Mic, Right Shift and wakeUp untouched. Tried live: a quick question showed only the pill (384x142 at the top
+  centre); "draw me how a rainbow is made" showed the board and the orb came down as the pill closed.
