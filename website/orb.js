@@ -3,11 +3,9 @@
 (function () {
   'use strict';
 
-  const LOOKS = {
-    calm:      { glow: [.74, .70, .94], second: [.50, .38, .88], deep: [.05, .04, .10], wash1: [.36, .30, .80], wash2: [.66, .22, .58], third: [.30, .78, .78], spark: [.55, .70, 1.0] },
-    commander: { glow: [.96, .64, .56], second: [.92, .40, .30], deep: [.09, .04, .05], wash1: [.74, .26, .24], wash2: [.90, .48, .20], third: [.98, .78, .36], spark: [1.0, .75, .5] },
-    butler:    { glow: [.96, .86, .62], second: [.93, .74, .36], deep: [.08, .06, .03], wash1: [.72, .56, .20], wash2: [.58, .26, .20], third: [.95, .80, .45], spark: [1.0, .88, .55] }
-  };
+  /* Black and white, matte, for every look, as in the app. The looks differ by their cap and tie. */
+  const GREY = { glow: [.86, .86, .86], second: [.55, .55, .55], deep: [.035, .035, .035], wash1: [.30, .30, .30], wash2: [.18, .18, .18], third: [.62, .62, .62], spark: [.92, .92, .92] };
+  const LOOKS = { calm: GREY, commander: GREY, butler: GREY };
 
   const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
   const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
@@ -196,20 +194,6 @@
         ctx.fillStyle = g; circle(x, y, r1); ctx.fill();
       };
 
-      // Aura: soft wisps of coloured gas that slowly swirl round her and melt into one another, adding light together.
-      const a = t * .22, k = .45 + .5 * p.aura;
-      const gas = [st.wash2, st.third, st.wash1, st.second, st.wash2, st.third, st.wash1];
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const wisp = (col, strength, base, speed, orbit, size) => {
-        const ang = base + (calm ? 0 : a * speed);
-        const ox = Math.cos(ang) * orbit * R, oy = Math.sin(ang) * orbit * R * .9;
-        const reach = Math.min(half * size, half - Math.max(Math.abs(ox), Math.abs(oy)) - 1);
-        if (reach <= R * .9) return;
-        radial(mid.x + ox, mid.y + oy, R * .7, reach, col, strength, 2.5);
-      };
-      wisp(st.second, .42 * k, 0, 0, 0, 1);
-      gas.forEach((col, i) => wisp(col, (.62 - .03 * i) * k, i * .9, .55 + .17 * i * (i % 2 === 0 ? 1 : -1), .34 + .05 * i, 1 + .04 * i));
-      ctx.restore();
 
       if (this.look === 'butler') this.tie(c, R);
 
@@ -220,8 +204,13 @@
       radial(c.x - r * .2, c.y - r * .85, 0, r * 1.5, st.wash1, .8, 1.15);
       radial(c.x + r * .55, c.y + r * .75, 0, r * 1.45, st.wash2, .85, 1.15);
       ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fillRect(c.x - r, c.y - r, r * 2, r * 2);
+      this.ink(c, r, t, p, st);
+      // Depth: darker toward the edge, so it reads as a ball, not a disc. Matte: no shine.
+      const dg = ctx.createRadialGradient(c.x - r * .12, c.y - r * .18, 0, c.x - r * .12, c.y - r * .18, r * 1.08);
+      dg.addColorStop(.55, 'rgba(0,0,0,0)'); dg.addColorStop(1, 'rgba(0,0,0,.42)');
+      ctx.fillStyle = dg; ctx.fillRect(c.x - r, c.y - r, r * 2, r * 2);
       ctx.restore();
-      const rimW = r * .115;
+      const rimW = r * .07;
       const rg = ctx.createLinearGradient(c.x - r, c.y - r, c.x + r, c.y + r);
       rg.addColorStop(0, rgba(mix(glow, [1, 1, 1], .25), .92));
       rg.addColorStop(.5, rgba(glow, .62));
@@ -234,6 +223,38 @@
       this.marks(c, r, p);
       if (this.look === 'commander') this.cap(c, R);
       this.sparkles(c, R, t, p, st);
+    }
+
+    /* Soft smoke inside: slow when idle, rising as she listens, swirling as she thinks, pulsing as she speaks. */
+    ink(c, r, t, p, st) {
+      const ctx = this.ctx, act = this.activity, T = this.calm ? 0 : t;
+      let speed = .32, swirl = 0, lift = 0;
+      if (act === 'listening') { speed = .7; lift = -.18 * (.4 + p.energy); }
+      else if (act === 'thinking') { speed = 1.1; swirl = .9; }
+      else if (act === 'speaking') speed = .9;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.filter = `blur(${(r * .1).toFixed(1)}px)`;
+      if (swirl) { ctx.translate(c.x, c.y); ctx.rotate(T * swirl); ctx.translate(-c.x, -c.y); }
+      [st.glow, st.third, st.second].forEach((col, k) => {
+        const pulse = act === 'speaking' ? .55 + .9 * p.energy * (.6 + .4 * Math.sin(T * 9 + k * 2)) : .5;
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const u = i / 24, x = c.x - r * 1.1 + r * 2.2 * u;
+          const y = c.y + r * ((k - 1) * .34 + lift + .22 * pulse * Math.sin(u * 5.2 + T * speed * (1 + .3 * k) + k * 2.1) + .08 * Math.sin(u * 11 - T * speed * 1.7 + k));
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.strokeStyle = rgba(col, .34 + .18 * pulse); ctx.lineWidth = r * (.16 + .06 * pulse); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    /* For recording: move time forward by hand instead of with the screen's clock. */
+    renderAt(now) {
+      const dt = this.last === null ? 1 / 60 : clamp(now - this.last, 0, .1);
+      this.last = now;
+      this.draw(this.step(now, dt), now);
     }
 
     face(c, r, p, st) {

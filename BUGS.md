@@ -1084,3 +1084,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   "the PG2" → search_restaurants → search_menu (first try failed, retry ok) → update_food_cart ×3 + get_food_cart.
   No place_food_order call. To check: the owner had to say "the first one" twice (15:00:26 got no action), and why
   three cart updates for one item.
+- Phase 5 (website): new black-and-white matte site (website/): live orb (orb.js now matches the app: grey, no aura,
+  ink inside), a live pencil board (board.js) with Caveman/Intermediate/Pro switches, drawn cards, scroll reveals,
+  and a 20 s film (media/lara.mp4, made with the brag-slim recipe; source in docs/design/film). Old film.js removed.
+  Not published: push only on "push it".
