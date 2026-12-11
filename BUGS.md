@@ -1064,3 +1064,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Claude's screenshot test (13:44): a two-page for-loop lesson drew in step with her captions and turned pages
   correctly. Polish: the board was small (720 pt), so it now scales to about 60% of the screen; a long title is
   shortened instead of refused (a refusal cost a redo); code notes are asked for.
+- Orb v2 (roadmap phase 3): the orb was a flat disc with a thick flat ring. Now: glass light (soft window, glint,
+  light bent through the bottom right), depth toward the edge, a thinner rim, living ink inside that drifts when
+  idle, rises when listening, swirls when thinking and pulses with her voice, and rings that leave her edge while she
+  listens. Face, moods and personas unchanged. Renders: docs/design/orb-v2-before.png / orb-v2-after.png.

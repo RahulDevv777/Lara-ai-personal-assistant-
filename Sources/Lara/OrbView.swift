@@ -41,7 +41,9 @@ struct OrbView: View {
         }
     }
 
-    private var style: OrbStyle {
+    private var style: OrbStyle { Self.styleFor(look) }
+
+    static func styleFor(_ look: Look) -> OrbStyle {
         switch look {
         case .calm:
             OrbStyle(glow: (0.74, 0.70, 0.94), second: (0.50, 0.38, 0.88), deep: (0.05, 0.04, 0.10),
@@ -136,6 +138,7 @@ struct OrbPainter {
             }
         }
 
+        ripples(&ctx, c, r, t, pose)
         if look == .butler { tie(&ctx, c, R) }
 
         // Body: a dark glass ball. Colour shows inside as soft washes, violet-blue above and warm below on the right.
@@ -151,8 +154,12 @@ struct OrbPainter {
             // A faint, even veil of light over everything gives the frosted finish.
             l.fill(body, with: .color(.white.opacity(0.035)))
         }
+        ink(&ctx, body, c, r, t, pose)
+        // Depth: the ball darkens toward its edge, so it reads as a sphere, not a disc.
+        ctx.fill(body, with: .radialGradient(Gradient(stops: [.init(color: .black.opacity(0), location: 0.55), .init(color: .black.opacity(0.42), location: 1)]),
+                                             center: CGPoint(x: c.x - r * 0.12, y: c.y - r * 0.18), startRadius: 0, endRadius: r * 1.08))
         // The thick frosted rim: bright lavender at the top left, thinning to a tinted glint at the bottom right.
-        let rimW = r * 0.115
+        let rimW = r * 0.07
         let rim = circle(c, r - rimW / 2)
         ctx.stroke(rim, with: .linearGradient(Gradient(stops: [
             .init(color: Color(mix(glow, (1, 1, 1), 0.25), 0.92), location: 0),
@@ -160,12 +167,81 @@ struct OrbPainter {
             .init(color: Color(mix(style.third, glow, 0.5), 0.5), location: 1)]),
                                                startPoint: CGPoint(x: c.x - r, y: c.y - r), endPoint: CGPoint(x: c.x + r, y: c.y + r)), lineWidth: rimW)
         ctx.stroke(circle(c, r - rimW), with: .color(.white.opacity(0.07)), lineWidth: r * 0.012)
+        glass(&ctx, body, c, r)
 
         cheeks(&ctx, c, r, pose)
         face(&ctx, c, r, pose)
         marks(&ctx, c, r, pose)
         if look == .commander { cap(&ctx, c, R) }
         sparkles(&ctx, c, R, t, pose)
+    }
+
+    // MARK: Glass and ink
+
+    /// Her living ink: soft ribbons of her colours drifting inside the glass. Slow when idle, rising toward the top as
+    /// she listens, swirling round while she thinks, and pulsing with her voice when she speaks.
+    private func ink(_ ctx: inout GraphicsContext, _ body: Path, _ c: CGPoint, _ r: CGFloat, _ t: Double, _ pose: OrbPose) {
+        let speed: Double, swirl: Double, lift: Double
+        switch state {
+        case .listening: speed = 0.7; swirl = 0; lift = -0.18 * (0.4 + pose.energy)
+        case .thinking: speed = 1.1; swirl = 0.9; lift = 0
+        case .speaking: speed = 0.9; swirl = 0; lift = 0
+        default: speed = 0.32; swirl = 0; lift = 0
+        }
+        let tt = calm ? 0 : t
+        let colours: [RGB] = [style.glow, style.third, style.second]
+        ctx.drawLayer { l in
+            l.clip(to: body)
+            l.blendMode = .plusLighter
+            l.addFilter(.blur(radius: r * 0.1))
+            if swirl > 0 {
+                l.translateBy(x: c.x, y: c.y); l.rotate(by: .radians(tt * swirl)); l.translateBy(x: -c.x, y: -c.y)
+            }
+            for (k, col) in colours.enumerated() {
+                let kk = Double(k)
+                let pulse = state == .speaking ? 0.55 + 0.9 * pose.energy * (0.6 + 0.4 * sin(tt * 9 + kk * 2)) : 0.5
+                var p = Path()
+                for i in 0...24 {
+                    let u = Double(i) / 24
+                    let x = c.x - r * 1.1 + r * 2.2 * u
+                    let y = c.y + r * ((kk - 1) * 0.34 + lift
+                        + 0.22 * pulse * sin(u * 5.2 + tt * speed * (1 + 0.3 * kk) + kk * 2.1)
+                        + 0.08 * sin(u * 11 - tt * speed * 1.7 + kk))
+                    if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+                }
+                l.stroke(p, with: .color(Color(col, 0.34 + 0.18 * pulse)), style: StrokeStyle(lineWidth: r * (0.16 + 0.06 * pulse), lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+
+    /// Light on glass: a soft window of light at the top left, a sharp glint in it, and light bent through the bottom
+    /// right of the ball.
+    private func glass(_ ctx: inout GraphicsContext, _ body: Path, _ c: CGPoint, _ r: CGFloat) {
+        ctx.drawLayer { l in
+            l.clip(to: body)
+            let spot = CGRect(x: c.x - r * 0.72, y: c.y - r * 0.86, width: r * 0.95, height: r * 0.52)
+            l.addFilter(.blur(radius: r * 0.06))
+            l.fill(Path(ellipseIn: spot), with: .linearGradient(Gradient(colors: [.white.opacity(0.2), .white.opacity(0)]),
+                                                                startPoint: CGPoint(x: spot.midX, y: spot.minY), endPoint: CGPoint(x: spot.midX, y: spot.maxY)))
+        }
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.5, y: c.y - r * 0.7, width: r * 0.13, height: r * 0.07)), with: .color(.white.opacity(0.55)))
+        var caustic = Path()
+        caustic.addArc(center: c, radius: r * 0.84, startAngle: .degrees(20), endAngle: .degrees(75), clockwise: false)
+        ctx.drawLayer { l in
+            l.addFilter(.blur(radius: r * 0.035))
+            l.stroke(caustic, with: .color(Color(mix(style.third, (1, 1, 1), 0.4), 0.45)), style: StrokeStyle(lineWidth: r * 0.05, lineCap: .round))
+        }
+    }
+
+    /// While she listens, soft rings leave her edge, stronger the louder the voice she hears.
+    private func ripples(_ ctx: inout GraphicsContext, _ c: CGPoint, _ r: CGFloat, _ t: Double, _ pose: OrbPose) {
+        guard state == .listening, !calm else { return }
+        for k in 0..<3 {
+            let phase = (t * 0.55 + Double(k) / 3).truncatingRemainder(dividingBy: 1)
+            let rad = r * (1.02 + 0.42 * phase)
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2)),
+                       with: .color(Color(style.glow, (1 - phase) * (0.12 + 0.4 * pose.energy))), lineWidth: r * 0.02)
+        }
     }
 
     // MARK: Face
