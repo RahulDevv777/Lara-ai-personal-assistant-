@@ -51,7 +51,9 @@ final class SketchBoard: SketchShower {
         let fresh = BoardLive()
         fresh.pageLabel = pages.count > 1 ? "\(i + 1) of \(pages.count)" : ""
         fresh.speechStart = i > 0 ? Date() : nil
-        let p = OverlayPanel(content: SketchBoardView(sketch: sketch, plan: plan, style: InkStyle.of(look()), live: fresh) { [weak self] in self?.hide() })
+        // Big enough to read across a room: about 60% of the screen's width, never so tall it doesn't fit.
+        let scale = max(1, min(1.45, screen.width * 0.6 / plan.size.width, (screen.height * 0.82 - 190) / plan.size.height))
+        let p = OverlayPanel(content: SketchBoardView(sketch: sketch, plan: plan, style: InkStyle.of(look()), live: fresh, scale: scale) { [weak self] in self?.hide() })
         guard let size = p.contentView?.fittingSize, size.width > 0, size.height > 0, size.height <= screen.height - 16 else {
             note("board page \(i + 1) too big for the screen")
             return false
@@ -138,6 +140,7 @@ struct SketchBoardView: View {
     let plan: SketchPlan
     let style: InkStyle
     @ObservedObject var live: BoardLive
+    var scale: CGFloat = 1
     var close: () -> Void
 
     @State private var start = Date()
@@ -151,7 +154,7 @@ struct SketchBoardView: View {
             let t = calm ? 999 : tl.date.timeIntervalSince(start)
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: sketch.title).font(.system(size: 24, weight: .medium, design: .serif)).foregroundStyle(style.ink)
+                    Text(verbatim: sketch.title).font(.system(size: 24 * min(scale, 1.2), weight: .medium, design: .serif)).foregroundStyle(style.ink)
                     Spacer(minLength: 16)
                     if !live.pageLabel.isEmpty {
                         Text(verbatim: live.pageLabel).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(style.dim)
@@ -165,15 +168,18 @@ struct SketchBoardView: View {
                 }
                 InkLine(progress: calm ? 1 : inkEase(t / 0.8)).stroke(style.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
                     .inkGlow(style.accent, 3).frame(width: 64, height: 2)
-                Canvas { ctx, _ in draw(&ctx, t) }
-                    .frame(width: plan.size.width, height: plan.size.height)
+                Canvas { ctx, _ in
+                    ctx.scaleBy(x: scale, y: scale)
+                    draw(&ctx, t)
+                }
+                .frame(width: plan.size.width * scale, height: plan.size.height * scale)
                 // Her words, as she says them.
                 Text(verbatim: live.caption)
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .font(.system(size: 16 * min(scale, 1.25), weight: .medium, design: .rounded))
                     .foregroundStyle(Color(white: 0.93))
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
-                    .frame(width: plan.size.width, height: 66)
+                    .frame(width: plan.size.width * scale, height: 66 * min(scale, 1.25))
                     .id(live.caption)
                     .transition(.opacity)
                     .animation(.easeOut(duration: 0.25), value: live.caption)

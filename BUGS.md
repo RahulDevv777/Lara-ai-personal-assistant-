@@ -1061,3 +1061,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   to page 2 and page 1 was never shown. Fix: the board turns to whichever page her words are from, in any order; the
   tool result asks for every drawing's lines in the order the drawings were made. The board window can now be
   screenshotted or recorded (it holds a lesson, not her chat).
+- Claude's screenshot test (13:44): a two-page for-loop lesson drew in step with her captions and turned pages
+  correctly. Polish: the board was small (720 pt), so it now scales to about 60% of the screen; a long title is
+  shortened instead of refused (a refusal cost a redo); code notes are asked for.

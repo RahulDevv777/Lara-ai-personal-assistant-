@@ -43,8 +43,10 @@ public enum SketchReader {
 
     public static func read(_ a: [String: JSONValue]) throws -> Sketch {
         guard let kind = Sketch.Kind(rawValue: a["kind"]?.stringValue ?? "") else { throw Refused(why: "There is no drawing of that kind.") }
-        let title = (a["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, title.count <= 48 else { throw Refused(why: "It needs a title of at most 48 characters.") }
+        var title = (a["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw Refused(why: "It needs a title.") }
+        // A long title is shortened, not refused: a redo costs her a pause mid-lesson.
+        if title.count > 48 { title = String(title.prefix(46)).trimmingCharacters(in: .whitespaces) + "…" }
         let raw = a["parts"]?.arrayValue ?? []
         var parts: [Sketch.Part] = []
         for p in raw {
