@@ -1133,3 +1133,5 @@ alone. A voice softer than the room's talk still does not end (30 s cap), as bef
 with the test voice, which reaches the mic about as loud as the room's own talk. Two fixes tried: stopped, told the owner.
 **Next (needs the owner):** their own voice at normal distance; if still slow, Apple's voice processing (noise
 suppression and automatic gain) on her mic, with the owner's OK.
+**Owner tried it with their own voice (2026-12-11):** "Answers fast." Accepted. Voice processing not needed now;
+keep it as the next step only if slow answers come back in a loud room.
