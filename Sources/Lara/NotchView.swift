@@ -30,13 +30,14 @@ struct NotchView: View {
             if shape.open, let line {
                 Text(line)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle(.white)
                     .lineLimit(3)
                     .truncationMode(.head)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .frame(maxWidth: Self.cardWidth)
                     .background(.black, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: .black.opacity(0.7), radius: 10, y: 3)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -54,7 +55,7 @@ struct NotchView: View {
         }
         .opacity(shape.open ? 1 : 0)
         .frame(width: w, height: shape.height)
-        .background(NotchPill().fill(.black))
+        .background(NotchPill().fill(.black).shadow(color: .black.opacity(shape.open ? 0.7 : 0), radius: 10, y: 3))
         .contentShape(Rectangle())
         .onTapGesture(perform: tap)
     }
@@ -98,7 +99,7 @@ struct NotchEyes: View {
             let look: CGFloat = state == .thinking ? CGFloat(sin(t * 3)) * 3 : 0
             HStack(spacing: 5) {
                 ForEach(0..<2, id: \.self) { _ in
-                    Capsule().fill(Color(white: 0.6))
+                    Capsule().fill(.white)
                         .frame(width: 6, height: blink ? 2 : 13)
                 }
             }
@@ -117,7 +118,7 @@ struct NotchVoice: View {
             let t = tl.date.timeIntervalSinceReferenceDate
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { i in
-                    Capsule().fill(Color(white: 0.5))
+                    Capsule().fill(.white)
                         .frame(width: 3, height: height(i, t))
                 }
             }
