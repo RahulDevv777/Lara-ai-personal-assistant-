@@ -27,7 +27,7 @@ struct NotchView: View {
     var body: some View {
         VStack(spacing: 6) {
             pill
-            if shape.open, let line {
+            if shape.open, shape.showWords, let line {
                 Text(line)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundStyle(.white)
@@ -49,7 +49,7 @@ struct NotchView: View {
     private var pill: some View {
         let w = shape.open ? shape.notch + Self.side * 2 : max(shape.notch, 1)
         return HStack(spacing: 0) {
-            NotchEyes(state: lara.state).frame(width: Self.side)
+            NotchEyes(state: lara.state, level: lara.level).frame(width: Self.side)
             Spacer(minLength: shape.notch)
             NotchVoice(state: lara.state, level: lara.level).frame(width: Self.side)
         }
@@ -89,21 +89,38 @@ struct NotchPill: Shape {
     }
 }
 
-/// Her two eyes, small. They blink now and then, and glance side to side while she thinks.
+/// Her two eyes, small. The same face engine as the orb, so they move the same way: blinks that ease shut and open,
+/// slow glances when she is idle, a thoughtful look up while she thinks, and straight at you while either of you talks.
 struct NotchEyes: View {
     let state: LaraState
+    var level: Float = 0
+    @State private var animator = OrbAnimator()
+    @Environment(\.accessibilityReduceMotion) private var calm
+
     var body: some View {
         TimelineView(.animation) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
-            let blink = t.truncatingRemainder(dividingBy: 4.2) < 0.12
-            let look: CGFloat = state == .thinking ? CGFloat(sin(t * 3)) * 3 : 0
+            let pose = animator.step(now: t, OrbInput(activity: activity, level: Double(level), calm: calm))
             HStack(spacing: 5) {
-                ForEach(0..<2, id: \.self) { _ in
-                    Capsule().fill(.white)
-                        .frame(width: 6, height: blink ? 2 : 13)
-                }
+                eye(pose.openL * pose.height)
+                eye(pose.openR * pose.height)
             }
-            .offset(x: look)
+            .offset(x: pose.gaze.dx * 3, y: pose.gaze.dy * 2)
+        }
+    }
+
+    private func eye(_ open: Double) -> some View {
+        Capsule().fill(.white)
+            .frame(width: 6, height: max(1.5, 13 * min(open, 1.2)))
+    }
+
+    private var activity: OrbActivity {
+        switch state {
+        case .hidden, .idle: .idle
+        case .listening: .listening
+        case .thinking: .thinking
+        case .speaking: .speaking
+        case .error: .error
         }
     }
 }
@@ -113,9 +130,14 @@ struct NotchEyes: View {
 struct NotchVoice: View {
     let state: LaraState
     let level: Float
+    /// The voice level, eased: quick to rise, slow to fall, so the line never jitters.
+    private final class Eased { var v = 0.0, last: Double? }
+    @State private var eased = Eased()
+
     var body: some View {
         TimelineView(.animation) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
+            let _ = ease(t)
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { i in
                     Capsule().fill(.white)
@@ -125,14 +147,21 @@ struct NotchVoice: View {
         }
     }
 
+    private func ease(_ t: Double) {
+        let dt = min(max(t - (eased.last ?? t), 0), 0.1)
+        eased.last = t
+        let raw = min(max(Double(level) * 3, 0), 1)
+        eased.v += (raw - eased.v) * (1 - exp(-(raw > eased.v ? 14 : 5) * dt))
+    }
+
     private func height(_ i: Int, _ t: Double) -> CGFloat {
-        let wave = abs(sin(t * 7 + Double(i) * 0.9))
+        let wave = 0.5 + 0.5 * sin(t * 5.5 + Double(i) * 1.1)
         switch state {
         case .speaking, .listening:
-            let l = max(0.18, min(1, Double(level) * 3))
+            let l = max(0.18, eased.v)
             return CGFloat(3 + 13 * l * (0.45 + 0.55 * wave))
         case .thinking:
-            return i % 2 == 0 ? CGFloat(3 + 3 * abs(sin(t * 4 + Double(i)))) : 3
+            return CGFloat(3 + 4 * (0.5 + 0.5 * sin(t * 3 - Double(i) * 0.8)))
         default:
             return 3
         }
@@ -143,6 +172,8 @@ struct NotchVoice: View {
 @MainActor
 final class NotchShapeModel: ObservableObject {
     @Published var open = false
+    /// The owner's switch: show what was heard and what she says under the notch.
+    @Published var showWords = true
     @Published private(set) var notch: CGFloat = 0
     @Published private(set) var height: CGFloat = 32
 

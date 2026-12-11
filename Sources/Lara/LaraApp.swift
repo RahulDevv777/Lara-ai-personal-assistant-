@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let panel, let notch else { return }
         let m = model, state = m.coordinator.state
         if state == .hidden, presence.pinned { presence.pinned = false }
+        if notch.shape.showWords != m.config.voice.showWords { notch.shape.showWords = m.config.voice.showWords }
         var big: Presence.Big = []
         if presence.boardUp { big.insert(.board) }
         if presence.cardUp { big.insert(.card) }

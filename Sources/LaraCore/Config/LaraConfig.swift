@@ -23,6 +23,8 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public var look = Look.calm
     /// Where she shows herself: the notch with the orb for big things, or the orb alone.
     public var presence = PresenceMode.notchAndOrb
+    /// Show what the owner said and what she says back, on screen. Off: voice only.
+    public var showWords = true
     public init() {}
 
     /// Puts on a look: its voice and speed go into the one voice record.
@@ -43,6 +45,7 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
         // An unknown look must never cost the rest of the settings.
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? d.look
         presence = (try? c.decodeIfPresent(PresenceMode.self, forKey: .presence)) ?? d.presence
+        showWords = try c.decodeIfPresent(Bool.self, forKey: .showWords) ?? d.showWords
     }
 }
 

@@ -1104,3 +1104,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   "Where she shows": Notch and orb (default) or Orb only. Rule in LaraCore `Presence.choose` (PresenceTests).
   Mic, Right Shift and wakeUp untouched. Tried live: a quick question showed only the pill (384x142 at the top
   centre); "draw me how a rainbow is made" showed the board and the orb came down as the pill closed.
+- Eyes and words (owner, 2026-12-11): the notch pill's eyes now use the orb's face engine (eased blinks, slow glances
+  when idle); the orb and the pill look straight ahead while the owner talks and while she talks (no glancing, no
+  following the mouse, no sway). The voice line is eased. New switch: Settings, Voice, "Show what we say on screen"
+  (on by default; off = voice only). Tests: OrbTests sheLooksStraight…, herBlinkIsSmooth…, PresenceTests wordsShow….

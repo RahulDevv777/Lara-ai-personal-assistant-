@@ -183,6 +183,9 @@ struct VoiceTab: View {
             }
             Text("Notch and orb: quick answers come out of the notch, and the orb comes down for drawings, cards and questions.")
                 .font(.caption).foregroundStyle(.secondary)
+            Toggle("Show what we say on screen", isOn: Binding(get: { model.config.voice.showWords }, set: { model.config.voice.showWords = $0; model.save() }))
+            Text("On: your words and her answer appear under the notch. Off: voice only.")
+                .font(.caption).foregroundStyle(.secondary)
             Picker("Voice", selection: Binding(get: { model.config.voice.voice }, set: { model.config.voice.voice = $0; model.save() })) {
                 ForEach(KokoroSynthesizer.voices, id: \.self) { Text($0).tag($0) }
             }

@@ -40,3 +40,11 @@ private func pick(awake: Bool = true, mode: PresenceMode = .notchAndOrb, _ big: 
     let back = try JSONDecoder().decode(VoiceSettings.self, from: JSONEncoder().encode(s))
     #expect(back.presence == .orbOnly)
 }
+
+@Test func wordsShowOnScreenUnlessTurnedOff() throws {
+    #expect(VoiceSettings().showWords)
+    let old = #"{"voice":"af_heart","look":"calm"}"#
+    #expect(try JSONDecoder().decode(VoiceSettings.self, from: Data(old.utf8)).showWords)
+    var s = VoiceSettings(); s.showWords = false
+    #expect(try !JSONDecoder().decode(VoiceSettings.self, from: JSONEncoder().encode(s)).showWords)
+}

@@ -154,7 +154,7 @@ public final class OrbAnimator {
         }
         // Looking about on her own when the mouse is not near: left, right, up, down.
         if let n = nextGlance, now >= n {
-            if !input.calm && (input.activity == .idle || input.activity == .listening) {
+            if !input.calm && input.activity == .idle {
                 glance = CGVector(dx: r(-0.9...0.9), dy: r(-0.6...0.55)); glanceUntil = now + r(0.9...2.2)
             }
             nextGlance = now + r(2...5.5)
@@ -186,6 +186,8 @@ public final class OrbAnimator {
         case .idle: break
         case .listening:
             o = 1.12; au = 0.35 + min(lvl * 4, 0.6); bd = 1 + min(lvl * 3, 0.08)
+            // While you talk she looks straight at you (owner, 2026-12-11).
+            gaze = .zero
         case .thinking:
             o = 0.82; lf = 0.3; au = 0.6 + 0.1 * sin(now * 1.8)
             if input.pointer == nil { gaze = CGVector(dx: sin(now * 0.9) * 0.6, dy: -0.45 + 0.1 * sin(now * 1.7)) }
@@ -193,7 +195,8 @@ public final class OrbAnimator {
             // Slow, overlapping swells in place of a fast pulse.
             let m = (0.5 + 0.5 * sin(now * 3.1)) * (0.65 + 0.35 * sin(now * 5.3 + 1))
             h = 1 + 0.07 * m + 0.12 * lvl; au = 0.5 + 0.12 * m; bd = 1 + 0.012 * m
-            if input.pointer == nil { gaze = CGVector(dx: sin(now * 0.6) * 0.25, dy: 0.05 * sin(now * 1.1)) }
+            // While she talks she looks straight at you too.
+            gaze = .zero
         case .error:
             o = 0.18; tl = -0.4; an = 1; au = 0.7
         }

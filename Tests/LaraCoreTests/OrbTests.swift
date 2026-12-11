@@ -162,3 +162,24 @@ private func run(_ seconds: Double, _ input: OrbInput, seed: UInt64 = 7, each: (
     let thinking = run(2, OrbInput(activity: .thinking))
     #expect(thinking.dots > 0.95 && thinking.speak < 0.1)
 }
+
+@Test func sheLooksStraightAtYouWhileYouTalkAndWhileSheTalks() {
+    // The owner: "when I speak, it should see us directly". No glancing about, no following the mouse, no swaying.
+    for activity in [OrbActivity.listening, .speaking] {
+        var worst = 0.0
+        _ = run(12, OrbInput(activity: activity, level: 0.3, pointer: CGVector(dx: 0.9, dy: 0.5))) { p in
+            worst = max(worst, abs(p.gaze.dx), abs(p.gaze.dy))
+        }
+        #expect(worst < 0.02, "\(activity) gaze strayed by \(worst)")
+    }
+}
+
+@Test func herBlinkIsSmoothNotASnap() {
+    // Between two frames the eye never jumps more than a third of the way shut.
+    var prev: Double?, jump = 0.0
+    _ = run(20, OrbInput(activity: .idle)) { p in
+        if let q = prev { jump = max(jump, abs(p.openL - q)) }
+        prev = p.openL
+    }
+    #expect(jump < 0.34)
+}
