@@ -1160,3 +1160,14 @@ Tests: PresenceTests (ears ready), TurnCoordinatorTests herEarsReady…, Silence
 **Not testable by me:** listening with a voice from the Mac's speakers (cleanup removes it). Owner's own voice decides.
 **Undo:** `cleanMic: true` → false in AppModel.
 **Owner (2026-12-11):** "ok this good" after trying the voice cleanup. Accepted.
+
+## Wake and sleep sound with a trackpad tap — "Bubble" (owner's pick, 2026-12-11)
+**Asked:** a minimal, unique, Apple-like sound and feel when Right Shift brings her up. The owner heard about 25
+original candidates (none copied from other apps) and chose "Bubble": a soft round tone that rises with a small wobble
+(wake) and falls (sleep). Files: `Resources/lara-wake.wav`, `Resources/lara-sleep.wav` (copied into the app by
+`scripts/build-app.sh`); how they were made: `docs/design/sounds/`.
+**How:** `Cue.on(wasAwake:isAwake:enabled:)` (LaraCore/Sound) decides; `Chime` (Lara) plays it and taps the trackpad
+(two quick taps on wake, one on sleep — felt only with a finger on the trackpad; a Mac has no vibration motor).
+Only hidden ↔ shown plays; listening/thinking/speaking changes don't. Settings → Voice: "Sound and trackpad tap"
+(on by default; old settings files keep it on). No mic files touched; the cleaned mic removes the Mac's own sound.
+Tests: PresenceTests herSoundPlaysOnlyWhenSheWakesOrSleeps, oldSettingsWithoutSoundKeepSoundOn.

@@ -15,6 +15,7 @@ cp "$BIN/Lara" "$APP/Contents/MacOS/Lara"
 for b in "$BIN"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/"; done
 VERSION="$(tr -d '[:space:]' < VERSION)"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp Resources/lara-wake.wav Resources/lara-sleep.wav "$APP/Contents/Resources/"
 sed "s/__VERSION__/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 codesign --force --deep --sign "${LARA_SIGN_ID:-Lara Dev}" "$APP"
 # BUG-02 check: macOS must see a certificate here, not a per-build hash.

@@ -27,6 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let presence = PresenceModel()
     private var presenceWatch: AnyCancellable?
     private var earsWait: Date?
+    private let chime = Chime()
+    private var wasAwake = false
+    private var chimeWatch: AnyCancellable?
     private var watch: AnyCancellable?
     private var corner: OverlayPanel?
     private(set) var dashboard: DashboardController?
@@ -107,6 +110,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             m.$config.map { _ in () }.eraseToAnyPublisher(),
             presence.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
         ]
+        chimeWatch = m.coordinator.$state.receive(on: DispatchQueue.main).sink { [weak self, weak m] state in
+            guard let self, let m else { return }
+            let awake = state != .hidden
+            if let cue = Cue.on(wasAwake: self.wasAwake, isAwake: awake, enabled: m.config.voice.sounds) { self.chime.play(cue) }
+            self.wasAwake = awake
+        }
         presenceWatch = Publishers.MergeMany(changes).receive(on: DispatchQueue.main).sink { [weak self] in self?.showPresence() }
         let corner = OverlayPanel(content: AgentCornerView(model: m))
         self.corner = corner

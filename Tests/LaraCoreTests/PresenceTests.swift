@@ -60,3 +60,18 @@ private func pick(awake: Bool = true, mode: PresenceMode = .notchAndOrb, _ big: 
     // Something big (a question, an error) never waits for the mic.
     #expect(Presence.choose(awake: true, mode: .notchAndOrb, big: [.error], earsReady: false, showing: false) == .orb)
 }
+
+@Test func herSoundPlaysOnlyWhenSheWakesOrSleeps() {
+    #expect(Cue.on(wasAwake: false, isAwake: true, enabled: true) == .wake)
+    #expect(Cue.on(wasAwake: true, isAwake: false, enabled: true) == .sleep)
+    // Listening → thinking → speaking is not a wake.
+    #expect(Cue.on(wasAwake: true, isAwake: true, enabled: true) == nil)
+    #expect(Cue.on(wasAwake: false, isAwake: false, enabled: true) == nil)
+    // Owner turned it off.
+    #expect(Cue.on(wasAwake: false, isAwake: true, enabled: false) == nil)
+}
+
+@Test func oldSettingsWithoutSoundKeepSoundOn() throws {
+    let v = try JSONDecoder().decode(VoiceSettings.self, from: Data(#"{"voice":"am_adam","showWords":false}"#.utf8))
+    #expect(v.sounds && !v.showWords)
+}

@@ -25,6 +25,8 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public var presence = PresenceMode.notchAndOrb
     /// Show what the owner said and what she says back, on screen. Off: voice only.
     public var showWords = true
+    /// A soft sound and a trackpad tap when she wakes and sleeps.
+    public var sounds = true
     public init() {}
 
     /// Puts on a look: its voice and speed go into the one voice record.
@@ -46,6 +48,7 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? d.look
         presence = (try? c.decodeIfPresent(PresenceMode.self, forKey: .presence)) ?? d.presence
         showWords = try c.decodeIfPresent(Bool.self, forKey: .showWords) ?? d.showWords
+        sounds = (try? c.decodeIfPresent(Bool.self, forKey: .sounds)) ?? d.sounds
     }
 }
 

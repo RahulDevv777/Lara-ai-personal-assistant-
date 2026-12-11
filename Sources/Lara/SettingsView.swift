@@ -186,6 +186,9 @@ struct VoiceTab: View {
             Toggle("Show what we say on screen", isOn: Binding(get: { model.config.voice.showWords }, set: { model.config.voice.showWords = $0; model.save() }))
             Text("On: your words and her answer appear under the notch. Off: voice only.")
                 .font(.caption).foregroundStyle(.secondary)
+            Toggle("Sound and trackpad tap", isOn: Binding(get: { model.config.voice.sounds }, set: { model.config.voice.sounds = $0; model.save() }))
+            Text("A soft bubble when she wakes and sleeps, and a light tap on the trackpad.")
+                .font(.caption).foregroundStyle(.secondary)
             Picker("Voice", selection: Binding(get: { model.config.voice.voice }, set: { model.config.voice.voice = $0; model.save() })) {
                 ForEach(KokoroSynthesizer.voices, id: \.self) { Text($0).tag($0) }
             }
