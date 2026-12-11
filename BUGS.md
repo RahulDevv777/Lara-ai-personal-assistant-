@@ -1159,3 +1159,4 @@ Tests: PresenceTests (ears ready), TurnCoordinatorTests herEarsReady…, Silence
 **Live:** Right Shift woke her, pill at about 1–1.5 s, listening continued past the 8 s points, Right Shift off.
 **Not testable by me:** listening with a voice from the Mac's speakers (cleanup removes it). Owner's own voice decides.
 **Undo:** `cleanMic: true` → false in AppModel.
+**Owner (2026-12-11):** "ok this good" after trying the voice cleanup. Accepted.
