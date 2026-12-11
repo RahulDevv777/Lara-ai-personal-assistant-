@@ -25,6 +25,8 @@ extension Brain {
 public final class TurnCoordinator: ObservableObject {
     @Published public private(set) var state: LaraState = .hidden
     @Published public private(set) var heard = ""
+    /// Her ears are open and audio is arriving (the cleaned mic takes about 0.9 s to open).
+    @Published public private(set) var micReady = false
     @Published public private(set) var reply = ""
     @Published public private(set) var chips: [String] = []
     /// Mic loudness 0…1 while listening, for the orb.
@@ -35,6 +37,8 @@ public final class TurnCoordinator: ObservableObject {
     private let speech: SpeechQueue
     private let brain: Brain
     private let makeDetector: () -> SilenceDetector
+    /// Ordinary listening uses Apple's voice cleanup (owner, 2026-12-11). Yes/no answers keep the quick plain mic.
+    private let cleanMic: Bool
 
     private var session = 0
     private var micOn = false
@@ -69,7 +73,9 @@ public final class TurnCoordinator: ObservableObject {
 
     public init(mic: MicSource, transcriber: Transcriber, speech: SpeechQueue, brain: Brain,
                 idleTimeout: TimeInterval = 8, detector: (() -> SilenceDetector)? = nil,
-                ear: InterruptEar? = nil, mayInterrupt: @escaping @MainActor () -> Bool = { true }, leastToInterrupt: Int = 0) {
+                ear: InterruptEar? = nil, mayInterrupt: @escaping @MainActor () -> Bool = { true }, leastToInterrupt: Int = 0,
+                cleanMic: Bool = false) {
+        self.cleanMic = cleanMic
         self.leastToInterrupt = leastToInterrupt
         self.ear = ear; self.mayInterrupt = mayInterrupt
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
@@ -79,7 +85,7 @@ public final class TurnCoordinator: ObservableObject {
     /// Her usual listener: 1.1 s of quiet ends what was said, judged against the room's own level so no one has to
     /// set the Mac's input volume (owner, 2026-12-11).
     nonisolated static func defaultDetector(idleTimeout: TimeInterval) -> SilenceDetector {
-        SilenceDetector(endSilence: 1.1, maxNoSpeech: idleTimeout, adaptive: true)
+        SilenceDetector(endSilence: 1.1, maxNoSpeech: idleTimeout, maxUtterance: 20, adaptive: true)
     }
 
     // MARK: controls
@@ -166,7 +172,7 @@ public final class TurnCoordinator: ObservableObject {
         var detector = makeDetector()
         var samples: [Float] = []
         let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
-        do { try mic.start { cont.yield($0) } } catch { return nil }
+        do { try mic.start({ cont.yield($0) }, cleanup: false, ready: {}, failed: { _ in cont.finish() }) } catch { return nil }
         // The mic is shared: anything else that needs it (listening again, a click on the card) ends this.
         micOn = true
         askStream = cont
@@ -199,7 +205,13 @@ public final class TurnCoordinator: ObservableObject {
         var samples: [Float] = []
         let (stream, cont) = AsyncStream.makeStream(of: [Float].self)
         do {
-            try mic.start { cont.yield($0) }
+            try mic.start({ cont.yield($0) }, cleanup: cleanMic,
+                          ready: { [weak self] in Task { @MainActor in if let self, s == self.session, self.micOn { self.micReady = true } } },
+                          failed: { [weak self] why in Task { @MainActor in
+                              guard let self, s == self.session, self.micOn else { return }
+                              self.stopMic()
+                              self.state = .error(why)
+                          } })
             micOn = true
         } catch {
             cont.finish()
@@ -244,6 +256,7 @@ public final class TurnCoordinator: ObservableObject {
         if let e = earStream { earStream = nil; e.finish() }
         hearing = false
         if micOn { mic.stop(); micOn = false }
+        if micReady { micReady = false }
         micTask?.cancel(); micTask = nil
         level = 0
     }

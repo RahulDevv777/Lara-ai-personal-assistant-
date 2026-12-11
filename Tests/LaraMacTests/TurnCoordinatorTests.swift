@@ -167,3 +167,14 @@ private func waitUntil(_ seconds: Double = 10, _ cond: () -> Bool) async {   // 
     #expect(Date().timeIntervalSince(start) < 0.3)
     #expect(c.state == .listening && mic.starts >= 2)
 }
+
+@MainActor @Test func herEarsReadyGoesOnWhenAudioArrivesAndOffWhenTheMicStops() async {
+    let brain = FakeBrain(events: [.text("Hi.")])
+    let (c, _, _, _) = make(utterances: 0, transcripts: [], brain: brain)
+    #expect(!c.micReady)
+    c.summon()
+    await waitUntil { c.micReady }
+    #expect(c.micReady && c.state == .listening)
+    c.dismiss()
+    #expect(!c.micReady)
+}

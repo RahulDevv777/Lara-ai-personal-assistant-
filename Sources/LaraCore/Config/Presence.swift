@@ -43,9 +43,12 @@ public enum Presence: Sendable, Equatable {
 
     /// Asleep shows nothing, unless something is waiting on the owner. Big things get the orb; everything else stays
     /// in the notch. "Orb only" is the old way.
-    public static func choose(awake: Bool, mode: PresenceMode, big: Big) -> Presence {
+    /// `earsReady`: on a fresh wake she appears only once her mic is open, so what you see means "talk now".
+    /// `showing`: she is already on screen; then she stays, even while the mic reopens.
+    public static func choose(awake: Bool, mode: PresenceMode, big: Big, earsReady: Bool = true, showing: Bool = false) -> Presence {
         let waiting = !big.isDisjoint(with: [.question, .typeBox])
         guard awake || waiting else { return .none }
+        if !earsReady && !showing && big.isEmpty { return .none }
         if mode == .orbOnly || !big.isEmpty { return .orb }
         return .notch
     }

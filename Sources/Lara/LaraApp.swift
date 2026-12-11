@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchPanel?
     private let presence = PresenceModel()
     private var presenceWatch: AnyCancellable?
+    private var earsWait: Date?
     private var watch: AnyCancellable?
     private var corner: OverlayPanel?
     private(set) var dashboard: DashboardController?
@@ -45,7 +46,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .error = state { big.insert(.error) }
         if m.status != nil || m.agentNews.notice != nil { big.insert(.notice) }
         if presence.pinned { big.insert(.pinned) }
-        switch Presence.choose(awake: state != .hidden, mode: m.config.voice.presence, big: big) {
+        let showing = panel.isVisible || notch.shape.open
+        // On a fresh wake she appears when her ears are open; never more than 2 s later, even if the mic is slow.
+        var ears = state != .listening || m.coordinator.micReady
+        if ears || showing { earsWait = nil } else if let since = earsWait {
+            ears = Date().timeIntervalSince(since) >= 2
+        } else {
+            earsWait = Date()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.05) { [weak self] in self?.showPresence() }
+        }
+        switch Presence.choose(awake: state != .hidden, mode: m.config.voice.presence, big: big, earsReady: ears, showing: showing) {
         case .none:
             notch.shrink()
             panel.orderOut(nil)
@@ -89,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.notch = notch
         let changes: [AnyPublisher<Void, Never>] = [
             m.coordinator.$state.map { _ in () }.eraseToAnyPublisher(),
+            m.coordinator.$micReady.map { _ in () }.eraseToAnyPublisher(),
             m.confirmer.$question.map { _ in () }.eraseToAnyPublisher(),
             m.typeBox.$question.map { _ in () }.eraseToAnyPublisher(),
             m.$status.map { _ in () }.eraseToAnyPublisher(),

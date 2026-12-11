@@ -1144,3 +1144,18 @@ time" included, with fillers like "so", "hey Lara" ignored. The `draw` tool refu
 quick (AppModel passes `coordinator.heard`), and her rule says quick things get one sentence and a bare "what is
 time" means the clock. Explanations ("what is time travel", "explain time zones", "how does weather forecasting work")
 still draw. Tests: QuickAskTests. **Live:** "What is time?" heard right, spoken answer, no board.
+
+## Slow answers and mishearing in a room with talk or a TV — voice cleanup on her mic (owner chose option 2, 2026-12-11)
+**Seen:** the owner's last three questions each ran the full 30.00 s (`Decoding 0.00s - 30.00s`); one was heard as
+"is the following you do you be in it". Thinking itself took 2–4 s. Cause: background talk never let the room go quiet.
+**Fix (installed):** `MicCapture` opens ordinary listening with Apple's voice processing (same settings as the
+talk-over `EchoCancelledMic`: automatic gain off, other audio not ducked). Measured on the real mic: room median
+0.0012 plain vs 0.0002 cleaned; the Mac's own sound is removed. Opening takes 0.9 s (plain 0.3 s), so: it opens on its
+own queue; on a fresh wake the pill appears when audio arrives (`TurnCoordinator.micReady`, at most 2 s); the
+cleaned mic stays open 1 s after a stop, so the 8-second "keep listening" restarts reuse it with no deaf gap; if
+cleanup can't start, the plain mic is used. Yes/no answers keep the quick plain mic. Longest listen 30 s → 20 s.
+Two cleaned mics at once (warm listening mic + talk-over) both deliver on this Mac (tested).
+Tests: PresenceTests (ears ready), TurnCoordinatorTests herEarsReady…, SilenceAdaptTests …TwentySeconds.
+**Live:** Right Shift woke her, pill at about 1–1.5 s, listening continued past the 8 s points, Right Shift off.
+**Not testable by me:** listening with a voice from the Mac's speakers (cleanup removes it). Owner's own voice decides.
+**Undo:** `cleanMic: true` → false in AppModel.

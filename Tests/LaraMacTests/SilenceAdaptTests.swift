@@ -118,3 +118,12 @@ private func run(_ d: inout SilenceDetector, _ chunks: [[Float]]) -> [(SilenceDe
     let afterSpeech = Double((ev.last?.1 ?? 0) - (r1.count + v.count)) * Double(n) / 16_000
     #expect(afterSpeech <= 2.0, "ended \(afterSpeech) s after speaking")
 }
+
+@Test func herUsualListenerStopsAfterTwentySecondsOfTalk() {
+    // Owner, 2026-12-11: never wait 30 s in a noisy room; 20 s still fits a long request.
+    var d = TurnCoordinator.defaultDetector(idleTimeout: 8)
+    let ev = run(&d, room(0.003, 0.005, secs(0.5)) + voice(0.05, 0.15, secs(26), from: secs(0.5)))
+    #expect(ev.map(\.0) == [.speechStarted, .utteranceEnded])
+    let at = Double((ev.last?.1 ?? 0) + 1) * Double(n) / 16_000
+    #expect(at >= 20 && at <= 21.5, "ended at \(at) s")
+}

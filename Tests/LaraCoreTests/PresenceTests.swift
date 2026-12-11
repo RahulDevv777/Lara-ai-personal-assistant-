@@ -48,3 +48,15 @@ private func pick(awake: Bool = true, mode: PresenceMode = .notchAndOrb, _ big: 
     var s = VoiceSettings(); s.showWords = false
     #expect(try !JSONDecoder().decode(VoiceSettings.self, from: JSONEncoder().encode(s)).showWords)
 }
+
+@Test func onAFreshWakeSheAppearsWhenHerEarsAreOpen() {
+    #expect(Presence.choose(awake: true, mode: .notchAndOrb, big: [], earsReady: false, showing: false) == .none)
+    #expect(Presence.choose(awake: true, mode: .notchAndOrb, big: [], earsReady: true, showing: false) == .notch)
+    #expect(Presence.choose(awake: true, mode: .orbOnly, big: [], earsReady: false, showing: false) == .none)
+}
+
+@Test func onceShowingSheStaysWhileTheMicReopens() {
+    #expect(Presence.choose(awake: true, mode: .notchAndOrb, big: [], earsReady: false, showing: true) == .notch)
+    // Something big (a question, an error) never waits for the mic.
+    #expect(Presence.choose(awake: true, mode: .notchAndOrb, big: [.error], earsReady: false, showing: false) == .orb)
+}

@@ -160,7 +160,7 @@ final class AppModel: ObservableObject {
                                            gate: { SafetyGate(settings: SafetySettings()) }, confirmer: confirmer),
                            system: "", actionsEnabled: config.safety.actionsEnabled, screen: screen, memory: memory,
                            notebook: Notebook(home: NSHomeDirectory()))
-        coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain, ear: EchoCancelledMic(), leastToInterrupt: 60)
+        coordinator = TurnCoordinator(mic: MicCapture(), transcriber: transcriber, speech: speech, brain: brain, ear: EchoCancelledMic(), leastToInterrupt: 60, cleanMic: true)
         confirmer.voice = coordinator
         coordinator.mayInterrupt = { [weak self] in self?.config.voice.interrupt ?? false }
         voiceInUse = (config.voice.voice, config.voice.speed)

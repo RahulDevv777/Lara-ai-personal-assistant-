@@ -51,7 +51,7 @@ struct NotchView: View {
         return HStack(spacing: 0) {
             NotchEyes(state: lara.state, level: lara.level).frame(width: Self.side)
             Spacer(minLength: shape.notch)
-            NotchVoice(state: lara.state, level: lara.level).frame(width: Self.side)
+            NotchVoice(state: lara.state, level: lara.level).opacity(lara.state == .listening && !lara.micReady ? 0.3 : 1).frame(width: Self.side)
         }
         .opacity(shape.open ? 1 : 0)
         .frame(width: w, height: shape.height)

@@ -35,7 +35,7 @@ When the report is a dead mic, slow answers or a dead Right Shift, in this order
 4. Her bubble: list Lara's on-screen windows (`CGWindowListCopyWindowInfo`). Since the notch (2026-12-11) a quick
    turn shows only the notch pill (layer 26, top centre, y 0); the orb (layer 25) comes down for the board, cards,
    questions, notices and errors, or when the pill is clicked. Settings, Voice, "Where she shows" can set Orb only. Width and height 0 means she is on but
-   unseen, and a tap then closes her (BUG-44, open). The mic restarting about every 8 s means she is listening.
+   unseen, and a tap then closes her (BUG-44, open). Since 2026-12-11 the ordinary mic uses Apple's voice cleanup and stays open while she waits (no restart every 8 s); the pill appears when her ears are open (at most 2 s).
 5. Right Shift: ask for two taps and watch that window go off and on.
 Code changes to the locked files still need the owner's OK in words.
 
