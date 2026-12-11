@@ -1,13 +1,17 @@
 import AppKit
 import SwiftUI
 import LaraCore
+import LaraMac
 
 /// Lara's drawing board: a large slate in the middle of the screen where she draws while she explains.
 /// It stays after she stops talking, until it's closed or a new drawing takes its place; it never takes the keyboard.
 @MainActor
 final class SketchBoard: SketchShower {
     var look: @MainActor () -> Look = { .calm }
+    /// The clip her voice is playing now, so the board draws and captions in step with it.
+    var clip: @Sendable () async -> SpokenClip? = { nil }
     private var panel: OverlayPanel?
+    private var follow: Task<Void, Never>?
 
     nonisolated func show(_ sketch: Sketch) async -> Bool { await put(sketch) }
     nonisolated func close() async { await MainActor.run { self.hide() } }
@@ -17,7 +21,8 @@ final class SketchBoard: SketchShower {
         let plan = SketchLayout.plan(sketch)
         let mouse = NSEvent.mouseLocation
         guard let screen = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)?.visibleFrame else { return false }
-        let p = OverlayPanel(content: SketchBoardView(sketch: sketch, plan: plan, style: InkStyle.of(look())) { [weak self] in self?.hide() })
+        let live = BoardLive()
+        let p = OverlayPanel(content: SketchBoardView(sketch: sketch, plan: plan, style: InkStyle.of(look()), live: live) { [weak self] in self?.hide() })
         guard let size = p.contentView?.fittingSize, size.width > 0, size.height > 0, size.height <= screen.height - 16 else { return false }
         p.becomesKeyOnlyIfNeeded = true
         let x = screen.midX - size.width / 2
@@ -25,12 +30,51 @@ final class SketchBoard: SketchShower {
         p.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         p.orderFrontRegardless()
         panel = p
+        let clip = self.clip, says = plan.says
+        follow = Task { @MainActor [weak live] in
+            // Follows her voice while the board is up: the sentence she is saying becomes the caption, and the part it
+            // is about draws now.
+            var quiet = 0
+            while !Task.isCancelled, let live {
+                if let c = await clip() {
+                    quiet = 0
+                    if live.speechStart == nil { live.speechStart = c.start }
+                    let f = c.seconds > 0 ? Date().timeIntervalSince(c.start) / c.seconds : 0
+                    let sentence = BoardSync.sentence(in: c.text, at: f)
+                    if sentence != live.caption { live.caption = sentence }
+                    if let part = BoardSync.part(for: sentence, says: says, from: live.step ?? 0), part != live.step { live.reach(part) }
+                } else if live.speechStart != nil {
+                    quiet += 1
+                    if quiet == 20, !live.caption.isEmpty { live.caption = "" }
+                }
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
         return true
     }
 
     func hide() {
+        follow?.cancel()
+        follow = nil
         panel?.orderOut(nil)
         panel = nil
+    }
+}
+
+/// What the board knows of her voice: when she started, which part she is on, and the words she is saying.
+@MainActor
+final class BoardLive: ObservableObject {
+    @Published var caption = ""
+    @Published private(set) var step: Int?
+    var speechStart: Date?
+    private(set) var reachedAt: [Int: Date] = [:]
+
+    func reach(_ part: Int) {
+        let now = Date()
+        // Parts she skipped over finish drawing at once.
+        for i in 0..<part where reachedAt[i] == nil { reachedAt[i] = now.addingTimeInterval(-2) }
+        reachedAt[part] = now
+        step = part
     }
 }
 
@@ -38,6 +82,7 @@ struct SketchBoardView: View {
     let sketch: Sketch
     let plan: SketchPlan
     let style: InkStyle
+    @ObservedObject var live: BoardLive
     var close: () -> Void
 
     @State private var start = Date()
@@ -47,7 +92,7 @@ struct SketchBoardView: View {
     private let graphite = Color(white: 0.88)
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: calm || Date().timeIntervalSince(start) > pacing.total + 2)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: calm)) { tl in
             let t = calm ? 999 : tl.date.timeIntervalSince(start)
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
@@ -64,6 +109,16 @@ struct SketchBoardView: View {
                     .inkGlow(style.accent, 3).frame(width: 64, height: 2)
                 Canvas { ctx, _ in draw(&ctx, t) }
                     .frame(width: plan.size.width, height: plan.size.height)
+                // Her words, as she says them.
+                Text(verbatim: live.caption)
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundStyle(Color(white: 0.93))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .frame(width: plan.size.width, height: 66)
+                    .id(live.caption)
+                    .transition(.opacity)
+                    .animation(.easeOut(duration: 0.25), value: live.caption)
             }
             .padding(EdgeInsets(top: 22, leading: 26, bottom: 26, trailing: 24))
             .background {
@@ -99,8 +154,28 @@ struct SketchBoardView: View {
         }
     }
 
+    /// How far step `i` has drawn: in step with her voice when her words match the drawing; by an estimate of her pace
+    /// when they don't (3 s after she starts with no match); the first step draws at once, while she gets ready.
+    private func progress(_ i: Int, _ t: TimeInterval) -> Double {
+        if calm { return 1 }
+        let now = Date()
+        if let at = live.reachedAt[i] { return min(1, max(0, now.timeIntervalSince(at) / 1.1)) }
+        if i == 0 { return min(1, max(0, t / 1.1)) }
+        if live.step == nil, let s = live.speechStart, now.timeIntervalSince(s) > 3 {
+            return pacing.progress(i, at: now.timeIntervalSince(s) + SketchPacing.lead)
+        }
+        return 0
+    }
+
+    private func spoken(_ t: TimeInterval) -> Int? {
+        if calm { return nil }
+        if let s = live.step { return live.caption.isEmpty ? nil : s }
+        if let s = live.speechStart { return pacing.speaking(at: Date().timeIntervalSince(s) + SketchPacing.lead) }
+        return nil
+    }
+
     private func draw(_ ctx: inout GraphicsContext, _ t: TimeInterval) {
-        let speaking = calm ? nil : pacing.speaking(at: t)
+        let speaking = spoken(t)
         var monoLine = 0
         let monoCount = plan.marks.filter { if case .text(_, _, .mono, _) = $0.shape { return true }; return false }.count
         // A faint dot grid, like a sketchbook page.
@@ -112,13 +187,13 @@ struct SketchBoardView: View {
         // Highlighter swipes go under everything, growing left to right.
         for m in plan.marks {
             guard case .wash(let r) = m.shape else { continue }
-            let p = calm ? 1 : inkEase(pacing.progress(m.step, at: t))
+            let p = inkEase(progress(m.step, t))
             guard p > 0 else { continue }
             ctx.fill(Path(roundedRect: CGRect(x: r.minX, y: r.minY, width: r.width * p, height: r.height), cornerRadius: 5),
                      with: .color(style.accent.opacity(speaking == m.step ? 0.24 : 0.13)))
         }
         for (i, m) in plan.marks.enumerated() {
-            let p = calm ? 1 : pacing.progress(m.step, at: t)
+            let p = progress(m.step, t)
             let isMono: Bool = { if case .text(_, _, .mono, _) = m.shape { return true }; return false }()
             defer { if isMono { monoLine += 1 } }
             guard p > 0 else { continue }

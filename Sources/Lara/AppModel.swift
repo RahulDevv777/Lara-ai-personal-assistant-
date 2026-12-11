@@ -76,6 +76,8 @@ final class AppModel: ObservableObject {
     private let brain: AgentBrain
     private let synth: SwitchableSynth
     private let speech: SpeechQueue
+    /// Her voice, for the drawing board to follow.
+    var speechQueue: SpeechQueue { speech }
     private let transcriber = WhisperTranscriber()
     private let log: ActivityLog?
     var activity: ActivityLog? { log }
@@ -1113,7 +1115,7 @@ final class AppModel: ObservableObject {
                              registry: ToolRegistry(mine, more: { links.tools() }), gate: { SafetyGate(settings: safety) }, confirmer: confirmer, log: log)
         let system = Persona.systemPrompt(cfg.persona, ownerName: Self.ownerName,
                                           platform: MacTools.platform,
-                                          voice: true, look: cfg.voice.look)
+                                          voice: true, look: cfg.voice.look, tutor: cfg.tutor)
         brain.update(loop: loop, system: system, actionsEnabled: safety.actionsEnabled)
         let ask = confirmer
         brain.setSkills(Self.skillFolder) { await ask.confirm($0) }

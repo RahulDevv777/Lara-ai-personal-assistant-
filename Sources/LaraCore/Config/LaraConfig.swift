@@ -54,6 +54,8 @@ public struct LaraConfig: Codable, Sendable, Equatable {
     /// Ids of the outside services the owner connected. Their keys are in the Keychain.
     public var connections: [String] = []
     public var customConnections: [CustomConnection] = []
+    /// How simply she explains and teaches.
+    public var tutor = TutorLevel.caveman
     /// Model check results, keyed by "provider:model".
     public var probes: [String: ProbeResult]
 
@@ -84,6 +86,7 @@ public struct LaraConfig: Codable, Sendable, Equatable {
         probes = try c.decodeIfPresent([String: ProbeResult].self, forKey: .probes) ?? [:]
         connections = try c.decodeIfPresent([String].self, forKey: .connections) ?? []
         customConnections = try c.decodeIfPresent([CustomConnection].self, forKey: .customConnections) ?? []
+        tutor = (try? c.decodeIfPresent(TutorLevel.self, forKey: .tutor)) ?? .caveman
     }
 
     /// The saved config, or the defaults when there is no file yet.

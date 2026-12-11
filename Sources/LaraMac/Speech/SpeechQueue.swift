@@ -21,6 +21,25 @@ extension AudioOut {
     public func resume() async {}
 }
 
+/// The clip playing now: its words, when it started, and how long it lasts.
+public struct SpokenClip: Sendable, Equatable {
+    public let text: String
+    public let start: Date
+    public let seconds: Double
+
+    /// How long a WAV clip plays, from its header; a guess from the words if the header can't be read.
+    static func seconds(_ wav: Data, _ text: String) -> Double {
+        let b = [UInt8](wav.prefix(44))
+        if b.count == 44, b[0] == 0x52, b[8] == 0x57 {
+            func u32(_ i: Int) -> Double { Double(UInt32(b[i]) | UInt32(b[i + 1]) << 8 | UInt32(b[i + 2]) << 16 | UInt32(b[i + 3]) << 24) }
+            let channels = Double(UInt16(b[22]) | UInt16(b[23]) << 8), bits = Double(UInt16(b[34]) | UInt16(b[35]) << 8), rate = u32(24)
+            let perSecond = rate * channels * bits / 8
+            if perSecond > 0 { return Double(wav.count - 44) / perSecond }
+        }
+        return Double(text.count) / 14
+    }
+}
+
 /// Speaks sentences in order as they arrive. The next sentence is made while the current one plays,
 /// and `stop()` silences Lara at once.
 public actor SpeechQueue {
@@ -34,6 +53,8 @@ public actor SpeechQueue {
     public private(set) var saying = ""
     /// Characters still to be said, the clip playing now included.
     public private(set) var unsaid = 0
+    /// The clip playing now, for showing her words in step with her voice.
+    public private(set) var clip: SpokenClip?
 
     public func pause() async { await out.pause() }
     public func resume() async { await out.resume() }
@@ -64,6 +85,7 @@ public actor SpeechQueue {
         worker?.cancel()
         worker = nil
         isSpeaking = false
+        clip = nil
         await out.stop()
     }
 
@@ -97,11 +119,15 @@ public actor SpeechQueue {
                     do { return try await synth.audio(for: s) } catch { NSLog("[lara] voice failed for %d chars: %@", s.count, "\(error)"); return nil }
                 }
             }
-            if let audio, g == generation, !Task.isCancelled { saying = text; try? await out.play(audio) }
+            if let audio, g == generation, !Task.isCancelled {
+                saying = text
+                clip = SpokenClip(text: text, start: Date(), seconds: SpokenClip.seconds(audio, text))
+                try? await out.play(audio)
+            }
             if g == generation { unsaid = max(0, unsaid - text.count) }
             if next == nil, pending.isEmpty { break }
         }
         next?.cancel()
-        if g == generation { worker = nil; isSpeaking = false; unsaid = 0 }
+        if g == generation { worker = nil; isSpeaking = false; unsaid = 0; clip = nil }
     }
 }

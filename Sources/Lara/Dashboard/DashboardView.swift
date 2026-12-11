@@ -3,7 +3,7 @@ import LaraMac
 import SwiftUI
 
 enum DashPage: String, CaseIterable, Identifiable {
-    case home = "Home", activity = "Activity", brains = "Brains", voice = "Voice", connections = "Connections", you = "You", permissions = "Permissions", phone = "Phone"
+    case home = "Home", activity = "Activity", brains = "Brains", voice = "Voice", tutor = "Tutor", connections = "Connections", you = "You", permissions = "Permissions", phone = "Phone"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -11,6 +11,7 @@ enum DashPage: String, CaseIterable, Identifiable {
         case .activity: "clock.arrow.circlepath"
         case .brains: "brain"
         case .voice: "waveform"
+        case .tutor: "graduationcap"
         case .connections: "link"
         case .you: "person"
         case .permissions: "lock.shield"
@@ -69,6 +70,7 @@ struct DashboardView: View {
         case .activity: ActivityPage(model: model)
         case .brains: settings("Brains") { BrainsTab(model: model) }
         case .voice: settings("Voice") { VoiceTab(model: model) }
+        case .tutor: settings("Tutor") { TutorTab(model: model) }
         case .connections: settings("Connections") { ConnectionsTab(model: model) }
         case .you: settings("You") { YouTab(model: model) }
         case .permissions: settings("Permissions") { PermissionsView() }

@@ -1047,3 +1047,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Owner's test (02:11): the test message was sent from the owner's own number, so WhatsApp shows it as "Your message".
   Both watches saw the new lines within ~20 s and correctly said it wasn't from either person. Not a bug: a message
   the owner sends never counts as one from someone else. Live check with a real sender still to do.
+- Owner's Java lesson (12:09): it started with installing Java instead of what Java is; a follow-up "explain what Java
+  is" got no drawing; the spoken words didn't show on the board. Fixes: the rule now says draw for every explanation
+  (follow-ups too) and teach the idea before the setup; she speaks the drawing's lines word for word; the board follows
+  her voice (SpeechQueue.clip + BoardSync), drawing each part and captioning the sentence as she says it; tutor levels
+  Caveman (default) / Intermediate / Pro on the dashboard's new Tutor page.

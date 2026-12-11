@@ -201,6 +201,34 @@ struct VoiceTab: View {
     }
 }
 
+/// How simply Lara explains and teaches. One switch on at a time; Caveman is the default.
+struct TutorTab: View {
+    @ObservedObject var model: AppModel
+    var body: some View {
+        Form {
+            Section {
+                ForEach(TutorLevel.allCases, id: \.self) { level in
+                    Toggle(isOn: Binding(get: { model.config.tutor == level }, set: { on in
+                        guard on, model.config.tutor != level else { return }
+                        model.config.tutor = level
+                        model.save()
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(level.title) explanation")
+                            Text(level.blurb).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .toggleStyle(.switch)
+                }
+            } footer: {
+                Text("When \(model.config.persona.name) explains or teaches, she draws it on her board and says it at this level.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
 struct YouTab: View {
     @ObservedObject var model: AppModel
     var body: some View {
