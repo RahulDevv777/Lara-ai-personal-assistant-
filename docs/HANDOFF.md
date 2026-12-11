@@ -240,3 +240,7 @@ it only if the build succeeded (otherwise a second Lara starts). Remove the swit
   sequence, roadmap, code, scene). Layout is in code (SketchLayout) and the pacing follows her voice (SketchPacing).
   Tutor mode works through the persona rule: draw a roadmap, then one topic at a time. The renders were checked offline
   with ImageRenderer.
+- 11 Dec, afternoon: the board now has pages (drawings from one answer), follows her voice (SpeechQueue.clip +
+  BoardSync), shows captions, scales to about 60% of the screen and can be captured. The Tutor page offers Caveman,
+  Intermediate and Pro. Claude checked it on screen: a for-loop lesson (2 pages) and "how the internet works" (a scene)
+  drew in step with her words. Next in the roadmap: Orb v2 (phase 3), then Swiggy ordering, then the website.
