@@ -1057,3 +1057,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   while she spoke all of them. Fix: drawings from one answer become pages ("1 of 4"); the board shows the first and
   turns to the next when her voice reaches its words (or by time if they never match). The board now logs what it
   does ("board shown", "page queued", "turned to page", "drew part … as she said it").
+- Claude's own test (13:27): with two drawings she spoke the second one's lines first, so the board turned straight
+  to page 2 and page 1 was never shown. Fix: the board turns to whichever page her words are from, in any order; the
+  tool result asks for every drawing's lines in the order the drawings were made. The board window can now be
+  screenshotted or recorded (it holds a lesson, not her chat).

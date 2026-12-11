@@ -57,6 +57,9 @@ final class SketchBoard: SketchShower {
             return false
         }
         p.becomesKeyOnlyIfNeeded = true
+        // Unlike her other windows, the board can be captured: it holds a lesson, not her private chat, and the owner
+        // may want to record or share it.
+        p.sharingType = .readOnly
         let x = screen.midX - size.width / 2
         let y = min(screen.maxY - size.height - 24, max(screen.minY + 24, screen.midY - size.height / 2 + 40))
         p.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
@@ -80,10 +83,10 @@ final class SketchBoard: SketchShower {
                     if self.live.speechStart == nil { self.live.speechStart = c.start }
                     let f = c.seconds > 0 ? Date().timeIntervalSince(c.start) / c.seconds : 0
                     let sentence = BoardSync.sentence(in: c.text, at: f)
-                    // A later page's words: turn to it.
-                    for k in (self.page + 1)..<max(self.page + 1, self.pages.count) where BoardSync.part(for: sentence, says: self.pages[k].plan.says) != nil {
+                    // Words from another page (she may take the drawings in any order): turn to it.
+                    if BoardSync.part(for: sentence, says: self.pages[self.page].plan.says) == nil,
+                       let k = self.pages.indices.first(where: { $0 != self.page && BoardSync.part(for: sentence, says: self.pages[$0].plan.says) != nil }) {
                         if self.present(k) { self.note("board turned to page \(k + 1)"); pageSince = Date(); lastPart = -1 }
-                        break
                     }
                     if sentence != self.live.caption { self.live.caption = sentence }
                     let says = self.pages[self.page].plan.says

@@ -41,7 +41,7 @@ public enum DrawTool {
                     let s = try SketchReader.read(a.objectValue ?? [:])
                     guard await board.show(s) else { return .failed("The drawing couldn't be shown. Explain it in words.") }
                     let next = s.kind == .roadmap ? " Then ask if they're ready to start." : ""
-                    return .ok("The drawing is on the board. Now say exactly these lines, word for word and in this order, with nothing before them: " + s.parts.map(\.say).joined(separator: " ") + next)
+                    return .ok("The drawing is on the board. When you speak, say its lines word for word, in this order: " + s.parts.map(\.say).joined(separator: " ") + " If you made more than one drawing for this answer, say each drawing's lines in the order you made the drawings, all of them, and nothing in between." + next)
                 } catch let refused as SketchReader.Refused {
                     return .failed("Nothing was drawn. \(refused.why) Fix it and draw again, or just explain in words.")
                 }
