@@ -1088,3 +1088,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   ink inside), a live pencil board (board.js) with Caveman/Intermediate/Pro switches, drawn cards, scroll reveals,
   and a 20 s film (media/lara.mp4, made with the brag-slim recipe; source in docs/design/film). Old film.js removed.
   Not published: push only on "push it".
+- Phase 5 correction (owner: the black-and-white redesign "looks like shit"): the old website is back (film.js demo,
+  bento, looks, setup), with the matte grey orb and no rings round the hero orb. Added: a one-minute capabilities film
+  (media/lara-film.mp4, source in docs/design/film/film.html) in the old site's style, a live pencil-board tile with
+  Caveman/Intermediate/Pro, "Keeps watch and calls you" and "Orders food" tiles, and the real list of connections.
+  Not published: push only on "push it".

@@ -2,11 +2,11 @@ import { chromium } from 'playwright-core';
 import { mkdirSync } from 'fs';
 const mode = process.argv[2] || 'stills';         // stills | all
 const stills = (process.argv[3] || '').split(',').filter(Boolean).map(Number);
-const fps = 30, total = 20 * fps;
+const fps = 30;
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--allow-file-access-from-files'] });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-await p.goto('file://' + process.cwd() + '/video.html');
-await p.evaluate(() => window.ready);
+await p.goto('file://' + process.cwd() + '/film.html');
+await p.evaluate(() => window.ready); const total = Math.round(await p.evaluate(() => window.TOTAL) * fps);
 mkdirSync(mode === 'all' ? 'frames' : 'stills', { recursive: true });
 const want = new Set(stills.map((s) => Math.round(s * fps)));
 for (let f = 0; f < total; f++) {

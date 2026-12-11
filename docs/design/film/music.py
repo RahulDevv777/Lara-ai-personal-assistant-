@@ -1,7 +1,7 @@
-# Lara film soundtrack: 96 BPM, A minor, 20 s. Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
+# Lara capabilities film soundtrack: 100 BPM, A minor, 64.8 s (108 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
 # all on one beat grid counted from frame 0.
 import numpy as np, wave
-SR, BPM, DUR = 44100, 96, 20.0
+SR, BPM, DUR = 44100, 100, 64.8
 BEAT = 60 / BPM
 N = int(SR * DUR)
 t = np.arange(N) / SR
@@ -23,7 +23,8 @@ def put(sig, start, pan=0.0, gain=1.0):
     mix[i:j, 0] += sig[:j - i] * l * gain; mix[i:j, 1] += sig[:j - i] * r * gain
 
 # Chords, one per bar (4 beats): Am F C G Am F C Am
-chords = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62], [57, 60, 64], [53, 57, 60], [48, 55, 64], [57, 60, 64]]
+loop = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]]
+chords = (loop * 7)[:26] + [[57, 60, 64]]
 bar = 4 * BEAT
 for b, ch in enumerate(chords):
     n = int(bar * SR) + int(.6 * SR); tt = np.arange(n) / SR
@@ -32,17 +33,18 @@ for b, ch in enumerate(chords):
         for d in (-0.08, 0.08):
             f = note(m) * 2 ** (d / 12)
             sig += 2 * (tt * f % 1) - 1          # soft saw, detuned
-    sig = lowpass(sig / 6, 900 if b < 7 else 700) * env(n, .5, .7)
+    sig = lowpass(sig / 6, 900 if b < len(chords) - 1 else 700) * env(n, .5, .7)
     put(sig, b * bar, pan=0, gain=.16)
     # sub bass from beat 6 to beat 26, on beats 1 and 3
     for k in (0, 2):
         at = b * bar + k * BEAT
-        if 6 * BEAT - .01 <= at < 26 * BEAT:
+        if 8 * BEAT - .01 <= at < 100 * BEAT and not (40 <= at / BEAT < 52):
             n2 = int(BEAT * 1.6 * SR); t2 = np.arange(n2) / SR
             put(np.sin(2 * np.pi * note(ch[0] - 24) * t2) * env(n2, .01, .5), at, gain=.30)
 
-# Drums from beat 6 to beat 26: soft kick on every beat, closed hat on the off-beats
-for k in range(6, 26):
+# Drums from beat 8 to beat 100, resting while she draws (beats 40-52): soft kick on every beat, closed hat on the off-beats
+for k in range(8, 100):
+    if 40 <= k < 52: continue
     at = k * BEAT
     n = int(.35 * SR); t2 = np.arange(n) / SR
     f = 110 * np.exp(-t2 * 30) + 45
@@ -52,28 +54,30 @@ for k in range(6, 26):
     hat = rng.standard_normal(n); hat = hat - lowpass(hat, 6000); hat *= np.exp(-np.arange(n) / SR * 60)
     put(hat, at + BEAT / 2, pan=.3, gain=.06)
 
-# Pluck arpeggio in eighths while she draws and works (beat 10 to beat 26)
-for k in range(20, 52):
+# Pluck arpeggio in eighths from beat 8 to beat 100
+for k in range(16, 200):
     at = k * BEAT / 2
-    b = int(at // bar); ch = chords[min(b, 7)]
+    b = int(at // bar); ch = chords[min(b, len(chords) - 1)]
     m = ch[[0, 1, 2, 1][k % 4]] + 12
     n = int(.5 * SR); t2 = np.arange(n) / SR
     pl = (np.sin(2 * np.pi * note(m) * t2) + .3 * np.sin(4 * np.pi * note(m) * t2)) * np.exp(-t2 * 7)
-    put(pl, at, pan=-.25 if k % 2 else .25, gain=.07)
+    put(pl, at, pan=-.25 if k % 2 else .25, gain=.10 if 40 <= k / 2 < 52 else .07)
 
 # Effects, in key and soft: a bell when she wakes (beat 2), swells into each cut, a last chime on the outro.
 def bell(m, at, gain):
     n = int(1.8 * SR); t2 = np.arange(n) / SR
     s = sum(a * np.sin(2 * np.pi * note(m) * h * t2) for h, a in ((1, 1), (2.01, .4), (3.02, .15))) * np.exp(-t2 * 3)
     put(s, at, gain=gain)
-bell(81, 2 * BEAT, .12); bell(88, 2 * BEAT + .02, .06)
-for cut in (6, 10, 20, 26):
+w0 = 1.55 / BEAT
+bell(81, w0 * BEAT, .12); bell(88, w0 * BEAT + .02, .06)
+cuts = [8, 16, 24, 32, 40, 52, 60, 68, 76, 84, 92, 100]
+for cut in cuts:
     n = int(.6 * SR); w = lowpass(rng.standard_normal(n), 2500) * np.linspace(0, 1, n) ** 2
-    put(w, cut * BEAT - .6, gain=.10)
-bell(76, 26 * BEAT, .10); bell(81, 26 * BEAT + .01, .07)
+    put(w, cut * BEAT - .6, gain=.07)
+bell(76, 100 * BEAT, .10); bell(81, 100 * BEAT + .01, .07)
 
 # Master: gentle fade out, peak at -1 dBFS
-fade = int(1.4 * SR); mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
+fade = int(2.0 * SR); mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
 mix /= np.max(np.abs(mix)) / 10 ** (-1 / 20)
 data = (mix * 32767).astype(np.int16)
 with wave.open('music.wav', 'wb') as w:

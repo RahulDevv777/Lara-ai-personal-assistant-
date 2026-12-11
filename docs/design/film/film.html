@@ -1,0 +1,423 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink: #f6f5fb; --soft: #b7b4c9; --dim: #8a879e; --accent: #a898f2; --line: rgba(255,255,255,.09);
+          --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+          --serif: ui-serif, "New York", Georgia, serif; --round: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; }
+  * { box-sizing: border-box; transition: none !important; animation: none !important; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b0a18; font: 400 20px/1.4 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .screen { position: absolute; inset: 0; overflow: hidden;
+    background: radial-gradient(80% 90% at 15% 0%, #3a2d7a 0%, rgba(58,45,122,0) 60%), radial-gradient(70% 80% at 100% 100%, #5b2a68 0%, rgba(91,42,104,0) 62%), linear-gradient(160deg, #15122e, #0b0a18); }
+  .grain { position: absolute; inset: 0; opacity: .05; pointer-events: none; z-index: 40;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .menubar { position: absolute; inset: 0 0 auto 0; height: 36px; display: flex; align-items: center; gap: 22px; padding: 0 22px; font-size: 16px; color: rgba(255,255,255,.9); background: rgba(10,8,22,.45); backdrop-filter: blur(14px); z-index: 30; }
+  .menubar b { font-weight: 600; } .menubar .sp { flex: 1; }
+  .apple { width: 14px; height: 17px; border-radius: 50% 50% 46% 46%; background: rgba(255,255,255,.9); }
+  .micdot { width: 10px; height: 10px; border-radius: 50%; background: #ff9f0a; box-shadow: 0 0 10px #ff9f0a; }
+  .stages { position: absolute; top: 64px; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; z-index: 20; }
+  .stages span { display: flex; align-items: center; gap: 10px; padding: 7px 18px 7px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-size: 16px; background: rgba(10,8,22,.25); }
+  .stages b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.07); font-weight: 500; font-size: 13px; }
+  .stages span.on { color: #0b0b12; background: var(--ink); border-color: var(--ink); }
+  .stages span.on b { background: var(--accent); color: #0b0b12; }
+
+  .chapter { position: absolute; left: 100px; top: 380px; width: 560px; z-index: 10; }
+  .chapter .num { font: 600 18px var(--font); letter-spacing: .16em; color: var(--accent); margin-bottom: 18px; }
+  .chapter h2 { margin: 0; font: 600 68px/1.02 var(--font); letter-spacing: -.03em; }
+  .chapter p { margin: 20px 0 0; font-size: 28px; color: var(--soft); font-weight: 400; }
+
+  .win { position: absolute; border-radius: 18px; overflow: hidden; background: rgba(250,250,254,.97); color: #1a1830;
+         box-shadow: 0 40px 90px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.2) inset; font-size: 25px; }
+  .tb { height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 18px; background: #ecebf5; border-bottom: 1px solid #dcdaec; }
+  .tb i { width: 14px; height: 14px; border-radius: 50%; background: #ff5f57; } .tb i:nth-child(2) { background: #febc2e; } .tb i:nth-child(3) { background: #28c840; }
+  .tb em { margin-left: 12px; font-style: normal; font-weight: 600; color: #4b4868; }
+  .bd { padding: 26px 30px; }
+  .dark.win { background: #121018; color: var(--ink); box-shadow: 0 40px 90px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1) inset; }
+  .dark .tb { background: #1b1826; border-color: rgba(255,255,255,.07); } .dark .tb em { color: #cfcbe6; }
+
+  .bubbles { position: absolute; left: 1230px; bottom: 70px; transform: translateX(-50%); display: grid; gap: 12px; justify-items: center; z-index: 25; width: 900px; }
+  .bub { padding: 15px 28px; border-radius: 999px; font-size: 25px; line-height: 1.3; text-align: center; white-space: nowrap; }
+  .bub.you { background: #f6f5fb; color: #14122a; box-shadow: 0 12px 30px rgba(0,0,0,.3); }
+  .bub.her { background: rgba(20,18,40,.72); color: #fff; border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(16px); }
+  .orbbox { position: absolute; right: 26px; bottom: 18px; width: 260px; height: 260px; z-index: 26; transform-origin: 50% 50%; }
+  .orbbox canvas { width: 260px; height: 260px; display: block; }
+
+  /* scene bits */
+  .search { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px #dcdaec inset; font-size: 22px; }
+  .search .ic { width: 18px; height: 18px; border: 2.5px solid #8c89a8; border-radius: 50%; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
+  .thumb { aspect-ratio: 16/10; border-radius: 12px; position: relative; }
+  .thumb:nth-child(1) { background: linear-gradient(135deg, #c4b5fd, #8b5cf6); } .thumb:nth-child(2) { background: linear-gradient(135deg, #a5f3fc, #60a5fa); } .thumb:nth-child(3) { background: linear-gradient(135deg, #fed7aa, #f472b6); }
+  .thumb .play { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,255,255,.9); }
+  .thumb .play::after { content: ""; position: absolute; left: 21px; top: 16px; border-left: 18px solid #4b3aa6; border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+  .player { margin-top: 20px; display: flex; align-items: center; gap: 16px; font-size: 19px; color: #4b4868; }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: #e2e0ef; position: relative; overflow: hidden; } .bar i { position: absolute; inset: 0; width: 0; background: #6d5bd0; border-radius: 3px; }
+  .line { height: 12px; border-radius: 6px; background: #e6e4f2; margin-top: 14px; }
+
+  .chat { display: grid; gap: 14px; }
+  .msg { max-width: 70%; padding: 12px 20px; border-radius: 22px; font-size: 22px; }
+  .msg.them { background: #e9e8f2; justify-self: start; }
+  .msg.me { background: #0a84ff; color: #fff; justify-self: end; }
+  .delivered { justify-self: end; font-size: 15px; color: #8c89a8; margin-top: -8px; }
+  .compose { margin-top: 22px; padding: 14px 20px; border-radius: 999px; box-shadow: 0 0 0 1px #dcdaec inset; color: #1a1830; font-size: 22px; min-height: 56px; }
+
+  .cal .row { display: flex; gap: 22px; align-items: center; padding: 16px 18px; border-radius: 12px; margin-bottom: 10px; background: #f1f0f8; font-size: 22px; }
+  .cal .row b { width: 80px; color: #6a67a0; font-weight: 600; }
+  .cal .row.new { background: #ece7ff; box-shadow: 0 0 0 2px #8b7cf0 inset; }
+
+  .set .row { display: flex; justify-content: space-between; align-items: center; padding: 18px 6px; border-bottom: 1px solid #e6e4f2; font-size: 23px; }
+  .tog { width: 58px; height: 34px; border-radius: 999px; background: #34c759; position: relative; } .tog::after { content: ""; position: absolute; right: 3px; top: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; }
+  .tog.off { background: #d6d4e2; } .tog.off::after { right: auto; left: 3px; }
+  .ring { position: absolute; pointer-events: none; }
+  .ring path { fill: none; stroke: #ff9f0a; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; }
+  .tag { position: absolute; padding: 6px 14px; border-radius: 999px; background: #ff9f0a; color: #1a1200; font: 600 17px var(--font); }
+
+  .board-title { font: 400 38px var(--serif); }
+  .lvl { position: absolute; right: 30px; top: 70px; font: 500 17px var(--round); color: #0a0a0a; background: #f2f2f2; border-radius: 999px; padding: 6px 16px; }
+  .boardsvg { width: 100%; height: auto; display: block; margin-top: 10px; }
+  .boardsvg .label { fill: #f2f2f2; font: 500 16px var(--round); text-anchor: middle; }
+  .boardsvg .note { fill: #9a9a9a; font: 400 13px var(--round); text-anchor: middle; }
+  .pencil { fill: none; stroke: #ededed; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .pencil.ghost { stroke-width: .8; opacity: .4; }
+  .bcap { text-align: center; font: 500 26px var(--round); min-height: 36px; margin: 6px 0 0; }
+  .dots { position: absolute; inset: 48px 0 0 0; background-image: radial-gradient(rgba(255,255,255,.07) 1.5px, transparent 1.8px); background-size: 28px 28px; }
+
+  .helper { display: grid; grid-template-columns: 22px 200px 1fr 110px; align-items: center; gap: 16px; padding: 18px 4px; border-bottom: 1px solid #e6e4f2; font-size: 22px; }
+  .helper .st { width: 14px; height: 14px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 5px rgba(52,199,89,.18); }
+  .helper em { font-style: normal; color: #6a67a0; font-size: 18px; text-align: right; }
+
+  .watch { display: flex; gap: 20px; align-items: center; }
+  .pulse { width: 22px; height: 22px; border-radius: 50%; background: #34c759; position: relative; flex: none; }
+  .note { position: absolute; width: 460px; padding: 18px 22px; border-radius: 20px; background: rgba(245,244,250,.92); color: #1a1830; box-shadow: 0 20px 50px rgba(0,0,0,.35); font-size: 20px; z-index: 22; }
+  .note b { display: block; font-size: 16px; color: #6a67a0; margin-bottom: 4px; letter-spacing: .02em; }
+  .call { position: absolute; width: 460px; padding: 22px; border-radius: 24px; background: rgba(20,18,40,.85); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(16px); display: flex; gap: 18px; align-items: center; z-index: 22; }
+  .call .ph { width: 58px; height: 58px; border-radius: 50%; background: #34c759; display: grid; place-items: center; flex: none; }
+  .later { position: absolute; padding: 10px 22px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); font-size: 20px; color: #fff; z-index: 21; }
+
+  .order .row { display: flex; justify-content: space-between; padding: 16px 0; border-top: 1px solid #e6e4f2; font-size: 23px; }
+  .order .row span:last-child { color: #6a67a0; } .order .row.total span { color: #1a1830; font-weight: 600; }
+  .qr { position: absolute; width: 300px; padding: 22px; border-radius: 24px; background: #fff; color: #1a1830; text-align: center; box-shadow: 0 30px 70px rgba(0,0,0,.45); z-index: 21; font-size: 19px; }
+  .qr svg { width: 220px; height: 220px; display: block; margin: 0 auto 10px; }
+
+  .focus { display: grid; place-items: center; padding: 30px 0 34px; }
+  .clock { width: 300px; height: 300px; position: relative; }
+  .clock svg { width: 300px; height: 300px; transform: rotate(-90deg); }
+  .clock b { position: absolute; inset: 0; display: grid; place-items: center; font: 300 70px var(--font); font-variant-numeric: tabular-nums; color: #1a1830; }
+
+  .mem .item { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 12px; background: #f1f0f8; margin-bottom: 10px; font-size: 22px; }
+  .mem .item i { width: 26px; height: 26px; border-radius: 50%; background: #8b7cf0; flex: none; color: #fff; font: 700 15px var(--font); font-style: normal; display: grid; place-items: center; }
+  .mem .item.new { background: #ece7ff; box-shadow: 0 0 0 2px #8b7cf0 inset; }
+
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .chip { padding: 16px 14px; border-radius: 14px; background: #f1f0f8; font-size: 20px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  .chip.on { background: #e8f7ee; box-shadow: 0 0 0 2px #34c759 inset; }
+  .chip .ok { color: #1d8a5a; font-weight: 700; }
+  .todo { margin-top: 22px; padding-top: 6px; }
+  .todo div { display: flex; gap: 14px; align-items: center; padding: 12px 4px; font-size: 22px; border-bottom: 1px solid #e6e4f2; }
+  .todo div::before { content: ""; width: 20px; height: 20px; border-radius: 6px; box-shadow: 0 0 0 2px #b9b5d6 inset; }
+
+  .key { position: absolute; left: 1230px; top: 640px; width: 250px; height: 100px; margin-left: -125px; border-radius: 22px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2);
+         box-shadow: 0 10px 0 rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; gap: 14px; font: 500 30px var(--font); color: #fff; z-index: 20; backdrop-filter: blur(10px); }
+  .outro { position: absolute; left: 0; right: 0; text-align: center; z-index: 27; }
+</style></head>
+<body>
+<div class="screen" id="screen">
+  <div class="menubar"><span class="apple"></span><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span class="sp"></span><span class="micdot" id="mic"></span><span>Fri 9:41</span></div>
+  <div class="stages" id="stages"><span><b>1</b>You speak</span><span><b>2</b>She understands</span><span><b>3</b>She does it</span><span><b>4</b>She tells you</span></div>
+  <div class="chapter" id="chapter"><div class="num" id="cnum"></div><h2 id="ctitle"></h2><p id="csub"></p></div>
+  <div id="desk"></div>
+  <div class="bubbles"><div class="bub you" id="you"></div><div class="bub her" id="her"></div></div>
+  <div class="orbbox" id="orbbox"><canvas id="orb" width="260" height="260"></canvas></div>
+  <div class="outro" id="o1" style="top:640px; font: 600 120px/1 var(--font); letter-spacing:-.04em">Lara.</div>
+  <div class="outro" id="o2" style="top:790px; font-size: 36px; color: var(--soft)">Talks. Draws. Does. Asks first.</div>
+  <div class="outro" id="o3" style="top:870px; font-size: 22px; color: var(--dim)">Free for macOS · github.com/RahulDevv777/Lara-ai-personal-assistant-</div>
+  <div class="grain"></div>
+</div>
+
+<script>
+  window.__vt = 0;
+  performance.now = function () { return window.__vt * 1000; };
+  (function () { var n = 4242; Math.random = function () { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; }; })();
+</script>
+<script src="orb.js"></script>
+<script src="board.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+const ease = (x) => { const t = clamp(x, 0, 1); return 1 - Math.pow(1 - t, 3); };
+const spring = (x) => { const t = clamp(x, 0, 1); return 1 - Math.pow(1 - t, 3) * Math.cos(t * 4.2) ; };
+const inOut = (x) => { const t = clamp(x, 0, 1); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const D = 4.8;                    // seconds per scene: 8 beats at 100 BPM
+const typed = (s, t, a, dur) => s.slice(0, Math.round(clamp((t - a) / dur, 0, 1) * s.length));
+// How visible something is at time t: in from a, out at b.
+function vis(t, a, b, fi = .45, fo = .32) { return Math.min(ease((t - a) / fi), 1 - ease((t - (b - fo)) / fo)); }
+function place(el, k, { y = 26, s = .965, x = 0, base = '' } = {}) {
+  el.style.opacity = k; el.style.display = k <= .001 ? 'none' : '';
+  el.style.transform = `${base} translate(${(1 - k) * x}px, ${(1 - k) * y}px) scale(${s + (1 - s) * k})`;
+  el.style.filter = k < 1 ? `blur(${((1 - k) * 6).toFixed(2)}px)` : '';
+}
+const chrome = (title) => `<div class="tb"><i></i><i></i><i></i><em>${title}</em></div>`;
+function win(id, style, title, body, cls = '') {
+  const w = document.createElement('div'); w.className = 'win ' + cls; w.id = id; w.style.cssText = style;
+  w.innerHTML = chrome(title) + `<div class="bd">${body}</div>`; $('desk').appendChild(w); return w;
+}
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); const e = d.firstChild; $('desk').appendChild(e); return e; }
+const W = 'left:720px; top:200px; width:1040px;';
+
+/* Each scene: chapter text, what is said, her state over time, and what moves. Times are seconds within the scene. */
+const scenes = [];
+// 0 — hook: her orb big in the middle, then she settles into her corner
+scenes.push({
+  num: '', title: '', sub: '',
+  say: [], acts: [[0, 'idle', -1], [1.55, 'listening', 0], [3.3, 'idle', -1]],
+  build() {
+    this.h = el(`<div class="outro" style="top:640px; font: 600 104px/1 var(--font); letter-spacing:-.04em">Meet Lara.</div>`);
+    this.s = el(`<div class="outro" style="top:775px; font-size: 34px; color: var(--soft)">She lives on your Mac.</div>`);
+    this.key = el(`<div class="key" style="left:960px; top:860px"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 4 4 13h5v7h6v-7h5z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>right shift</div>`);
+  },
+  update(t) {
+    place(this.h, vis(t, .3, 3.9, .6, .4), { y: 20, s: 1 });
+    place(this.s, vis(t, .6, 3.9, .6, .4), { y: 20, s: 1 });
+    place(this.key, vis(t, 1.0, 3.9, .4, .4), { y: 20 });
+    const press = t > 1.45 && t < 1.75;
+    this.key.style.boxShadow = press ? '0 2px 0 rgba(0,0,0,.35), 0 0 40px rgba(168,152,242,.5)' : '';
+    this.key.style.top = (860 + (press ? 8 : 0)) + 'px';
+  }
+});
+// 1 — play
+scenes.push({
+  num: '01', title: 'Plays what you ask.', sub: 'Music and videos, by name.',
+  say: [[.2, 4.6, 'you', 'Play some lo-fi.'], [3.0, 4.6, 'her', 'Playing lo-fi beats.']],
+  acts: [[.2, 'listening', 0], [1.1, 'thinking', 1], [1.5, 'idle', 2], [3.0, 'speaking', 3], [4.4, 'idle', 3]],
+  build() { this.w = win('w1', W, 'Videos', `<div class="search"><span class="ic"></span><span id="q"></span></div><div class="thumbs"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div><div class="player"><span>▶︎ Lo-fi beats to relax</span><div class="bar"><i id="pb"></i></div><span>2:14</span></div><div class="line" style="width:70%"></div><div class="line" style="width:45%"></div>`); },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    $('q').textContent = typed('lo-fi beats', t, 1.55, .6) || '​';
+    this.w.querySelectorAll('.thumb').forEach((th, i) => { const k = ease((t - 2.0 - i * .1) / .4); th.style.opacity = .3 + .7 * k; th.style.transform = `scale(${.94 + .06 * k})`; });
+    const pick = ease((t - 2.55) / .35), first = this.w.querySelector('.thumb');
+    first.style.boxShadow = `0 0 0 ${4 * pick}px #6d5bd0, 0 14px 30px rgba(80,60,180,${.35 * pick})`;
+    first.innerHTML = pick > .5 ? '<div class="play"></div>' : '';
+    $('pb').style.width = (clamp((t - 2.8) / 2, 0, 1) * 40) + '%';
+    this.w.querySelector('.player').style.opacity = ease((t - 2.7) / .3);
+  }
+});
+// 2 — messages
+scenes.push({
+  num: '02', title: 'Messages, with your yes.', sub: 'She reads it back before she sends.',
+  say: [[.2, 2.05, 'you', 'Text Sam I’ll be late.'], [2.05, 3.5, 'her', 'Send “I’ll be late” to Sam?'], [2.8, 3.5, 'you', 'Yes.'], [3.55, 4.6, 'her', 'Sent.']],
+  acts: [[.2, 'listening', 0], [.95, 'thinking', 1], [1.3, 'idle', 2], [2.05, 'speaking', 3], [2.75, 'listening', 0], [3.2, 'idle', 2], [3.55, 'speaking', 3], [4.3, 'idle', 3]],
+  build() { this.w = win('w2', W, 'Messages — Sam', `<div class="chat"><div class="msg them">Where are you?</div><div class="msg me" id="sent">I’ll be late.</div><div class="delivered" id="dlv">Delivered</div></div><div class="compose" id="cmp"></div>`); },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    const sentK = ease((t - 3.25) / .35);
+    $('cmp').textContent = sentK > .5 ? '' : (typed('I’ll be late.', t, 1.4, .55) || '​');
+    $('sent').style.opacity = sentK; $('sent').style.transform = `translateY(${(1 - sentK) * 40}px)`;
+    $('dlv').style.opacity = ease((t - 3.6) / .3);
+  }
+});
+// 3 — calendar
+scenes.push({
+  num: '03', title: 'Plans your day.', sub: 'Calendar and reminders.',
+  say: [[.2, 4.6, 'you', 'Gym at 6 tomorrow.'], [3.0, 4.6, 'her', 'Added Gym, tomorrow at 6.']],
+  acts: [[.2, 'listening', 0], [1.0, 'thinking', 1], [1.4, 'idle', 2], [3.0, 'speaking', 3], [4.4, 'idle', 3]],
+  build() { this.w = win('w3', W, 'Calendar — Tomorrow', `<div class="cal"><div class="row"><b>09:00</b>Standup</div><div class="row"><b>12:30</b>Lunch with Maya</div><div class="row"><b>15:00</b>Design review</div><div class="row new" id="gym"><b>18:00</b>Gym</div></div>`); },
+  update(t) { place(this.w, vis(t, .1, 4.8)); const k = ease((t - 1.9) / .5); $('gym').style.opacity = k; $('gym').style.transform = `translateX(${(1 - k) * 40}px)`; }
+});
+// 4 — see and point
+scenes.push({
+  num: '04', title: 'Sees your screen.', sub: 'And circles what you ask about.',
+  say: [[.2, 4.6, 'you', 'What does this switch do?'], [3.0, 4.6, 'her', 'It turns Wi-Fi on and off.']],
+  acts: [[.2, 'listening', 0], [1.15, 'thinking', 1], [1.55, 'idle', 2], [3.0, 'speaking', 3], [4.4, 'idle', 3]],
+  build() {
+    this.w = win('w4', W, 'Settings — Network', `<div class="set"><div class="row">Wi-Fi<span class="tog"></span></div><div class="row">Bluetooth<span class="tog"></span></div><div class="row">AirDrop<span class="tog off"></span></div><div class="row">Firewall<span class="tog"></span></div></div>`);
+    this.ring = el(`<svg class="ring" viewBox="0 0 160 100" style="left:0; top:0; width:160px; height:100px; z-index:12"><path pathLength="1" d="M30 52c0-26 50-34 86-26 30 7 34 40 6 52-30 12-86 10-92-18-3-14 10-24 26-28"/></svg>`);
+    this.tag = el(`<div class="tag" style="left:0; top:0; z-index:12">Wi-Fi switch</div>`);
+  },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    const r = this.w.querySelector('.tog').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    this.ring.style.left = (cx - 80) + 'px'; this.ring.style.top = (cy - 50) + 'px';
+    this.tag.style.left = (cx - 270) + 'px'; this.tag.style.top = (cy - 18) + 'px';
+    const k = vis(t, 1.6, 4.8, .1);
+    this.ring.style.opacity = k; this.ring.querySelector('path').style.strokeDashoffset = String(1 - ease((t - 1.6) / .7));
+    place(this.tag, vis(t, 2.2, 4.8, .3), { y: 10 });
+  }
+});
+// 5 — pencil board
+scenes.push({
+  num: '05', title: 'Explains with a pencil.', sub: 'Caveman, Intermediate or Pro.',
+  len: 7.2,
+  say: [[.2, 1.35, 'you', 'How does the internet work?']],
+  acts: [[.2, 'listening', 0], [1.0, 'thinking', 1], [1.35, 'speaking', 3], [6.9, 'idle', 3]],
+  build() {
+    this.w = win('w5', W, 'Lara — board', `<div class="dots"></div><div style="position:relative"><div class="board-title">How the internet works</div><svg class="boardsvg" id="bsvg"></svg><p class="bcap" id="bcap"></p></div>`, 'dark');
+    this.lvl = document.createElement('div'); this.lvl.className = 'lvl'; this.lvl.textContent = 'Caveman'; this.w.appendChild(this.lvl);
+    this.board = new LaraBoard($('bsvg'), $('bcap'), 'caveman'); this.board.part = 1.3; this.board.hold = 30;
+  },
+  update(t) { place(this.w, vis(t, .1, 7.2)); this.board.render(clamp(t - 1.4, 0, 5.6)); $('bcap').style.opacity = t < 1.45 ? 0 : 1; }
+});
+// 6 — helpers
+scenes.push({
+  num: '06', title: 'Helpers work alone.', sub: 'Research, tidy, draft. Then report.',
+  say: [[.2, 4.6, 'you', 'Research laptops under ₹80,000.'], [3.1, 4.6, 'her', 'A helper is on it. I’ll tell you.']],
+  acts: [[.2, 'listening', 0], [1.2, 'thinking', 1], [1.55, 'idle', 2], [3.1, 'speaking', 3], [4.4, 'idle', 3]],
+  build() {
+    const row = (n, what, id) => `<div class="helper"><span class="st"></span><b>${n}</b><div><div style="font-size:18px;color:#6a67a0;margin-bottom:8px">${what}</div><div class="bar"><i id="${id}"></i></div></div><em id="${id}e">working</em></div>`;
+    this.w = win('w6', W, 'Helpers', row('Researcher', 'Comparing 12 laptops', 'h1') + row('Organizer', 'Tidying Downloads', 'h2') + row('Maker', 'Drafting your report', 'h3'));
+  },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    const p = [[1.7, .72], [1.6, 1], [1.9, .45]];
+    p.forEach(([a, m], i) => { const k = clamp((t - a) / 2.6, 0, 1) * m; $('h' + (i + 1)).style.width = (k * 100) + '%'; $('h' + (i + 1) + 'e').textContent = k >= .999 ? 'done ✓' : 'working'; });
+    this.w.querySelectorAll('.helper').forEach((h, i) => { const k = ease((t - .5 - i * .15) / .4); h.style.opacity = k; });
+  }
+});
+// 7 — watch and call
+scenes.push({
+  num: '07', title: 'Keeps watch. Calls you.', sub: 'Mail, web pages and apps.',
+  say: [[.2, 1.9, 'you', 'Call me when Sam replies on WhatsApp.'], [3.3, 4.6, 'her', 'Sam replied: on my way.']],
+  acts: [[.2, 'listening', 0], [1.3, 'thinking', 1], [1.65, 'idle', 2], [3.3, 'speaking', 3], [4.4, 'idle', 3]],
+  build() {
+    this.w = win('w7', 'left:720px; top:220px; width:820px;', 'Keeping watch', `<div class="watch"><span class="pulse" id="pulse"></span><div><b style="font-size:26px">WhatsApp · Sam</b><div style="color:#6a67a0;font-size:19px;margin-top:4px">a new message · checked every few seconds</div></div></div>`);
+    this.later = el(`<div class="later" style="left:1010px; top:520px">2 hours later</div>`);
+    this.note = el(`<div class="note" style="left:1400px; top:60px"><b>WHATSAPP</b><strong>Sam</strong> · On my way!</div>`);
+    this.call = el(`<div class="call" style="left:1010px; top:600px"><div class="ph"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="#fff"/></svg></div><div><div style="font-size:24px;font-weight:600">Lara is calling…</div><div style="color:#b7b4c9;font-size:18px">Your phone</div></div></div>`);
+  },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    const ph = (t * 1.6) % 1; $('pulse').style.boxShadow = `0 0 0 ${ph * 16}px rgba(52,199,89,${.35 * (1 - ph)})`;
+    place(this.later, vis(t, 1.75, 2.75, .25, .25), { y: 10 });
+    place(this.note, vis(t, 2.5, 4.8, .35), { x: 60, y: 0 });
+    place(this.call, vis(t, 2.85, 4.8, .4), { y: 30 });
+    const ring = Math.sin(t * 30) * (t > 2.9 && t < 3.6 ? 3 : 0);
+    this.call.querySelector('.ph').style.transform = `rotate(${ring * 3}deg)`;
+  }
+});
+// 8 — order food
+scenes.push({
+  num: '08', title: 'Orders food.', sub: 'You scan and pay. She never pays.',
+  say: [[.2, 1.85, 'you', 'A veg biryani on Swiggy.'], [1.85, 3.0, 'her', 'Veg biryani, ₹279. Place it?'], [2.75, 3.25, 'you', 'Yes.'], [3.4, 4.6, 'her', 'Scan the code to pay.']],
+  acts: [[.2, 'listening', 0], [.95, 'thinking', 1], [1.25, 'idle', 2], [1.85, 'speaking', 3], [2.7, 'listening', 0], [3.05, 'idle', 2], [3.4, 'speaking', 3], [4.4, 'idle', 3]],
+  build() {
+    this.w = win('w8', 'left:720px; top:200px; width:720px;', 'Swiggy — your cart', `<div class="order"><div style="font-size:30px;font-weight:600">Biryani House</div><div style="color:#6a67a0;font-size:18px;margin:4px 0 16px">about 30 min</div><div class="row" data-i="0"><span>Veg biryani × 1</span><span>₹249</span></div><div class="row" data-i="1"><span>Delivery</span><span>₹30</span></div><div class="row total" data-i="2"><span>Total</span><span>₹279</span></div></div>`);
+    let n = 7; const r = () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
+    let cells = '';
+    for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) {
+      const f = (i < 7 && j < 7) || (i > 13 && j < 7) || (i < 7 && j > 13);
+      const ring = f && ((i % 14 === 0 || i % 14 === 6 || j % 14 === 0 || j % 14 === 6) || (i % 14 >= 2 && i % 14 <= 4 && j % 14 >= 2 && j % 14 <= 4));
+      if (f ? ring : r() > .52) cells += `<rect x="${i}" y="${j}" width="1" height="1"/>`;
+    }
+    this.qr = el(`<div class="qr" style="left:1490px; top:230px"><svg viewBox="-1 -1 23 23" shape-rendering="crispEdges" fill="#1a1830">${cells}</svg><b>Scan to pay</b><div style="color:#6a67a0;font-size:16px">You pay in your UPI app</div></div>`);
+  },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    this.w.querySelectorAll('.order .row').forEach((row) => { const k = ease((t - 1.1 - row.dataset.i * .18) / .35); row.style.opacity = k; row.style.transform = `translateX(${(1 - k) * 24}px)`; });
+    place(this.qr, vis(t, 3.2, 4.8, .45), { y: 34, s: .9 });
+  }
+});
+// 9 — focus
+scenes.push({
+  num: '09', title: 'Keeps you focused.', sub: 'A timer, and a nudge when you drift.',
+  say: [[.2, 2.6, 'you', 'Focus for 25 minutes.'], [2.75, 4.6, 'her', 'Back to work. 24 minutes left.']],
+  acts: [[.2, 'listening', 0], [.95, 'thinking', 1], [1.3, 'idle', 2], [2.75, 'speaking', 3], [4.4, 'idle', 3]],
+  build() {
+    this.w = win('w9', 'left:720px; top:200px; width:640px;', 'Focus', `<div class="focus"><div class="clock"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#e6e4f2" stroke-width="8"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="#8b7cf0" stroke-width="8" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg><b id="tm">25:00</b></div></div>`);
+    this.yt = win('w9b', 'left:1290px; top:440px; width:470px;', 'Videos', `<div class="thumbs" style="grid-template-columns:1fr 1fr"><div class="thumb"></div><div class="thumb"></div></div>`);
+  },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    const run = clamp(t - 1.5, 0, 4); const secs = Math.max(0, 25 * 60 - Math.floor(run * 40));
+    $('tm').textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+    $('arc').style.strokeDashoffset = String(1 - (secs / 1500) * ease((t - 1.3) / .5));
+    const k = vis(t, 2.0, 3.55, .35, .3);
+    const shake = t > 2.6 && t < 3.2 ? Math.sin(t * 60) * 10 : 0;
+    place(this.yt, k, { y: 30, base: `translateX(${shake}px)` });
+  }
+});
+// 10 — remember
+scenes.push({
+  num: '10', title: 'Remembers.', sub: 'Tell her once. It stays.',
+  say: [[.2, 1.6, 'you', 'Remember: the spare key is with Maya.'], [1.6, 2.5, 'her', 'Got it.'], [2.5, 3.3, 'you', 'Where’s the spare key?'], [3.3, 4.6, 'her', 'With Maya.']],
+  acts: [[.2, 'listening', 0], [1.1, 'thinking', 1], [1.3, 'idle', 2], [1.6, 'speaking', 3], [2.45, 'listening', 0], [3.05, 'thinking', 1], [3.3, 'speaking', 3], [4.4, 'idle', 3]],
+  build() { this.w = win('w10', 'left:720px; top:220px; width:880px;', 'Lara — memory', `<div class="mem"><div class="item"><i>✓</i>Mom’s birthday is May 3</div><div class="item"><i>✓</i>Tea, no sugar</div><div class="item new" id="key"><i>✓</i>The spare key is with Maya</div></div>`); },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8)); const k = ease((t - 1.3) / .45); $('key').style.opacity = k; $('key').style.transform = `translateY(${(1 - k) * 20}px)`;
+    const hl = t > 3.1 && t < 4.4 ? 1 : 0; $('key').style.boxShadow = `0 0 0 ${2 + hl * 2}px #8b7cf0 inset, 0 0 ${hl * 30}px rgba(139,124,240,.45)`;
+  }
+});
+// 11 — connections
+scenes.push({
+  num: '11', title: 'Connects your tools.', sub: 'Notion, Drive, Slack, Swiggy and more.',
+  say: [[.2, 3.1, 'you', 'What’s on my Notion today?'], [3.1, 4.6, 'her', 'Three tasks. Ship the site first.']],
+  acts: [[.2, 'listening', 0], [1.1, 'thinking', 1], [1.45, 'idle', 2], [3.1, 'speaking', 3], [4.4, 'idle', 3]],
+  build() {
+    const names = ['Notion', 'Google Drive', 'Slack', 'Swiggy', 'Dropbox', 'Canva', 'Jira', 'Hugging Face'];
+    this.w = win('w11', W, 'Lara — connections', `<div class="chips">${names.map((n, i) => `<div class="chip" data-i="${i}">${n}<span class="ok">✓</span></div>`).join('')}</div><div class="todo" id="todo"><div>Ship the website</div><div>Call the bank</div><div>Review the draft</div></div>`);
+  },
+  update(t) {
+    place(this.w, vis(t, .1, 4.8));
+    this.w.querySelectorAll('.chip').forEach((c) => { const on = t > .6 + c.dataset.i * .1; c.classList.toggle('on', on); c.querySelector('.ok').style.opacity = on ? 1 : 0; });
+    this.w.querySelectorAll('.todo div').forEach((d, i) => { const k = ease((t - 1.9 - i * .18) / .35); d.style.opacity = k; d.style.transform = `translateX(${(1 - k) * 24}px)`; });
+  }
+});
+// 12 — outro
+scenes.push({ num: '', title: '', sub: '', say: [], acts: [[0, 'idle', -1]], build() {}, update() {} });
+
+scenes.forEach((sc) => { sc.len = sc.len || D; });
+const starts = []; let acc = 0; for (const sc of scenes) { starts.push(acc); acc += sc.len; }
+const TOTAL = acc;
+const orb = new LaraOrb($('orb'), {});
+orb.sp.open.x = 0;
+let built = -1, woke = false;
+
+function stateAt(sc, lt) { let a = ['idle', -1]; for (const [t, act, st] of sc.acts) if (lt >= t) a = [act, st]; return a; }
+
+window.frame = function (t) {
+  window.__vt = t;
+  let i = 0; while (i < scenes.length - 1 && t >= starts[i + 1]) i++;
+  const lt = t - starts[i], sc = scenes[i];
+  if (built !== i) { $('desk').innerHTML = ''; sc.build(); built = i; }
+  sc.update(lt);
+
+  // Chapter text
+  const ck = sc.title ? vis(lt, .05, sc.len, .5, .3) : 0;
+  $('cnum').textContent = sc.num; $('ctitle').textContent = sc.title; $('csub').textContent = sc.sub;
+  place($('chapter'), ck, { y: 22, s: 1 });
+
+  // Bubbles: the newest of each that is showing
+  for (const who of ['you', 'her']) {
+    let cur = null; for (const s of sc.say) if (s[2] === who && lt >= s[0] && lt < s[1]) cur = s;
+    const b = $(who);
+    if (!cur) { b.style.display = 'none'; continue; }
+    b.style.display = ''; b.textContent = cur[3];
+    const k = Math.min(ease((lt - cur[0]) / .28), 1 - ease((lt - (cur[1] - .2)) / .2));
+    b.style.opacity = k; b.style.transform = `translateY(${(1 - k) * 14}px) scale(${.96 + .04 * k})`;
+  }
+
+  // Her state, the mic dot and the four stages
+  const [act, st] = stateAt(sc, lt);
+  if (!woke && t >= 1.55) { orb.wake(); woke = true; }
+  if (woke) orb.setActivity(act);
+  orb.level = act === 'listening' ? .3 + .35 * Math.abs(Math.sin(t * 9)) : act === 'speaking' ? .35 + .35 * Math.abs(Math.sin(t * 7.3)) * Math.abs(Math.sin(t * 2.1 + 1)) : 0;
+  $('mic').style.opacity = act === 'listening' ? 1 : 0;
+  const sk = i === 0 || i === scenes.length - 1 ? 0 : vis(lt, .05, sc.len, .4, .3);
+  $('stages').style.opacity = sk;
+  $('stages').querySelectorAll('span').forEach((s, k) => s.classList.toggle('on', k === st));
+
+  // The orb: big in the middle at the start and the end, in her corner in between
+  const end = TOTAL - D;
+  const ok = t < D ? 1 - inOut((t - 3.5) / 1.2) : inOut((t - end + .1) / 1.1);
+  const ob = $('orbbox');
+  ob.style.transform = `translate(${(960 - 1764) * ok}px, ${(390 - 932) * ok}px) scale(${1 + .6 * ok})`;
+  ob.style.opacity = ease(t / .8);
+  orb.renderAt(t);
+
+  // Outro words
+  place($('o1'), vis(t, end + .9, TOTAL + 1, .6), { y: 20, s: 1 });
+  place($('o2'), vis(t, end + 1.3, TOTAL + 1, .6), { y: 20, s: 1 });
+  place($('o3'), vis(t, end + 1.7, TOTAL + 1, .6), { y: 20, s: 1 });
+  return true;
+};
+window.TOTAL = TOTAL;
+window.ready = document.fonts.ready.then(() => true);
+</script>
+</body></html>
