@@ -7,7 +7,7 @@
 <meta name="description" content="Tap Right Shift, say what you need, and Lara does it on your Mac, then tells you out loud.">
 <meta name="theme-color" content="#050508">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=2026-12-11">
+<link rel="stylesheet" href="styles.css?v=2026-12-11b">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -62,7 +62,7 @@
   </div>
   <div class="movie-frame">
     <video id="movieVideo" src="media/lara-film.mp4" poster="media/lara-film-poster.jpg" preload="metadata" playsinline controls></video>
-    <button class="movie-play" id="moviePlay"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Play the film <span>1:21 · sound on</span></button>
+    <button class="movie-play" id="moviePlay"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Play the film <span>1:27 · sound on</span></button>
   </div>
 </section>
 
@@ -116,7 +116,7 @@
     <div class="how-orb"><canvas id="howOrb" width="420" height="420" role="img" aria-label="Lara's orb, showing what she does at each step"></canvas>
       <p class="cap" id="howCap" aria-live="polite">Listening</p></div>
     <ol class="steps4" id="steps4">
-      <li class="step" data-act="listening" data-wake data-cap="Listening"><i></i><b>1</b><h3>Tap Right Shift</h3><p>Her orb appears. Just talk.</p></li>
+      <li class="step" data-act="listening" data-wake data-cap="Listening"><i></i><b>1</b><h3>Tap Right Shift</h3><p>She comes out of your notch. Just talk.</p></li>
       <li class="step" data-act="thinking" data-cap="Thinking"><i></i><b>2</b><h3>She understands</h3><p>Your voice becomes words. Her brain decides.</p></li>
       <li class="step" data-act="speaking" data-cap="Answering"><i></i><b>3</b><h3>She does it</h3><p>Opens, clicks, types, sends. Then tells you.</p></li>
       <li class="step" data-act="idle" data-cap="Ready"><i></i><b>4</b><h3>Ask again, or stop</h3><p>Talk over her. Tap Right Shift to stop.</p></li>
@@ -152,6 +152,10 @@
         <h3>Orders food</h3><p>She fills your Swiggy cart and asks first. You scan the code and pay. She never pays.</p></article>
       <article class="tile s6 pencil-tile"><div class="vis v-board"><div class="v-board-top"><b>How the internet works</b><div class="lv" role="radiogroup" aria-label="Explain it at this level"><button role="radio" aria-checked="true" class="on" data-level="caveman">Caveman</button><button role="radio" aria-checked="false" data-level="intermediate">Intermediate</button><button role="radio" aria-checked="false" data-level="pro">Pro</button></div></div><svg class="board-svg" id="boardSvg" aria-label="A pencil drawing of how the internet works"></svg><p class="board-cap" id="boardCap" aria-live="off"></p></div>
         <h3>Explains with a pencil</h3><p>Ask how something works. She draws it part by part while she talks, as simple or as deep as you like.</p></article>
+      <article class="tile s3"><div class="vis v-notch" aria-hidden="true"><div class="n-bar"><span class="n-pill"><span class="n-eyes"><i></i><i></i></span><span class="n-voice"><i></i><i></i><i></i><i></i><i></i></span></span></div><div class="n-card"><em>“What's the weather?”</em><b>Sunny, 28 degrees.</b></div><span class="n-orb"></span></div>
+        <h3>Lives in your notch</h3><p>Quick answers come out of the notch and tuck back in. For drawings, cards and questions, her orb comes down. Prefer the orb only, or no words on screen? Both are switches in Settings.</p></article>
+      <article class="tile s3"><div class="vis v-lessons" aria-hidden="true"><span class="ask">Should I save this as a note?</span><span class="l-row new"><i></i>How the internet works<em>just now</em></span><span class="l-row"><i></i>Python lists<em>Tue</em></span></div>
+        <h3>Keeps your lessons</h3><p>After she explains something, she asks if you want it saved. Say yes and she writes detailed notes, kept under Tutor in her dashboard.</p></article>
       <article class="tile s6 wide"><div class="vis v-conn" aria-hidden="true"><span>Notion</span><span>Google Drive</span><span>Slack</span><span>Swiggy</span><span class="soon">+ 12 more</span></div>
         <div><h3>Connects your services</h3><p>Notion, Google Drive, Slack, Jira, Asana, Dropbox, Canva, Hugging Face and more. You sign in; she never sees your password.</p></div></article>
     </div>
@@ -277,9 +281,9 @@
     <circle cx="11.4" cy="16.7" r="5.2"/><circle cx="36.6" cy="16.7" r="5.2"/><circle cx="11.4" cy="31.3" r="5.2"/><circle cx="36.6" cy="31.3" r="5.2"/></g></symbol>
 </svg>
 
-<script src="orb.js?v=2026-12-11"></script>
-<script src="film.js?v=2026-12-11"></script>
-<script src="board.js?v=2026-12-11"></script>
-<script src="site.js?v=2026-12-11"></script>
+<script src="orb.js?v=2026-12-11b"></script>
+<script src="film.js?v=2026-12-11b"></script>
+<script src="board.js?v=2026-12-11b"></script>
+<script src="site.js?v=2026-12-11b"></script>
 </body>
 </html>

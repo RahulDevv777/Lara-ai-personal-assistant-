@@ -1,7 +1,7 @@
-# Lara capabilities film soundtrack: 80 BPM, A minor, 81 s (108 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
+# Lara capabilities film soundtrack: 80 BPM, A minor, 87 s (116 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
 # all on one beat grid counted from frame 0.
 import numpy as np, wave
-SR, BPM, DUR = 44100, 80, 81.0
+SR, BPM, DUR = 44100, 80, 87.0
 BEAT = 60 / BPM
 N = int(SR * DUR)
 t = np.arange(N) / SR
@@ -24,7 +24,7 @@ def put(sig, start, pan=0.0, gain=1.0):
 
 # Chords, one per bar (4 beats): Am F C G Am F C Am
 loop = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]]
-chords = (loop * 7)[:26] + [[57, 60, 64]]
+chords = (loop * 8)[:28] + [[57, 60, 64]]
 bar = 4 * BEAT
 for b, ch in enumerate(chords):
     n = int(bar * SR) + int(.6 * SR); tt = np.arange(n) / SR
@@ -38,12 +38,12 @@ for b, ch in enumerate(chords):
     # sub bass from beat 6 to beat 26, on beats 1 and 3
     for k in (0, 2):
         at = b * bar + k * BEAT
-        if 8 * BEAT - .01 <= at < 100 * BEAT and not (40 <= at / BEAT < 52):
+        if 8 * BEAT - .01 <= at < 108 * BEAT and not (40 <= at / BEAT < 52):
             n2 = int(BEAT * 1.6 * SR); t2 = np.arange(n2) / SR
             put(np.sin(2 * np.pi * note(ch[0] - 24) * t2) * env(n2, .01, .5), at, gain=.30)
 
 # Drums from beat 8 to beat 100, resting while she draws (beats 40-52): soft kick on every beat, closed hat on the off-beats
-for k in range(8, 100):
+for k in range(8, 108):
     if 40 <= k < 52: continue
     at = k * BEAT
     n = int(.35 * SR); t2 = np.arange(n) / SR
@@ -55,7 +55,7 @@ for k in range(8, 100):
     put(hat, at + BEAT / 2, pan=.3, gain=.06)
 
 # Pluck arpeggio in eighths from beat 8 to beat 100
-for k in range(16, 200):
+for k in range(16, 216):
     at = k * BEAT / 2
     b = int(at // bar); ch = chords[min(b, len(chords) - 1)]
     m = ch[[0, 1, 2, 1][k % 4]] + 12
@@ -70,11 +70,11 @@ def bell(m, at, gain):
     put(s, at, gain=gain)
 w0 = 1.55 * 1.25 / BEAT
 bell(81, w0 * BEAT, .12); bell(88, w0 * BEAT + .02, .06)
-cuts = [8, 16, 24, 32, 40, 52, 60, 68, 76, 84, 92, 100]
+cuts = [8, 16, 24, 32, 40, 52, 60, 68, 76, 84, 92, 100, 108]
 for cut in cuts:
     n = int(.6 * SR); w = lowpass(rng.standard_normal(n), 2500) * np.linspace(0, 1, n) ** 2
     put(w, cut * BEAT - .6, gain=.07)
-bell(76, 100 * BEAT, .10); bell(81, 100 * BEAT + .01, .07)
+bell(76, 108 * BEAT, .10); bell(81, 108 * BEAT + .01, .07)
 
 # Master: gentle fade out, peak at -1 dBFS
 fade = int(2.0 * SR); mix[-fade:] *= np.linspace(1, 0, fade)[:, None]

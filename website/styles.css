@@ -658,3 +658,30 @@ h2 { margin-bottom: 16px; }
 .movie-play span { color: #6b6890; font-weight: 400; font-size: 14px; }
 .movie-play:hover { transform: translateY(-2px); background: #fff; }
 @media (max-width: 560px) { .movie-play { left: 12px; bottom: 12px; padding: 9px 14px 9px 12px; font-size: 14px; } .movie-play span { display: none; } }
+
+/* Lives in your notch */
+.v-notch { display: block; background: radial-gradient(90% 120% at 20% 0%, rgba(120,96,240,.22), transparent 60%), rgba(255,255,255,.035); }
+.v-notch .n-bar { position: absolute; inset: 0 0 auto 0; height: 22px; background: rgba(255,255,255,.06); }
+.v-notch .n-pill { position: absolute; left: 50%; top: 0; height: 24px; width: 84px; transform: translateX(-50%); background: #000; border-radius: 0 0 12px 12px; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; animation: npill 6s infinite cubic-bezier(.3,1.3,.5,1); }
+.v-notch .n-eyes, .v-notch .n-voice { display: flex; gap: 4px; align-items: center; opacity: 0; animation: nshow 6s infinite; }
+.v-notch .n-eyes i { width: 5px; height: 11px; border-radius: 3px; background: #fff; animation: nblink 3.7s infinite; }
+.v-notch .n-voice { gap: 2px; } .v-notch .n-voice i { width: 3px; height: 10px; border-radius: 2px; background: #fff; animation: nvoice 1s infinite ease-in-out; }
+.v-notch .n-voice i:nth-child(2) { animation-delay: -.2s; } .v-notch .n-voice i:nth-child(3) { animation-delay: -.4s; } .v-notch .n-voice i:nth-child(4) { animation-delay: -.6s; } .v-notch .n-voice i:nth-child(5) { animation-delay: -.8s; }
+.v-notch .n-card { position: absolute; left: 50%; top: 32px; width: 72%; transform: translateX(-50%); padding: 10px 14px; border-radius: 14px; background: #000; color: #fff; text-align: center; display: grid; gap: 3px; box-shadow: 0 10px 24px rgba(0,0,0,.5); animation: ncard 6s infinite; }
+.v-notch .n-card em { font-style: normal; color: rgba(255,255,255,.6); font-size: 11.5px; } .v-notch .n-card b { font-weight: 500; }
+.v-notch .n-orb { position: absolute; right: 16px; bottom: 14px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8a8a8f, #2a2a2e 70%); box-shadow: 0 6px 16px rgba(0,0,0,.5); opacity: .35; }
+@keyframes npill { 0%, 8% { width: 84px; } 16%, 84% { width: 190px; } 92%, 100% { width: 84px; } }
+@keyframes nshow { 0%, 12% { opacity: 0; } 18%, 82% { opacity: 1; } 88%, 100% { opacity: 0; } }
+@keyframes ncard { 0%, 18% { opacity: 0; transform: translate(-50%, -8px); } 26%, 80% { opacity: 1; transform: translate(-50%, 0); } 86%, 100% { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes nblink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.15); } }
+@keyframes nvoice { 0%, 100% { transform: scaleY(.4); } 50% { transform: scaleY(1); } }
+
+/* Keeps your lessons */
+.v-lessons { display: grid; align-content: center; justify-items: center; gap: 8px; }
+.v-lessons .ask { padding: 7px 14px; border-radius: 999px; background: #000; color: #fff; font-weight: 500; margin-bottom: 4px; }
+.v-lessons .l-row { display: flex; align-items: center; gap: 10px; width: 74%; padding: 9px 14px; border-radius: 12px; background: #f6f5fb; font-weight: 500; }
+.v-lessons .l-row i { width: 10px; height: 13px; border-radius: 2px; box-shadow: 0 0 0 1.5px #8c89a8 inset; }
+.v-lessons .l-row em { margin-left: auto; font-style: normal; color: #6b6890; font-size: 11.5px; font-weight: 400; }
+.v-lessons .l-row.new { box-shadow: 0 0 0 2px #8b7cf0 inset; background: #f1edff; animation: lnew 6s infinite; }
+@keyframes lnew { 0%, 30% { opacity: 0; transform: translateY(-6px); } 40%, 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .v-notch *, .v-lessons .l-row.new { animation: none !important; } .v-notch .n-pill { width: 190px; } .v-notch .n-eyes, .v-notch .n-voice { opacity: 1; } }
