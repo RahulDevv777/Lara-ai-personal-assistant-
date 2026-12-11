@@ -30,7 +30,7 @@ struct NotchView: View {
             if shape.open, let line {
                 Text(line)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(3)
                     .truncationMode(.head)
                     .multilineTextAlignment(.center)
@@ -98,7 +98,7 @@ struct NotchEyes: View {
             let look: CGFloat = state == .thinking ? CGFloat(sin(t * 3)) * 3 : 0
             HStack(spacing: 5) {
                 ForEach(0..<2, id: \.self) { _ in
-                    Capsule().fill(Color(white: 0.92))
+                    Capsule().fill(Color(white: 0.6))
                         .frame(width: 6, height: blink ? 2 : 13)
                 }
             }
@@ -117,7 +117,7 @@ struct NotchVoice: View {
             let t = tl.date.timeIntervalSinceReferenceDate
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { i in
-                    Capsule().fill(Color(white: 0.92))
+                    Capsule().fill(Color(white: 0.5))
                         .frame(width: 3, height: height(i, t))
                 }
             }
