@@ -73,7 +73,13 @@ public final class TurnCoordinator: ObservableObject {
         self.leastToInterrupt = leastToInterrupt
         self.ear = ear; self.mayInterrupt = mayInterrupt
         self.mic = mic; self.transcriber = transcriber; self.speech = speech; self.brain = brain
-        self.makeDetector = detector ?? { SilenceDetector(endSilence: 1.1, maxNoSpeech: idleTimeout) }
+        self.makeDetector = detector ?? { Self.defaultDetector(idleTimeout: idleTimeout) }
+    }
+
+    /// Her usual listener: 1.1 s of quiet ends what was said, judged against the room's own level so no one has to
+    /// set the Mac's input volume (owner, 2026-12-11).
+    nonisolated static func defaultDetector(idleTimeout: TimeInterval) -> SilenceDetector {
+        SilenceDetector(endSilence: 1.1, maxNoSpeech: idleTimeout, adaptive: true)
     }
 
     // MARK: controls

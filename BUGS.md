@@ -1114,3 +1114,22 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   Dashboard, Tutor: a Notes list under the levels, newest first, click to read, "Open folder". Tests: LessonsTests.
   Tried live: "Explain what a Python list is", then "Yes, save it" saved "Python list.md" with summary, code, example
   and key terms, and it showed in the Tutor tab. Her spoken question itself is not in the log (replies aren't kept).
+
+## BUG-47 follow-up — listening that adjusts to every mic volume, voice and room (owner's OK in words, 2026-12-11)
+**Owner:** "the user cannot adjust the sound input… however the user talks, Lara should be able to listen and respond."
+**Cause (seen):** one fixed loudness line (0.012). Today the room alone at input volume 29 read min 0.008, median
+0.024, bursts to 0.08 (talk or a TV nearby; nothing playing on the Mac), so the old line never heard silence (30 s).
+**Fix (installed):** `SilenceDetector(adaptive:)`, used by `TurnCoordinator.defaultDetector` (listening and yes/no).
+Speech = 2.5 × the quietest quarter second of this listen (at least 0.003), everything heard re-judged as the room
+turns out quieter (BUG-01 #7). End = 1.1 s of quarter-second averages under 2 × the room's usual level, never more
+than half the owner's own voice. Talk-over (`CutInDetector`), Right Shift, wake: unchanged.
+Tests: SilenceAdaptTests (12), old SilenceDetectorTests unchanged; `RealMicReplayTests` replays recordings when
+LARA_MIC_DIR is set.
+**Real mic, test voice from the Mac's speaker (recordings at input 20/29/50/80):** old never ended at 29, 50, 80 and cut
+a soft sentence at 20; new ended 0.8–1.4 s after the sentence in all loud-voice cases and gave up correctly on room
+alone. A voice softer than the room's talk still does not end (30 s cap), as before.
+**Live (input 29, same noisy room):** first try ended 0.9 s after (transcription unclear); after the second change:
+"capital of Japan" heard right but ended ~11 s after; "two plus two" heard right but at the 30 s cap. Not solved live
+with the test voice, which reaches the mic about as loud as the room's own talk. Two fixes tried: stopped, told the owner.
+**Next (needs the owner):** their own voice at normal distance; if still slow, Apple's voice processing (noise
+suppression and automatic gain) on her mic, with the owner's OK.
