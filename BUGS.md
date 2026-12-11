@@ -1135,3 +1135,12 @@ with the test voice, which reaches the mic about as loud as the room's own talk.
 suppression and automatic gain) on her mic, with the owner's OK.
 **Owner tried it with their own voice (2026-12-11):** "Answers fast." Accepted. Voice processing not needed now;
 keep it as the next step only if slow answers come back in a loud room.
+
+## "What is time" opened the drawing board — FIXED (2026-12-11)
+**Owner:** asked the time; she drew "Sun up, sun down…" on the board. **Log:** heard "So what is time? So what is
+time?" (no "the"), then `draw` (flow). The drawing rule told her to draw for every "what is…".
+**Fix:** `QuickAsk.isQuick` (LaraCore, plain rules): the time, date, day, weather, rain, battery, a bare "what is
+time" included, with fillers like "so", "hey Lara" ignored. The `draw` tool refuses when the current request is
+quick (AppModel passes `coordinator.heard`), and her rule says quick things get one sentence and a bare "what is
+time" means the clock. Explanations ("what is time travel", "explain time zones", "how does weather forecasting work")
+still draw. Tests: QuickAskTests. **Live:** "What is time?" heard right, spoken answer, no board.

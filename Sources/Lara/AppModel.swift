@@ -1111,7 +1111,7 @@ final class AppModel: ObservableObject {
             guard let self else { return .cancelled }
             return await self.askTyped(q)
         }), MacTools.scheduledMessages($0)] } ?? [])
-        let tools = (memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base) + [PointTool.make(driver: MacDriver(), ring: ring), CardTool.make(cards), DrawTool.make(board)]
+        let tools = (memory.map { OutgoingGuard.wrap(base, store: $0) } ?? base) + [PointTool.make(driver: MacDriver(), ring: ring), CardTool.make(cards), DrawTool.make(board, isQuick: { [weak self] in await MainActor.run { QuickAsk.isQuick(self?.coordinator.heard ?? "") } })]
         sender = base.first { $0.name == "send_message" }
         let mine = tools + (agents.map { [AgentTool.make($0)] } ?? []) + (phone?.callTool().map { [$0] } ?? [])
         // Connected services join only the owner's own conversation: never jobs, agents or helpers.

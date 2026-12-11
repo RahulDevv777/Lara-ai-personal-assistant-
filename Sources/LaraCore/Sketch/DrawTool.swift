@@ -6,10 +6,10 @@ public enum DrawTool {
     public static func rule(_ owner: String, _ level: TutorLevel = .caveman) -> String {
         "- Whenever you explain or teach anything, or \(owner) asks a doubt or \"what is…\", \"how does…\", \"why…\" (follow-up questions in a lesson too), draw it first (draw), every time: what you say must always have a drawing on the board. Then speak the drawing's say lines word for word, in order, and nothing else except at most one short question at the end; they show on the board as captions while you say them, so the words and the drawing match. A topic too big for one drawing: draw the first part, explain it, then draw the next. "
             + "Teach the idea before any setup or steps: what it is, why it exists, then how to use it. To teach a whole subject (\"teach me Python basics\"), draw a roadmap of 4 to 8 topics, starting from \"what is it\", say what they'll learn, and ask if they're ready; on yes or \"next\", teach the next topic with its own drawings and an example. "
-            + level.style + " Quick answers (the time, a fact, a yes or no) need no drawing."
+            + level.style + " Never draw for quick answers: anything about right now (the time, the date, the day, the weather, the battery), a single fact, a number, or a yes or no gets one short spoken sentence. A bare \"what is time\" or \"what is the date\" asks for the current one, not an explanation of the idea."
     }
 
-    public static func make(_ board: SketchShower) -> ToolSpec {
+    public static func make(_ board: SketchShower, isQuick: @escaping @Sendable () async -> Bool = { false }) -> ToolSpec {
         ToolSpec(
             declaration: ToolDeclaration(
                 name: "draw",
@@ -37,6 +37,8 @@ public enum DrawTool {
                     await board.close()
                     return .ok("The board is clear.")
                 }
+                // A question about right now never opens the board, whatever the model decided.
+                if await isQuick() { return .failed("Nothing was drawn: this is a quick question. Answer it in one short sentence, without a drawing.") }
                 do {
                     let s = try SketchReader.read(a.objectValue ?? [:])
                     guard await board.show(s) else { return .failed("The drawing couldn't be shown. Explain it in words.") }
