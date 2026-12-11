@@ -233,3 +233,10 @@ it only if the build succeeded (otherwise a second Lara starts). Remove the swit
 - App watches (kind `app`): any Mac app's window is read through Accessibility in the background, also when minimized,
   never opened or touched. Checked live with WhatsApp. Design: docs/design/specs/2026-12-10-app-watches-design.md.
 - Still to try with the owner: "tell me when <someone> messages me on WhatsApp" with a real incoming message.
+
+### 11 Dec — Ink phase 1 and 2
+- Phase 1: the five cards are redrawn in Ink (InkCardView). The owner looked at them: OK.
+- Phase 2: the `draw` tool and a pencil drawing board (SketchBoard), with 8 kinds (flow, cycle, tree, compare,
+  sequence, roadmap, code, scene). Layout is in code (SketchLayout) and the pacing follows her voice (SketchPacing).
+  Tutor mode works through the persona rule: draw a roadmap, then one topic at a time. The renders were checked offline
+  with ImageRenderer.

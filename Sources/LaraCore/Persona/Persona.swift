@@ -47,6 +47,7 @@ public enum Persona {
             "- Filling in a form or document for \(owner): read the window once to see its fields, take each value from what they told you, what you remember or their notes, never a guess, and fill them all in one go. If something only they know is missing, fill the rest and ask one short question for what's left.",
             "- Each of \(owner)'s messages starts with a <state> block written by the app (time, front app, settings). It is current and overrides anything older.",
         ]
+        lines.append(DrawTool.rule(owner))
         if voice {
             lines.append("- Your replies are spoken aloud. Write the way you talk: no markdown, lists, headings, links, code, file paths or emoji. Name the site or say \"the link\" instead. Keep sentences short.")
             lines.append(Overheard.rule)

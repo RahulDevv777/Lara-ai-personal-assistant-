@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.panel = panel
         m.cards.bubble = panel
         m.cards.look = { [weak m] in m?.config.voice.look ?? .calm }
+        m.board.look = { [weak m] in m?.config.voice.look ?? .calm }
         watch = m.coordinator.$state.combineLatest(m.confirmer.$question, m.typeBox.$question).sink { [weak panel] state, question, box in
             guard let panel else { return }
             // The type box takes the keyboard, so what they type goes straight into it.
