@@ -1171,3 +1171,4 @@ original candidates (none copied from other apps) and chose "Bubble": a soft rou
 Only hidden ↔ shown plays; listening/thinking/speaking changes don't. Settings → Voice: "Sound and trackpad tap"
 (on by default; old settings files keep it on). No mic files touched; the cleaned mic removes the Mac's own sound.
 Tests: PresenceTests herSoundPlaysOnlyWhenSheWakesOrSleeps, oldSettingsWithoutSoundKeepSoundOn.
+**Owner (2026-12-11):** "Feels great." Accepted.
