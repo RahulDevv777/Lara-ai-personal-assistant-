@@ -1070,3 +1070,6 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   listens. Face, moods and personas unchanged. Renders: docs/design/orb-v2-before.png / orb-v2-after.png.
 - Orb v2 (glass, living ink, ripples) was reverted at the owner's request ("go back to old one"). The before/after
   renders were removed with it. Ask what they want before trying another orb look.
+- Correction to the line above: the owner did NOT want the old orb. They wanted the new orb kept, with the coloured
+  glow around her and the rings removed, and a matte finish. Done: the aura and ripples are gone, the glass shine is
+  gone; the body, ink inside, rim, face and the dots around her stay. Render: docs/design/orb-v2-matte.png.
