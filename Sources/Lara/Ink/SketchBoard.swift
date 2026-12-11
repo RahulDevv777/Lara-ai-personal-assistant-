@@ -4,53 +4,104 @@ import LaraCore
 import LaraMac
 
 /// Lara's drawing board: a large slate in the middle of the screen where she draws while she explains.
-/// It stays after she stops talking, until it's closed or a new drawing takes its place; it never takes the keyboard.
+/// Drawings made together in one answer are pages of one lesson: the board shows the first, and turns to the next
+/// when her voice reaches it. It stays after she stops talking, until it's closed or a new answer brings new drawings;
+/// it never takes the keyboard.
 @MainActor
 final class SketchBoard: SketchShower {
     var look: @MainActor () -> Look = { .calm }
     /// The clip her voice is playing now, so the board draws and captions in step with it.
     var clip: @Sendable () async -> SpokenClip? = { nil }
+    /// Writes what the board did to her activity log (never the words).
+    var note: @MainActor (String) -> Void = { _ in }
     private var panel: OverlayPanel?
     private var follow: Task<Void, Never>?
+    private var pages: [(sketch: Sketch, plan: SketchPlan)] = []
+    private var page = 0
+    private var live = BoardLive()
+    /// Her voice has started on this lesson: a drawing after that starts a new lesson.
+    private var spoken = false
 
     nonisolated func show(_ sketch: Sketch) async -> Bool { await put(sketch) }
     nonisolated func close() async { await MainActor.run { self.hide() } }
 
     private func put(_ sketch: Sketch) -> Bool {
-        hide()
         let plan = SketchLayout.plan(sketch)
+        if panel != nil, !spoken, !pages.isEmpty {
+            // Another drawing for the same answer: the next page.
+            pages.append((sketch, plan))
+            live.pageLabel = "1 of \(pages.count)"
+            note("board page \(pages.count) queued (\(sketch.kind.rawValue))")
+            return true
+        }
+        hide()
+        pages = [(sketch, plan)]
+        spoken = false
+        guard present(0) else { pages = []; return false }
+        note("board shown (\(sketch.kind.rawValue))")
+        startFollowing()
+        return true
+    }
+
+    /// Puts page `i` up, in place of whatever was there.
+    private func present(_ i: Int) -> Bool {
+        let (sketch, plan) = pages[i]
         let mouse = NSEvent.mouseLocation
         guard let screen = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)?.visibleFrame else { return false }
-        let live = BoardLive()
-        let p = OverlayPanel(content: SketchBoardView(sketch: sketch, plan: plan, style: InkStyle.of(look()), live: live) { [weak self] in self?.hide() })
-        guard let size = p.contentView?.fittingSize, size.width > 0, size.height > 0, size.height <= screen.height - 16 else { return false }
+        let fresh = BoardLive()
+        fresh.pageLabel = pages.count > 1 ? "\(i + 1) of \(pages.count)" : ""
+        fresh.speechStart = i > 0 ? Date() : nil
+        let p = OverlayPanel(content: SketchBoardView(sketch: sketch, plan: plan, style: InkStyle.of(look()), live: fresh) { [weak self] in self?.hide() })
+        guard let size = p.contentView?.fittingSize, size.width > 0, size.height > 0, size.height <= screen.height - 16 else {
+            note("board page \(i + 1) too big for the screen")
+            return false
+        }
         p.becomesKeyOnlyIfNeeded = true
         let x = screen.midX - size.width / 2
         let y = min(screen.maxY - size.height - 24, max(screen.minY + 24, screen.midY - size.height / 2 + 40))
         p.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         p.orderFrontRegardless()
+        panel?.orderOut(nil)
         panel = p
-        let clip = self.clip, says = plan.says
-        follow = Task { @MainActor [weak live] in
-            // Follows her voice while the board is up: the sentence she is saying becomes the caption, and the part it
-            // is about draws now.
-            var quiet = 0
-            while !Task.isCancelled, let live {
+        page = i
+        live = fresh
+        return true
+    }
+
+    private func startFollowing() {
+        follow?.cancel()
+        let clip = self.clip
+        follow = Task { @MainActor [weak self] in
+            var quiet = 0, pageSince = Date(), lastPart = -1
+            while !Task.isCancelled, let self, self.panel != nil {
                 if let c = await clip() {
                     quiet = 0
-                    if live.speechStart == nil { live.speechStart = c.start }
+                    if !self.spoken { self.spoken = true; pageSince = Date(); self.note("board following her voice") }
+                    if self.live.speechStart == nil { self.live.speechStart = c.start }
                     let f = c.seconds > 0 ? Date().timeIntervalSince(c.start) / c.seconds : 0
                     let sentence = BoardSync.sentence(in: c.text, at: f)
-                    if sentence != live.caption { live.caption = sentence }
-                    if let part = BoardSync.part(for: sentence, says: says, from: live.step ?? 0), part != live.step { live.reach(part) }
-                } else if live.speechStart != nil {
+                    // A later page's words: turn to it.
+                    for k in (self.page + 1)..<max(self.page + 1, self.pages.count) where BoardSync.part(for: sentence, says: self.pages[k].plan.says) != nil {
+                        if self.present(k) { self.note("board turned to page \(k + 1)"); pageSince = Date(); lastPart = -1 }
+                        break
+                    }
+                    if sentence != self.live.caption { self.live.caption = sentence }
+                    let says = self.pages[self.page].plan.says
+                    if let part = BoardSync.part(for: sentence, says: says, from: self.live.step ?? 0), part != self.live.step {
+                        self.live.reach(part)
+                        if part != lastPart { lastPart = part; self.note("board drew page \(self.page + 1) part \(part + 1) as she said it") }
+                    } else if self.live.step == nil, self.page + 1 < self.pages.count,
+                              Date().timeIntervalSince(pageSince) > SketchPacing(says: says).total + 2 {
+                        // Her words never matched this page: turn when it should be done.
+                        if self.present(self.page + 1) { self.note("board turned to page \(self.page + 1) by time"); pageSince = Date() }
+                    }
+                } else if self.spoken {
                     quiet += 1
-                    if quiet == 20, !live.caption.isEmpty { live.caption = "" }
+                    if quiet == 20, !self.live.caption.isEmpty { self.live.caption = "" }
                 }
                 try? await Task.sleep(for: .milliseconds(80))
             }
         }
-        return true
     }
 
     func hide() {
@@ -65,6 +116,7 @@ final class SketchBoard: SketchShower {
 @MainActor
 final class BoardLive: ObservableObject {
     @Published var caption = ""
+    @Published var pageLabel = ""
     @Published private(set) var step: Int?
     var speechStart: Date?
     private(set) var reachedAt: [Int: Date] = [:]
@@ -98,6 +150,9 @@ struct SketchBoardView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: sketch.title).font(.system(size: 24, weight: .medium, design: .serif)).foregroundStyle(style.ink)
                     Spacer(minLength: 16)
+                    if !live.pageLabel.isEmpty {
+                        Text(verbatim: live.pageLabel).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(style.dim)
+                    }
                     Button(action: close) {
                         Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(style.dim)
                             .frame(width: 24, height: 24).background(Circle().fill(style.faint))

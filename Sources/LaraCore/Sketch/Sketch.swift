@@ -104,7 +104,7 @@ public enum SketchReader {
             if let c = s.current, !(0..<n).contains(c) { s.current = nil }
         case .code:
             try between(1, 6, "explanations")
-            guard !s.code.isEmpty, s.code.count <= 16 else { throw Refused(why: "The code must be 1 to 16 lines.") }
+            guard !s.code.isEmpty, s.code.count <= 16 else { throw Refused(why: "Put the code itself in the code field, 1 to 16 lines.") }
             guard s.code.allSatisfy({ $0.count <= maxCode }) else { throw Refused(why: "A code line is longer than \(maxCode) characters.") }
             for i in s.parts.indices {
                 let r = s.parts[i].lines ?? 1...1

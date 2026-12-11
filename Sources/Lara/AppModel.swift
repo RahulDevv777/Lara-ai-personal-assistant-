@@ -770,6 +770,12 @@ final class AppModel: ObservableObject {
     }
 
     /// The log gets the watch's number and what happened, never its words.
+    /// A line about the drawing board in her activity log (what it did, never what it says).
+    func boardNote(_ what: String) {
+        let log = self.log
+        Task { try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string(what)]))) }
+    }
+
     private func watchNote(_ what: String, _ id: Int64) async {
         try? await log?.record(ActivityEvent(at: Date(), turn: 0, kind: .notice, data: .object(["note": .string("watch \(what)"), "watch": .number(Double(id))])))
     }

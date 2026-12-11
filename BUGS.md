@@ -1052,3 +1052,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   (follow-ups too) and teach the idea before the setup; she speaks the drawing's lines word for word; the board follows
   her voice (SpeechQueue.clip + BoardSync), drawing each part and captioning the sentence as she says it; tutor levels
   Caveman (default) / Intermediate / Pro on the dashboard's new Tutor page.
+- Owner: "the drawings are not coming" (13:08–13:12). Cause, from the log: she made 3–6 drawings at once for one
+  answer (calls sent together), and each replaced the one before within milliseconds, so only the last one was seen
+  while she spoke all of them. Fix: drawings from one answer become pages ("1 of 4"); the board shows the first and
+  turns to the next when her voice reaches its words (or by time if they never match). The board now logs what it
+  does ("board shown", "page queued", "turned to page", "drew part … as she said it").
