@@ -175,3 +175,12 @@ Each phase gets its own detailed plan, and the owner tries it before the next ph
 - Exact spacing, glow radius and timing curves, tuned by eye on the owner's screen.
 - Exact Swiggy tool names, read from its connection when it is added.
 - Where the board sits on a second screen: the screen the orb is on.
+
+### Owner's decision on ordering (11 Dec 2026)
+
+Swiggy's connection has no "open the cart in the app" step: its last step either places a cash-on-delivery order or
+creates an order waiting for UPI payment with a QR code. The owner chose **pay by scan**: after reading the cart back
+and the owner's clear yes, Lara calls `place_food_order` with UPI and a QR code, opens Swiggy's payment page, and the
+owner scans and pays in their own UPI app. Fixed in code (`SwiggyRules`): never cash, never a UPI app tap, only
+Swiggy's own payment page is opened, placing and confirming always need the owner's yes, deleting addresses is never
+offered. Cart changes need no yes (they spend nothing). Lara still never pays.

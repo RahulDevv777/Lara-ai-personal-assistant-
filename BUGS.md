@@ -1075,3 +1075,8 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   gone; the body, ink inside, rim, face and the dots around her stay. Render: docs/design/orb-v2-matte.png.
 - Owner: "make in black and white". The orb is now greys only, for every look (the Butler tie and Commander cap keep
   their colours; an error still tints the rim red). Render: docs/design/orb-v2-mono.png.
+- Phase 4 (ordering), first step: Swiggy added to Connections (mcp.swiggy.com/food, browser sign-in; Swiggy's
+  sign-in accepted Lara's 127.0.0.1 return address in a test on 11 Dec). Owner chose pay-by-scan: SwiggyRules forces
+  UPI + QR on place_food_order, refuses cash, opens only a swiggy.com/.in payment page, asks yes before placing or
+  confirming, hides delete_address. Swiggy stays offered for 8 requests after it is named (others: 2). Not yet tried
+  with the owner's real account.

@@ -50,6 +50,9 @@ public struct ConnectionService: Sendable, Equatable {
                           spoken: ["intercom"], standing: .ready,
                           keyHelp: "An access token from your Intercom app, with read permissions only. US-hosted workspaces only for now."),
         // Sign in with the browser. Each address answered with the standard sign-in challenge (6 Dec 2026).
+        // Swiggy's own food server (mcp.swiggy.com/builders, checked 11 Dec 2026). Orders follow SwiggyRules.
+        browser("swiggy", "Swiggy", "https://mcp.swiggy.com/food",
+                spoken: ["swiggy", "order food", "food order", "order some food", "order me food", "food delivery"]),
         browser("netlify", "Netlify", "https://mcp.netlify.com/mcp"),
         browser("dropbox", "Dropbox", "https://mcp.dropbox.com/mcp"),
         browser("sentry", "Sentry", "https://mcp.sentry.dev/mcp"),

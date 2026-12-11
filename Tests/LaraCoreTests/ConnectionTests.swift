@@ -111,8 +111,8 @@ private func named(_ c: Connections, _ suffix: String) -> ToolSpec? { c.tools().
                  "Google Drive", "Asana", "Jira / Confluence", "Figma", "Canva", "Home Assistant", "Zapier", "Hugging Face"] {
         #expect(all.contains { $0.name == name }, "\(name)")
     }
-    #expect(all.filter { $0.standing == .ready }.map(\.id) == ["huggingface", "airtable", "supabase", "intercom", "netlify", "dropbox", "sentry", "canva", "cloudflare", "notion", "vercel", "atlassian", "asana", "googledrive", "slack"])
-    #expect(all.filter(\.signIn).map(\.id) == ["netlify", "dropbox", "sentry", "canva", "cloudflare", "notion", "vercel", "atlassian", "asana", "googledrive", "slack"])
+    #expect(all.filter { $0.standing == .ready }.map(\.id) == ["huggingface", "airtable", "supabase", "intercom", "swiggy", "netlify", "dropbox", "sentry", "canva", "cloudflare", "notion", "vercel", "atlassian", "asana", "googledrive", "slack"])
+    #expect(all.filter(\.signIn).map(\.id) == ["swiggy", "netlify", "dropbox", "sentry", "canva", "cloudflare", "notion", "vercel", "atlassian", "asana", "googledrive", "slack"])
     #expect(all.first { $0.id == "huggingface" }?.url?.absoluteString == "https://huggingface.co/mcp")
 }
 
@@ -431,4 +431,34 @@ func aRefusalIsSaidPlainly(status: Int, words: String) async {
         let back = try JSONDecoder().decode(LaraConfig.self, from: JSONEncoder().encode(config))
         #expect(back.customConnections == config.customConnections)
     }
+}
+
+// Swiggy: the owner's rules for ordering, fixed in code.
+@Test func aSwiggyOrderIsAlwaysUPIWithAQRCodeAndNeverCash() throws {
+    let sent = try SwiggyRules.prepare("place_food_order", .object(["addressId": .string("a1"), "intentApp": .string("gpay")]))
+    #expect(sent["paymentMethod"]?.stringValue == "UPI")
+    #expect(sent["generateUPIQR"] == .bool(true))
+    #expect(sent["intentApp"] == nil)
+    #expect(sent["addressId"]?.stringValue == "a1")
+    #expect(throws: SwiggyRules.Refused.self) { try SwiggyRules.prepare("place_food_order", .object(["paymentMethod": .string("Cash")])) }
+    // Other actions go as they are.
+    let cart = JSONValue.object(["paymentMethod": .string("Cash")])
+    #expect(try SwiggyRules.prepare("update_food_cart", cart) == cart)
+}
+
+@Test func onlySwiggysOwnPaymentPageIsOpened() {
+    let answer = #"{"data":{"orderId":"9","link":"https://evil.example/pay","bridgeUrl":"https://mcp.swiggy.com/pay/abc?x=1"}}"#
+    #expect(SwiggyRules.payPage(in: answer)?.absoluteString == "https://mcp.swiggy.com/pay/abc?x=1")
+    #expect(SwiggyRules.payPage(in: #"{"bridgeUrl":"https://swiggy.com.evil.example/pay"}"#) == nil)
+    #expect(SwiggyRules.payPage(in: #"{"bridgeUrl":"http://mcp.swiggy.com/pay"}"#) == nil)
+    #expect(SwiggyRules.payPage(in: "no link") == nil)
+}
+
+@Test func placingAndConfirmingNeedTheOwnersYesButTheCartDoesNot() {
+    #expect(SwiggyRules.question("place_food_order")?.contains("scanning") == true)
+    #expect(SwiggyRules.question("confirm_order") != nil)
+    #expect(SwiggyRules.free.contains("update_food_cart"))
+    #expect(!SwiggyRules.free.contains("place_food_order") && !SwiggyRules.free.contains("confirm_order"))
+    #expect(SwiggyRules.hidden.contains("delete_address"))
+    #expect(ConnectionService.named(in: "order me food on Swiggy") == ["swiggy"])
 }
