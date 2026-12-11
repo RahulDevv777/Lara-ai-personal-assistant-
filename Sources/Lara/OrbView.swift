@@ -43,18 +43,10 @@ struct OrbView: View {
 
     private var style: OrbStyle { Self.styleFor(look) }
 
+    /// Black and white for every look (the owner's choice); the looks differ by their cap and tie.
     static func styleFor(_ look: Look) -> OrbStyle {
-        switch look {
-        case .calm:
-            OrbStyle(glow: (0.74, 0.70, 0.94), second: (0.50, 0.38, 0.88), deep: (0.05, 0.04, 0.10),
-                     wash1: (0.36, 0.30, 0.80), wash2: (0.66, 0.22, 0.58), third: (0.30, 0.78, 0.78), spark: (0.55, 0.70, 1.0))
-        case .commander:
-            OrbStyle(glow: (0.96, 0.64, 0.56), second: (0.92, 0.40, 0.30), deep: (0.09, 0.04, 0.05),
-                     wash1: (0.74, 0.26, 0.24), wash2: (0.90, 0.48, 0.20), third: (0.98, 0.78, 0.36), spark: (1.0, 0.75, 0.5))
-        case .butler:
-            OrbStyle(glow: (0.96, 0.86, 0.62), second: (0.93, 0.74, 0.36), deep: (0.08, 0.06, 0.03),
-                     wash1: (0.72, 0.56, 0.20), wash2: (0.58, 0.26, 0.20), third: (0.95, 0.80, 0.45), spark: (1.0, 0.88, 0.55))
-        }
+        OrbStyle(glow: (0.86, 0.86, 0.86), second: (0.55, 0.55, 0.55), deep: (0.035, 0.035, 0.035),
+                 wash1: (0.30, 0.30, 0.30), wash2: (0.18, 0.18, 0.18), third: (0.62, 0.62, 0.62), spark: (0.92, 0.92, 0.92))
     }
 }
 

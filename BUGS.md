@@ -1073,3 +1073,5 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Correction to the line above: the owner did NOT want the old orb. They wanted the new orb kept, with the coloured
   glow around her and the rings removed, and a matte finish. Done: the aura and ripples are gone, the glass shine is
   gone; the body, ink inside, rim, face and the dots around her stay. Render: docs/design/orb-v2-matte.png.
+- Owner: "make in black and white". The orb is now greys only, for every look (the Butler tie and Commander cap keep
+  their colours; an error still tints the rim red). Render: docs/design/orb-v2-mono.png.
