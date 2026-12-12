@@ -22,4 +22,4 @@ Status: approved by the owner 2026-12-03 ("Yes, build it"). Task know-how, earli
 
 ## Approaches
 Extend the existing `reminders` tool (chosen: one tool, one path) or add a separate lists tool (two ways to do the
-same thing) or keep Lara's own list store (would not reach the iPhone).
+same thing) or keep Almost Human's own list store (would not reach the iPhone).

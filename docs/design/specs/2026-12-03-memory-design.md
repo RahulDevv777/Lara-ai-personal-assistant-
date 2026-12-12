@@ -69,7 +69,7 @@ people. "Forget that" removes it.
 
 ## 5. Behaviour
 
-- Facts live in `~/Library/Application Support/Lara/memory.sqlite`, never in the repository.
+- Facts live in `~/Library/Application Support/Almost Human/memory.sqlite`, never in the repository.
 - The facts relevant to a request go with it to the online model.
 - Learning runs **after** she has answered, on the small side-job model. It never delays or changes the answer; if the
   model is busy or fails, nothing is learned. It uses extra free-model calls, which could meet a rate limit sooner.

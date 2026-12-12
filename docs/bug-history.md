@@ -1,4 +1,4 @@
-# Lara bug log
+# Almost Human bug log
 
 Every bug found, what caused it, and the rule that stops it coming back.
 Read this before changing anything. Add to it; never delete entries.
@@ -7,14 +7,14 @@ Read this before changing anything. Add to it; never delete entries.
 1. Install only with `scripts/install.sh`: it runs every test three times (each fixed bug has a test) and refuses to install if one fails.
 2. Every fix gets a test that fails on the old code first.
 3. Mic behaviour (owner-approved 2026-12-02): one mic runs from Right Shift to Right Shift; while she thinks or speaks she ignores it (tests `micStaysOffWhileSheWorks`, `micPausedWhileSpeaking`, `noiseIsIgnoredAndSheKeepsListening`). Don't change this without the owner's OK.
-4. Read the evidence first: Lara's activity log (`~/Library/Application Support/Lara/activity.sqlite`, failures carry `why`) and the macOS audio log (`/usr/bin/log`).
+4. Read the evidence first: Almost Human's activity log (`~/Library/Application Support/Almost Human/activity.sqlite`, failures carry `why`) and the macOS audio log (`/usr/bin/log`).
 
 | # | Date | Bug (what the owner saw) | Root cause | Fix | Rule to keep |
 |---|------|--------------------------|------------|-----|--------------|
 | 1 | 2026-12-02 | Gemini keys rejected (401) | Keys starting "AQ." are a Google-side problem | Switched to NVIDIA | Probe a key before building on it |
 | 2 | 2026-12-02 | sherpa-onnx wouldn't build | Duplicate module map in the package | FluidAudio (Kokoro) + Apple wake word | Build a dependency alone before adopting it |
-| 3 | 2026-12-02 | Lara read a backup-codes file | Secret rules matched folders, not file names | PathRules block secret-looking names | Any new file tool goes through PathRules |
-| 4 | 2026-12-02 | Lara kept talking after Stop | Speech queued from an old turn | turnID guard on speech | Every async callback checks it's still the current turn |
+| 3 | 2026-12-02 | Almost Human read a backup-codes file | Secret rules matched folders, not file names | PathRules block secret-looking names | Any new file tool goes through PathRules |
+| 4 | 2026-12-02 | Almost Human kept talking after Stop | Speech queued from an old turn | turnID guard on speech | Every async callback checks it's still the current turn |
 | 5 | 2026-12-02 | Voice choppy, sentences cut off | Tiny clips + short end-of-speech silence | Join clips up to 300 chars, endSilence 1.6 s | Don't shorten endSilence; test with long answers |
 | 6 | 2026-12-02 | Stopped listening after 2–3 questions (first time) | Listener not restarted after a turn | Continuous listening loop | Test many turns in a row, not one |
 | 7 | 2026-12-02 | Adaptive noise floor broke instant speech | Floor learned the owner's voice as noise | Reverted | Don't auto-tune the mic threshold |
@@ -22,7 +22,7 @@ Read this before changing anything. Add to it; never delete entries.
 | 9 | 2026-12-02 | Password apps reachable as "front" | Name check only | Block by bundle id on the real app | Check the app actually found, every step |
 | 10 | 2026-12-02 | A script emptied HandsTools.swift | Opened file for writing before reading it | Rewrote the file | Read first, then write; use Edit, not scripts |
 | 11 | 2026-12-02 | **Stuck "thinking" forever after 2–3 questions** (Safari after Notes) | No time limit on a model answer, and each question sent bigger history (whole windows from `inspect`, 12k chars each) so the free model went silent (**guess, later disproved by measuring — see #12**) | 45 s silence limit, then try the backup model; old tool results cut to 600 chars in history | Every network wait has a deadline; history must not grow without bound |
-| 12 | 2026-12-02 | **Still stuck after asking to play a song**; every task slow | (a) A yes/no question waited forever if Lara didn't catch the answer or the card wasn't seen; pressing Return in a YouTube search box always triggered a yes/no. (b) Lara searched by typing into boxes (many steps). Measured: the AI answers in 1–3 s per step, so the time was step count and waiting, not the AI | Unclear answer → asks once more → counts as **no**; Return after filling a *search* box doesn't ask; searches/plays open the search address directly; every question and answer is logged; `lara-cli run` reproduces asks with timings | Never wait on the owner without an end; measure before blaming the model (`lara-cli run`) |
+| 12 | 2026-12-02 | **Still stuck after asking to play a song**; every task slow | (a) A yes/no question waited forever if Almost Human didn't catch the answer or the card wasn't seen; pressing Return in a YouTube search box always triggered a yes/no. (b) Almost Human searched by typing into boxes (many steps). Measured: the AI answers in 1–3 s per step, so the time was step count and waiting, not the AI | Unclear answer → asks once more → counts as **no**; Return after filling a *search* box doesn't ask; searches/plays open the search address directly; every question and answer is logged; `almost-human-cli run` reproduces asks with timings | Never wait on the owner without an end; measure before blaming the model (`almost-human-cli run`) |
 | 13 | 2026-12-02 | Asked "Press return in Safari? It may send something" when playing a YouTube song | Return, click-at and Send asked everywhere; the search-box exception only worked when she used `fill` | **Owner's rule:** typing, searching, Return and Send never ask — **except in email** (Mail/Outlook apps, or a Gmail/Outlook web window). Delete, pay, buy, etc. still ask everywhere | Owner decides what asks; email is the only send that asks |
 
 | 14 | 2026-12-02 | (review, before shipping) Shell commands could read keys or delete files without asking: globs (`~/.s*`), `bash -c`, `$(…)`, `xargs rm`, `cp` over files, `>>` into startup files | Deny-list over a full shell can't see what really runs | **Allow-list**: only known read-only commands run without asking (ls, df, grep, find, cat, ps, git status…); globs, `$`, redirects, `&`, anything else asks; secrets checked relative to the folder | Shell safety is an allow-list, never a deny-list |
@@ -47,7 +47,7 @@ Read this before changing anything. Add to it; never delete entries.
 
 | 29 | 2026-12-02 | **Mic not working at all** (after #25) | The dead-mic watchdog judged "audio arrived" on the main thread; whenever the app was busy (transcribing, speaking) it thought the mic was dead and restarted it every few seconds, cutting the owner off. Seen in the audio log: restarts at 22:15:26, :27, :28, :29, :35, :38 | Audio is stamped on the audio thread itself; the watchdog waits 3 s. Test `aBusyAppDoesNotRestartAWorkingMic` (fails on the old code, passes now) | A safety net must never fire on a busy app — test it with the main thread blocked |
 
-| 30 | 2026-12-02 | **Still not hearing** after reinstalls | Whisper (her ears) was read from ~/Documents — a folder whose macOS permission resets on every reinstall — and checked online at each launch; when either failed ("Model not found… cancelled", 22:13) she had no ears all session. Also a second load could start if she was spoken to while loading | Model copied to ~/Library/Application Support/Lara/huggingface and loaded offline from there (no permission, no network); one load at a time. Verified with `lara-cli ears`: 2.1 s offline. Test `whisperLoadsFromLarasOwnFolderWhenPresent` | Lara's own files live in Application Support, never Documents/Desktop; check the model-load log line after each install |
+| 30 | 2026-12-02 | **Still not hearing** after reinstalls | Whisper (her ears) was read from ~/Documents — a folder whose macOS permission resets on every reinstall — and checked online at each launch; when either failed ("Model not found… cancelled", 22:13) she had no ears all session. Also a second load could start if she was spoken to while loading | Model copied to ~/Library/Application Support/Almost Human/huggingface and loaded offline from there (no permission, no network); one load at a time. Verified with `almost-human-cli ears`: 2.1 s offline. Test `whisperLoadsFromAlmost HumansOwnFolderWhenPresent` | Almost Human's own files live in Application Support, never Documents/Desktop; check the model-load log line after each install |
 
 ## Open (not fixed yet)
 

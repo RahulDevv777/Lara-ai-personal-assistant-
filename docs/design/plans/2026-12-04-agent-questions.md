@@ -16,22 +16,22 @@ tries it together with the organizer.
 - An unanswered question is a **no** after 10 minutes. Stop, quit and cancel are also a no.
 - Time spent waiting for the answer is not counted in the agent's 20-minute budget (the 30-minute hard stop stays).
 - A click answers only the question it was shown for (each has its own number).
-- A click Lara makes herself does not count. Keyboard and scripted presses don't either: a real mouse click only.
+- A click Almost Human makes herself does not count. Keyboard and scripted presses don't either: a real mouse click only.
 - The question is shown whole, and its agent is never pushed off the corner's four cards.
 - No new spoken notice (not asked for).
 
 ## Tasks
-1. `LaraCore/Agents/BackgroundAgents.swift`: `Item.question: Question?` (`id: Int`, `text: String`);
+1. `AlmostHumanCore/Agents/BackgroundAgents.swift`: `Item.question: Question?` (`id: Int`, `text: String`);
    `ask(_ agent: Int64, _ text: String) async -> Bool`; `answer(_ agent: Int64, question: Int, yes: Bool)`;
    `stop` resolves a waiting question as no; `World.patience: Duration` (default 600 s);
    `static corner(_ items:, atMost:) -> [Item]`.
    Tests: yes and no reach the asker; a stale click is ignored; stop / cancel / patience give no; asking for an agent
    that isn't working gives no; notes carry no words; the asking card stays in the corner.
-2. `LaraCore/Agent/AgentLoop.swift`: `LoopLimits.answerTimeCounts` (default true, so Lara's own turns don't change).
-   `LaraCore/Agents/AgentWorker.swift`: `work(…, ask:)` (default: no); the worker's limits don't count answer time.
+2. `AlmostHumanCore/Agent/AgentLoop.swift`: `LoopLimits.answerTimeCounts` (default true, so Almost Human's own turns don't change).
+   `AlmostHumanCore/Agents/AgentWorker.swift`: `work(…, ask:)` (default: no); the worker's limits don't count answer time.
    Tests: the answer time is left out only when asked to; the worker's confirmer is `ask`.
-3. `LaraMac/Hands/OwnerClick.swift`: `isOwners(isMouseUp:sourcePID:ownPID:) -> Bool`. Tests.
-4. `Sources/Lara/AppModel.swift`, `AgentCornerView.swift`: pass `ask` into the worker; Yes/No buttons.
+3. `AlmostHumanMac/Hands/OwnerClick.swift`: `isOwners(isMouseUp:sourcePID:ownPID:) -> Bool`. Tests.
+4. `Sources/AlmostHuman/AppModel.swift`, `AgentCornerView.swift`: pass `ask` into the worker; Yes/No buttons.
 
 ## Later (part 2 and 3)
 Maker, organizer. The organizer is the first to ask: its Yes is this click.

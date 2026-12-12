@@ -1,10 +1,10 @@
-# Lara Dashboard — roadmap (6 Dec 2026)
+# Almost Human Dashboard — roadmap (6 Dec 2026)
 
-**What it is:** one Mac window inside Lara where the owner sees and controls everything she keeps: what she did, what she
-remembers, her connections, models, voice, safety, jobs. Lara still lives in the background; the window opens from her
+**What it is:** one Mac window inside Almost Human where the owner sees and controls everything she keeps: what she did, what she
+remembers, her connections, models, voice, safety, jobs. Almost Human still lives in the background; the window opens from her
 menu-bar icon (and by voice: "open the dashboard"). It replaces the small Settings window.
 
-**Why a native window, not a website (my call):** Lara is a Mac app that already reads her own data directly; a website would
+**Why a native window, not a website (my call):** Almost Human is a Mac app that already reads her own data directly; a website would
 need a server, a login and a second copy of the data. Native = nothing new to run, nothing leaves the Mac, installs with
 `scripts/install.sh` tonight. A web view can be added later if wanted.
 
@@ -12,7 +12,7 @@ need a server, a login and a second copy of the data. Native = nothing new to ru
 - Sidebar (7 items) + content area. Native look, light and dark, system font; the orb's own colours as the one accent.
 - Rules we follow: text contrast 4.5:1, every icon button has a label, keyboard reachable, 44 pt click targets, no
   colour-only meaning (status = icon + word), calm 200 ms motion that respects Reduce Motion, dense but readable tables.
-- Plain words for a non-technical owner. Nothing destructive without an ask (same safety rules as the rest of Lara).
+- Plain words for a non-technical owner. Nothing destructive without an ask (same safety rules as the rest of Almost Human).
 - The skill's website colour/landing results don't fit a Mac app and are not used; its accessibility, density and
   navigation rules are.
 

@@ -1,10 +1,10 @@
 # MCP connections — design (M5)
 
-Status: **approved by the owner 2026-12-06**; stage 1 built and accepted by the owner the same day. Source: `2026-12-02-lara-assistant-design.md` ("`connect` (MCP servers,
+Status: **approved by the owner 2026-12-06**; stage 1 built and accepted by the owner the same day. Source: `2026-12-02-almost-human-assistant-design.md` ("`connect` (MCP servers,
 phase 5)"). On 2026-12-06 the owner asked for the services below to be added.
 
 ## Intent
-The owner connects an outside service to Lara and asks about it by voice, without her working its website.
+The owner connects an outside service to Almost Human and asks about it by voice, without her working its website.
 
 ## The owner's list and where each stands (search summaries, 2026-12-06; each is checked on its maker's pages before
 it is added)
@@ -14,14 +14,14 @@ it is added)
 | Vercel, Supabase, Dropbox, Zapier | the maker's own page or announcement shows a connector |
 | Netlify, Cloudflare, Sentry, Box, Airtable, Intercom, Asana, Jira/Confluence, Canva, Hugging Face, Home Assistant | a connector appears to exist; not confirmed |
 | Slack | needs a Slack app the owner registers |
-| Figma | only apps Figma has approved; Lara can't connect |
+| Figma | only apps Figma has approved; Almost Human can't connect |
 | Google Drive | no official connector confirmed |
 
 ## Behaviour
 - Settings → **Connections**: the list, each with its standing: ready, not yet added, or can't be added (with why).
   A ready one has **Connect** and **Disconnect**.
 - Nothing is connected until the owner connects it.
-- Lara uses a connection only when the owner's own words name the service, in that request or the one just before.
+- Almost Human uses a connection only when the owner's own words name the service, in that request or the one just before.
   Otherwise its tools are not offered to the model.
 - Looking things up runs without a question when the service marks that action as read-only. Every other action asks
   first, saying the service, the action and what would be sent.

@@ -1,4 +1,4 @@
-# Lara — bugs (read at the start of every session)
+# Almost Human — bugs (read at the start of every session)
 
 Every bug the owner hit or a review found: **symptom → root cause → fix → how to verify**.
 Never delete an entry. A bug is "verified" only by its test (automated) or its on-Mac step in
@@ -37,9 +37,9 @@ Status: **OPEN** (not fixed), **FIXED-NOT-INSTALLED** (in git, not on the owner'
 
 **Resolution (2026-12-02, night):** `8d7bc80` (restore of the 9:20 PM design) was reported still broken.
 `b883ad0` put the listening code back to `8ade9e3` (5:24 PM). The owner: this is exactly the version they need.
-Saved as git tag `mic-locked-v1`. **Do not edit** `Session/TurnCoordinator.swift`, `LaraMac/Audio/`, `LaraMac/Hotkey/`
+Saved as git tag `mic-locked-v1`. **Do not edit** `Session/TurnCoordinator.swift`, `AlmostHumanMac/Audio/`, `AlmostHumanMac/Hotkey/`
 without the owner's clear OK. Restore with:
-`git checkout mic-locked-v1 -- Sources/LaraMac/Session/TurnCoordinator.swift Sources/LaraMac/Audio Sources/LaraMac/Hotkey`
+`git checkout mic-locked-v1 -- Sources/AlmostHumanMac/Session/TurnCoordinator.swift Sources/AlmostHumanMac/Audio Sources/AlmostHumanMac/Hotkey`
 
 **Known quirks in the locked version** (read from its code; not to be fixed unless the owner asks):
 after ~8 s of silence the mic restarts, so the dot can blink (#21); plus BUG-05, BUG-06, BUG-07 below.
@@ -83,17 +83,17 @@ left with that code.)
 
 **Symptom:** after every update, macOS asks again for Microphone, Accessibility, Screen Recording, Speech…;
 features silently fail until he re-grants (e.g. `look` failing, mic not hearing).
-**Root cause:** `scripts/build-app.sh` signs ad-hoc (`codesign --sign -`) unless `LARA_SIGN_ID` is set. Each
+**Root cause:** `scripts/build-app.sh` signs ad-hoc (`codesign --sign -`) unless `ALMOSTHUMAN_SIGN_ID` is set. Each
 build has a new signature; macOS ties permissions to it. Evidence: TCC log "Failed to match existing code
-requirement for subject ai.lara.app and service kTCCServiceMicrophone" at 22:11 and 22:22.
-**Fix:** create one stable self-signed code-signing identity once ("Lara Dev"), always build with it, never ad-hoc.
+requirement for subject ai.almosthuman.app and service kTCCServiceMicrophone" at 22:11 and 22:22.
+**Fix:** create one stable self-signed code-signing identity once ("Almost Human Dev"), always build with it, never ad-hoc.
 **Verify:** checklist R3 (`codesign -dv` shows the identity, not `adhoc`) and R6 (no permission prompts after install).
-**Seen again 2026-12-02 23:19 and 23:23:** `look` failed with "Screen Recording permission is off for Lara".
+**Seen again 2026-12-02 23:19 and 23:23:** `look` failed with "Screen Recording permission is off for Almost Human".
 **Next:** fix before the next install (ask the owner; it adds a certificate to their keychain).
-**Update 2026-12-02 (owner said "Yes, add it") — FIXED-NOT-INSTALLED:** self-signed certificate "Lara Dev" created in
+**Update 2026-12-02 (owner said "Yes, add it") — FIXED-NOT-INSTALLED:** self-signed certificate "Almost Human Dev" created in
 the login keychain (valid 10 years; key usable by codesign; not added as a trusted root). `scripts/build-app.sh`
 now always signs with it, never ad-hoc, and fails if the built app has no certificate requirement.
-Checked: `build/Lara.app` → `identifier "ai.lara.app" and certificate leaf = H"0e67a5eb…"`; the installed app is still
+Checked: `build/Almost Human.app` → `identifier "ai.almosthuman.app" and certificate leaf = H"0e67a5eb…"`; the installed app is still
 the ad-hoc `cdhash` one. The first install with it should need permissions granted once more; checklist R6 and
 M9 on the install after that prove they stay. Don't delete or recreate the certificate: a new one resets them again.
 **Installs 2026-12-03 00:41 and 01:00:** 0 permission mismatches after each; screen look and sending worked after 00:41.
@@ -107,9 +107,9 @@ install must show they stayed.
 **Symptom:** no ears for a whole session after some launches.
 **Root cause:** WhisperKit loaded from `~/Documents/huggingface` (Documents permission resets with BUG-02) and
 checked huggingface.co at each launch; log "Model not found… cancelled" (22:13).
-**Fix (ffdbad8):** model copied to `~/Library/Application Support/Lara/huggingface`, loaded offline
-(`download: false`), one load at a time. `lara-cli ears`: 2.1 s offline (first compile after the move: 161 s, once).
-**Verify:** test `whisperLoadsFromLarasOwnFolderWhenPresent`; checklist R4 (log `Loaded models in`, no huggingface.co request).
+**Fix (ffdbad8):** model copied to `~/Library/Application Support/Almost Human/huggingface`, loaded offline
+(`download: false`), one load at a time. `almost-human-cli ears`: 2.1 s offline (first compile after the move: 161 s, once).
+**Verify:** test `whisperLoadsFromAlmost HumansOwnFolderWhenPresent`; checklist R4 (log `Loaded models in`, no huggingface.co request).
 Kokoro (voice) uses FluidAudio's own cache — location not yet pinned; check it is not re-downloaded (R4).
 
 ## BUG-04 — Old bugs come back in new versions — OPEN (process)
@@ -180,7 +180,7 @@ and passed alone. It now checks that both calls started before either finished, 
 ## BUG-13 — Password apps can be opened and looked at — OPEN (found 2026-12-02 in the log, M2 #12)
 
 **Symptom:** at 23:48:07 `open Passwords` succeeded. `look Passwords` failed only because no window was visible.
-Later, on request, Lara asked before quitting it. What she said aloud is not logged.
+Later, on request, Almost Human asked before quitting it. What she said aloud is not logged.
 **Root cause (read in code):** only `windows`/`inspect`/`operate` use `HandsTools.isHandsOff`/`blocksApp`. In
 `Screen/ScreenTools.swift`, `open` and `look` have no such check, so a visible password window could be pictured and
 sent to the cloud model. Breaks PRD §5 "Never: password apps" and part of BUG-08. `look` at "front"/"screen" needs the check too.
@@ -196,7 +196,7 @@ no fix wanted. (The code still has no block in `open`/`look`.)
 The owner reported all M2 tests as passing, so check with them what they saw.
 **Root cause:** not proven. Likely `operate` needs a window before running any step, even the key that makes one. Reproduce first.
 **Fix:** none yet; needs the owner's OK.
-**Update 2026-12-03 — installed 00:09 (`5e56856`), awaiting the owner's re-check** (owner: "the bug 14 has really failed" — "hello from Lara" never appeared).
+**Update 2026-12-03 — installed 00:09 (`5e56856`), awaiting the owner's re-check** (owner: "the bug 14 has really failed" — "hello from Almost Human" never appeared).
 **Root cause (log rows 373–374 and code):** `StepRunner.run` read the window before every step and stopped without it,
 so even Cmd+N, which makes the window, was never pressed.
 **Fix:** `MacDriver.window` throws `NoWindowError`; the runner waits about 1 s for a window, and with none still runs
@@ -209,7 +209,7 @@ Owner: "the WhatsApp just works fine. I retested it, and everything works fine."
 by number ok; the earlier tries by name sent nothing ("can't find … in Contacts"). Before that she still searched and
 typed in WhatsApp with `operate` (no Return possible), so an unsent draft may be left in a chat. (owner, 2026-12-03, M3 #10)
 
-**Symptom:** asked to message a person, Lara opened WhatsApp, found them, and also sent the text in a group they are in.
+**Symptom:** asked to message a person, Almost Human opened WhatsApp, found them, and also sent the text in a group they are in.
 The log shows type + Return in WhatsApp several times over three requests (00:19–00:22), so copies may exist.
 **Root cause (log, code, the running app's name):**
 1. WhatsApp's app name starts with an invisible mark (U+200E). `MacDriver` and `look` compared names exactly:
@@ -220,26 +220,26 @@ The log shows type + Return in WhatsApp several times over three requests (00:19
 **Fix:** names compared without invisible marks (`Hands/AppName.swift`). In WhatsApp (app or web) `operate` is blocked
 from Return/Enter, line breaks, `click_at` and Send clicks, both before running and on the app actually found.
 WhatsApp messages go only through `send_message`, to one person's number. Not in Contacts → nothing is sent, she asks
-for the number. Lara can no longer send to WhatsApp groups at all.
+for the number. Almost Human can no longer send to WhatsApp groups at all.
 One older expectation was changed because the owner changed the rule: submittingKeysAskOnlyInEmail (WhatsApp "Send" click).
 **Verify:** WhatsAppGuardTests (4 of 5 checks failed on the old code); M3 #10 on the Mac, then check no group got it.
 **Related:** BUG-09 (sending: wrong chat) — came back through this path.
 
-## BUG-16 — Lara crashes when pressing a keyboard shortcut — installed 2026-12-03 01:00, watching for crashes (found 2026-12-03 in the crash reports)
+## BUG-16 — Almost Human crashes when pressing a keyboard shortcut — installed 2026-12-03 01:00, watching for crashes (found 2026-12-03 in the crash reports)
 
-**Symptom:** at 00:30:01, while editing an email in Safari (`cmd+a`), Lara crashed (`Lara-2026-12-03-003006.ips`).
+**Symptom:** at 00:30:01, while editing an email in Safari (`cmd+a`), Almost Human crashed (`Almost Human-2026-12-03-003006.ips`).
 The step never finished in the activity log; her next activity is a new session at 00:30:39. Not reported by the owner.
 **Root cause (crash report):** `MacDriver.usLayout()` reads the keyboard layout (`TISGetInputSourceProperty`) off the
 main thread; macOS stops the app (`dispatch_assert_queue_fail`). Runs for every letter shortcut with cmd/ctrl/option;
 it did not crash every time.
 **Fix:** none yet; needs the owner's OK (proposed: do that one read on the main thread). **Verify:** a test or checklist
-step pressing shortcuts repeatedly; no new Lara report in `~/Library/Logs/DiagnosticReports`.
+step pressing shortcuts repeatedly; no new Almost Human report in `~/Library/Logs/DiagnosticReports`.
 **Owner's OK (2026-12-03):** "fix the bug 16, but do not change anything in the architecture or anything that is working."
 **Plan:** only `MacDriver.usLayout()`: run it on the main thread. Key table, US-layout refusal and the rest unchanged.
 **Update 2026-12-03 01:00 (`e49a227`):** `usLayout()` is now `@MainActor`; the compiler refuses a call that skips the
 main thread. The old failure is shown by the crash report, not by a test (it was intermittent and would kill the test
 run). Test: keyboardLayoutCanBeAskedFromABackgroundTask. After install: no new crash report so far.
-**FIXED** only after days of normal use with no new Lara `.ips` (checklist R7).
+**FIXED** only after days of normal use with no new Almost Human `.ips` (checklist R7).
 
 ## BUG-17 — A refused or malformed tool call leaves no trace in the activity log — OPEN (seen while reading the code, 2026-12-03)
 **Symptom:** none seen by the owner. If a call fails the argument check, the log shows nothing, which makes "she said it
@@ -320,7 +320,7 @@ owner's account of what they saw.
 
 ## BUG-26 — Asking for the pending-notes reminder also made an Apple reminder — FIXED, accepted by the owner (log, 2026-12-03 14:01)
 **Symptom:** one request ran `notebook` evening and then `reminders` add. At that time the Mac shows a Reminders alert
-as well, which can be taken for Lara's spoken reminder. **Root cause:** the model treats "remind me" as both.
+as well, which can be taken for Almost Human's spoken reminder. **Root cause:** the model treats "remind me" as both.
 **Fix (owner: agreed to the fix):** the `reminders` tool refuses, in code, to add a reminder whose title is about pending
 notes, and both tool descriptions say this reminder is `notebook` only. Other reminders, evening ones too, are added
 as before. **Verify:** the tests in `AppleToolsTests`, then the owner's checks in `docs/verification/m4.md`.
@@ -349,7 +349,7 @@ memory address. A new clip's player can reuse the address of the one just releas
 stops the **new** clip. Reproduced with silent clips in a temporary test: clips of 4, 5 and 6 s played about 1 s.
 The voice model made full-length audio for the same kind of sentences. **Fix (owner: "Yes, fix the voice"):** each clip is numbered; its timer or cancel ends only
 that clip. Not a mic file. **Verify:** `AudioPlayerTests` (real silent playback; failed before the fix), then the
-owner's ears: the system log hides Lara's own lines, so it can't confirm this.
+owner's ears: the system log hides Almost Human's own lines, so it can't confirm this.
 **Same area:** BUG-10.
 
 ## BUG-30 — Asking to forget a how-to note is itself given the note — OPEN, minor (log, 2026-12-03 15:29)
@@ -357,10 +357,10 @@ owner's ears: the system log hides Lara's own lines, so it can't confirm this.
 words with the note, so it counts as alike. **Fix:** none yet; needs the owner's OK (proposed: give no hint when the
 request is about forgetting or listing).
 
-## BUG-31 — Saved key shown as missing until Lara was quit and reopened — fixed, installed 2026-12-03 21:09, watching (owner, 2026-12-03 evening)
-**Symptom:** "api key is missing" in the running app (installed 15:47); after quitting and opening Lara the key was
+## BUG-31 — Saved key shown as missing until Almost Human was quit and reopened — fixed, installed 2026-12-03 21:09, watching (owner, 2026-12-03 evening)
+**Symptom:** "api key is missing" in the running app (installed 15:47); after quitting and opening Almost Human the key was
 there. The Keychain item had not changed since 2026-12-02. Which screen or sentence showed it was not captured.
-**Cause (likely, not proven):** `CachedKeys` (`Sources/Lara/AppModel.swift`) also remembers a failed Keychain read,
+**Cause (likely, not proven):** `CachedKeys` (`Sources/AlmostHuman/AppModel.swift`) also remembers a failed Keychain read,
 so one failed read lasts until quit. Why a read would fail is unknown: the Keychain status code is not logged.
 **Fix:** (`Keys/CachedKeys.swift`) only a key actually read is remembered; a failed read is tried again after 30
 seconds (not at once, so a Keychain question could not repeat on every redraw); the Keychain status number is logged
@@ -442,7 +442,7 @@ before typing. English names only.
 **Owner (2026-12-04 00:53):** the first request typed; the next opened TextEdit, didn't type and asked to run a script.
 Log: command A, then every `type` came back `unverified` with an empty text area (New Document had been pressed: fix 2
 worked).
-**Main cause, reproduced inside Lara (temporary launch check):** after command N the system's modifier state went from
+**Main cause, reproduced inside Almost Human (temporary launch check):** after command N the system's modifier state went from
 none to Command held and stayed. `MacDriver.key` sent the key release still carrying the modifiers, and typed events
 inherited them, so words acted as shortcuts. Before: all three typing steps after the shortcut left the page empty.
 **Fix 3 (2026-12-04):** key releases, typed text, clicks and scrolls carry no modifiers. Same check after: state stays
@@ -484,21 +484,21 @@ Still no start: "don't take over"; sentences about someone else ("Sam will take 
 notes, reminders, searches; no app named (she asks which). This is wanted behaviour, not a bug. Tests:
 `oneCommandStartsHoweverItIsWorded`, `whatIsNotAnOrderDoesNotStart`.
 
-## BUG-40 — A Keychain password box appears each time Lara starts, and she waits on it — FIXED for restarts (2026-12-04); a new build still asks once
+## BUG-40 — A Keychain password box appears each time Almost Human starts, and she waits on it — FIXED for restarts (2026-12-04); a new build still asks once
 
-**Evidence (system log):** `securityd` "displaying keychain prompt for /Applications/Lara.app" at launches (many on
+**Evidence (system log):** `securityd` "displaying keychain prompt for /Applications/Almost Human.app" at launches (many on
 2026-12-03 and 12-04), with "ACL partition mismatch". While it waits, the main thread sits in `SecItemCopyMatching`
-(called from the first-run key check in `LaraApp.swift`). With the owner away it waited for over an hour.
-**Cause (likely):** the saved keys are tied to one build's code hash; the "Lara Dev" certificate has no team id.
+(called from the first-run key check in `AssistantApp.swift`). With the owner away it waited for over an hour.
+**Cause (likely):** the saved keys are tied to one build's code hash; the "Almost Human Dev" certificate has no team id.
 **Wrong check:** install checks counted "Keychain read for" lines and reported 0; that never showed the box.
 **Fix:** none yet; changing how keys are stored needs the owner's OK.
 **Cause confirmed (2026-12-04, system log and the key's access list; no key read):** two things. (1) The key's list of
-allowed apps remembers Lara by each build's code hash (no team id), so every new build is asked once. (2) The box was
+allowed apps remembers Almost Human by each build's code hash (no team id), so every new build is asked once. (2) The box was
 nearly always answered "Allow", which grants one read and remembers nothing, so plain restarts asked again too.
 **Fixed in code:** the startup key check no longer runs on the main thread, so Right Shift and timers keep working
 while a box waits; two readers of one key share one read. Tests: `theLaunchCheckLeavesTheMainThreadFree`,
 `twoAskersOpenOnlyOneBox`. The Keychain item and how keys are stored are unchanged.
-**Check from now on:** count `securityd` "displaying keychain prompt for /Applications/Lara.app" lines since the
+**Check from now on:** count `securityd` "displaying keychain prompt for /Applications/Almost Human.app" lines since the
 install started, and read which button the log says was chosen.
 **Shown on the Mac (13:14–13:16):** the owner chose "Always Allow" (system log), the key's access list then held the
 running build, and the next restart showed no box. A new build will ask once; choose "Always Allow" again. Ending that
@@ -542,7 +542,7 @@ still runs, and its words stay in `memory.sqlite`, after "forget everything".
 
 ## BUG-44 — The agents' corner panel came up 0 by 0 — FIXED (2026-12-04, found in Claude's own test of new code)
 
-**Seen:** during the test run the window list showed Lara's corner window on screen with width and height 0.
+**Seen:** during the test run the window list showed Almost Human's corner window on screen with width and height 0.
 **Cause (reproduced in a small script):** a panel whose view is sized with `preferredContentSize` measures as 0 by 0
 after being off screen; with `intrinsicContentSize` it measures correctly.
 **Fix:** the corner panel uses the intrinsic size; the main overlay is unchanged. Check: RELEASE_CHECKLIST M10.
@@ -569,7 +569,7 @@ installed), so BUG-44 is open again for the main bubble. Mic and Right Shift cod
 ## BUG-45 — A finished researcher was told late, long, and twice — FIXED, owner satisfied (2026-12-04)
 
 **Owner:** the research worked, but it took a long time to be told, and then it was said again.
-**Log:** finished 14:27:56. Lara stayed on screen listening (mic restarting every 8 s), and an unasked line is said only
+**Log:** finished 14:27:56. Almost Human stayed on screen listening (mic restarting every 8 s), and an unasked line is said only
 when she is hidden. At 14:29:16 the owner spoke, the model read the result (agent list, result) and said it. After she
 was closed, the waiting announcement, up to 600 characters of findings, was played (14:30:33–14:31:14).
 **Fix:** the announcement is one short line without the findings; it is checked every 5 s (was 20 s); it is dropped once
@@ -672,13 +672,13 @@ locked mic, not a plain defect. Not reproduced as a key that fails to register; 
 **Closed 2026-12-04, about 16:55:** the owner says the key was their own mistake; it responds, and no change in what
 a tap does is wanted. Nothing was built.
 
-## BUG-49 — Lara's own handoff note came out wrong — open, seen in the log (2026-12-04 16:32)
+## BUG-49 — Almost Human's own handoff note came out wrong — open, seen in the log (2026-12-04 16:32)
 
-While the owner was asking for a handoff, Lara (still listening) also acted: it wrote `handoff.md` to the Desktop.
+While the owner was asking for a handoff, Almost Human (still listening) also acted: it wrote `handoff.md` to the Desktop.
 The note holds misheard words and out-of-date next steps. It is not the project handoff (`docs/HANDOFF.md`); the file
 was left in place. A write to BUGS.md was attempted with missing text and failed; BUGS.md was not changed by it.
 Again at 16:53 (log): it wrote `bug.md` and `cloud.md` to the Desktop. The project's files are `BUGS.md` and
-`CLAUDE.md` in the repo; the Desktop ones are Lara's and were left alone.
+`CLAUDE.md` in the repo; the Desktop ones are Almost Human's and were left alone.
 
 ## Owner's verdict on M4.12 (2026-12-04, about 16:55)
 
@@ -691,7 +691,7 @@ likely fix, and needs the owner's OK first.
 
 ## BUG-50 — The organizer refused a folder because of a capital letter — FIXED, owner satisfied (2026-12-04; opened on reported a failure)
 
-**Log (17:28:04):** the model gave the folder in lower case; refused as "a system, app, project or Lara folder". It tried
+**Log (17:28:04):** the model gave the folder in lower case; refused as "a system, app, project or Almost Human folder". It tried
 again with the folder's real capitals 3 s later and that run worked.
 **Cause (reproduced with realpath):** the Mac finds the folder either way, but `realpath` answers with the name as it is
 on disk; `Organizer.folder` compares the two exactly, so a difference in capitals looks like a link.
@@ -716,7 +716,7 @@ first time, twice.
 ## BUG-51 — The owner couldn't find the maker's finished document — OPEN (2026-12-04 19:26, seen in the log)
 
 **Heard after maker 10 finished (described):** they had opened the folders and could not find the summary; they wanted
-it opened and shown on screen. Lara read it, then needed several steps and one failed click before it was on screen.
+it opened and shown on screen. Almost Human read it, then needed several steps and one failed click before it was on screen.
 At the end they said they had got it.
 **Cause:** the card's button opens the agent's folder, which also holds BRIEF.md and RESULT.md; nothing opens the
 document itself, and she doesn't read it out. This is how it was built, not a crash.
@@ -725,7 +725,7 @@ document itself, and she doesn't read it out. This is how it was built, not a cr
 ## BUG-52 — "Forget everything" leaves the current conversation — OPEN (2026-12-04, found by reading the code)
 
 **Cause:** `memory` action `forget_all` clears the saved facts; nothing calls `AgentBrain.forget()`, so what was said
-stays in the conversation until Lara is quit. Older than this; the tidy-up makes it last longer (up to 30 older
+stays in the conversation until Almost Human is quit. Older than this; the tidy-up makes it last longer (up to 30 older
 exchanges on top of the recent ones).
 **Fix:** none yet. Suggested: clear the conversation too on "forget everything". Needs the owner's OK.
 
@@ -754,7 +754,7 @@ BUG-12, not proven. If it fails again, look before installing; the test was not 
 ## Tidy-up restored (2026-12-05, owner's request)
 The long-conversation tidy-up (AgentBrain and its 6 tests) is back on top of the 19:30 code. Mic and Right Shift files
 unchanged (lock ok). BUG-52 matters more with it: older words stay in the conversation longer, also after "forget
-everything", until Lara is quit. BUG-44 (main bubble) and BUG-47 stay open.
+everything", until Almost Human is quit. BUG-44 (main bubble) and BUG-47 stay open.
 
 ## BUG-53 — "Open Finder" fails: she can't find the app — OPEN (2026-12-05 00:57, seen in the log)
 **Seen:** twice, `open` with target Finder failed with "can't find an app, file or website". The first time she then
@@ -840,7 +840,7 @@ Cause not proven. The test was not changed.
 Owner: "Yes, 1.1 seconds" (thinking started too late after speaking). One value changed, `TurnCoordinator` default detector
 `endSilence`. Nothing else in the mic files. Installed with `MIC_CHANGE_APPROVED=1 scripts/install.sh`. `mic-locked-v1` NOT moved
 until the owner says it is good. **To confirm:** the same request ends about 1.1 s after speaking; a long number said with a short
-pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac/Session/TurnCoordinator.swift`.
+pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/AlmostHumanMac/Session/TurnCoordinator.swift`.
 
 ## 2026-12-10: "call me when it's ready" never called
 - Cause: she said "I'll call you" but had no way to; a finished agent only spoke on the Mac. Calls also left no trace in the activity log.
@@ -862,22 +862,22 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Fix: "Add any other brain" in Settings > Brains (name, address, key, with a service picker). Any OpenAI-style service works; added brains get their own key row, can be chosen as Main/Backup, and can be removed.
 
 ## On a call, voice cut after two words, then silence
-- Seen: after picking up, Lara spoke two words, stopped, and never answered; the call died when the owner hung up.
+- Seen: after picking up, Almost Human spoke two words, stopped, and never answered; the call died when the owner hung up.
 - Cause: the helper's "quiet line" level started at the first reading, which can be near digital silence (-100 dB). Then ordinary line noise counted as "someone talking": it cut her off 2-3 s in, and later it never saw the owner stop talking, so listening never ended.
-- Fix: the quiet level never sits below -58 dB; cutting in needs above -45 dB; listening counts only above -48 dB. Her opening line can no longer be cut. The helper now writes numbers-only levels (no words) to the temp folder lara-phone/levels.log, so a bad call can be read afterwards.
+- Fix: the quiet level never sits below -58 dB; cutting in needs above -45 dB; listening counts only above -48 dB. Her opening line can no longer be cut. The helper now writes numbers-only levels (no words) to the temp folder almost-human-phone/levels.log, so a bad call can be read afterwards.
 
-## Lara couldn't keep an eye on anything
+## Almost Human couldn't keep an eye on anything
 - Seen: "keep an eye on the visa dates and book it", "call me when Priya mails me": she had no way to keep checking.
 - Fix (feature): watches. Mail (Apple Mail, plain code, every 2 min), web pages (read-only check every 20 min), and signed-in pages in Safari (only when the Mac is idle 2 min; touch stops it; a sign-in page pauses the watch). When it happens she calls (else tells on the Mac) and starts the follow-up; robot tests, passwords, payments and final buttons stay with the owner. "...and call me when..." in a watch request no longer attaches the call to a background agent.
 
 ## Watches were saved but never checked
 - Seen: owner set three watches; the log showed one check, then nothing for 15+ minutes.
-- Cause: checks ran only inside the "quiet moment", which needs Lara put away and idle; while the owner kept talking to her, it never ran. Also the visa site was saved as a public "web" watch, though it needs sign-in.
+- Cause: checks ran only inside the "quiet moment", which needs Almost Human put away and idle; while the owner kept talking to her, it never ran. Also the visa site was saved as a public "web" watch, though it needs sign-in.
 - Fix: watches have their own 20-second beat. Mail and web checks run whether she's open or not; only signed-in page checks wait for her to be put away and the Mac idle 2 min. The tool now says sign-in sites (visa, bank, orders) are "screen" watches. The saved visa watch was switched to screen.
 
 ## Mail watch never called for an address said aloud
 - Seen: "keep an eye on mail from novanotsss@gmail.com" — the mail came, no call.
-- Cause: speech to text wrote the address as "novaot sss@gmail.com" / "NOVA NOVA NOTSSS@gmail.com", and matching wanted it exact. Also a watch firing right after Lara restarted found the phone line not up yet and fell straight back to telling on the Mac.
+- Cause: speech to text wrote the address as "novaot sss@gmail.com" / "NOVA NOVA NOTSSS@gmail.com", and matching wanted it exact. Also a watch firing right after Almost Human restarted found the phone line not up yet and fell straight back to telling on the Mac.
 - Fix: spoken addresses match the real one when the domain is the same and the name is a close mishearing (spaces, "at"/"dot", a letter lost, a part said twice; names under 6 letters must be exact). A watch with no "what" uses the owner's sentence. A fired watch waits up to 2 minutes for the phone line before telling on the Mac.
 
 ## Mail watch: old mail called again, new mail held back, silent call
@@ -895,7 +895,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Fix: the call opens with who and the subject, then reads the whole mail (about a minute and a half at most, ending on a whole sentence) in short clean pieces: quoted older mail dropped, links and addresses named ("a link", "an email address"), odd marks removed, long sentences split between words. Talking over her stops the reading and she listens.
 
 ## Watch call: opening heard, then silence
-- Seen: "Lara here… new email from … the subject …" then nothing.
+- Seen: "Almost Human here… new email from … the subject …" then nothing.
 - Cause: levels.log showed the line loud (about −11 dB) all through the call — her own voice echoing back from a phone on speaker. 1.7 s into the reading that counted as the owner talking over her, so she stopped and listened in silence.
 - Fix: the mail reading plays to the end (hanging up stops it); only her replies afterwards can be talked over.
 
@@ -904,7 +904,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Cause: each "keep an eye on…" added a new watch, so one sender had two (one under a misheard spelling). Both fired for one mail; then one's 10-minute call gap swallowed the next mail's call.
 - Fix: watching the same sender (or page) again replaces the old watch, however the address was written.
 
-## Page watches: never checked, hung Lara, or rang for old news
+## Page watches: never checked, hung Almost Human, or rang for old news
 - Seen: a web watch was never looked at; a page check hung for minutes; a news page would have rung for news already there.
 - Causes: watches were picked in number order and five mail watches always came first; the checker ran inside the loop that also sends messages, so a slow brain held everything up; a background check had the 90 s limit of a spoken request; a job's answer comes as one line; travel.state.gov turns automatic readers away (Cloudflare 403).
 - Fix: the watch that has waited longest goes first; checks run on their own, page checks in their own turn (mail never waits), at most 5 minutes with a 280 s budget; "only something new" watches remember what the page showed (NEW: … SEEN: …) and ring only when the model says NEW and the list changed, never on the first look; a blocked page is not remembered and the watch moves to the owner's Safari, with one note to them.
@@ -963,15 +963,15 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   natural spoken sentence (units as words, no repeating the request). Test: aFollowUpThatOnlyReportsIsDropped.
 - NEVER AGAIN: one request makes one thing. A watch report must never start more work that talks.
 
-## Fourth try of watches: silent while Lara was open, then a burst after Right Shift — FIXED in code (2026-12-10 night), owner's try pending
-- Seen (owner, about 22:31–22:40): with Lara open, no gold or Bitcoin update was heard, though the log said "told on the
+## Fourth try of watches: silent while Almost Human was open, then a burst after Right Shift — FIXED in code (2026-12-10 night), owner's try pending
+- Seen (owner, about 22:31–22:40): with Almost Human open, no gold or Bitcoin update was heard, though the log said "told on the
   Mac". On closing her with Right Shift she read the waiting gold and Bitcoin updates. Cause: watch updates were only
-  spoken while Lara was closed; while open they waited, and the log line was written either way. Claude's own test ran
-  with Lara closed, so it missed this.
+  spoken while Almost Human was closed; while open they waited, and the log line was written either way. Claude's own test ran
+  with Almost Human closed, so it missed this.
 - Fix (general): open and free, an update is said through the orb like any reply; closed, on her own. Closing her
-  during an update pauses that watch. A status update that waits more than 15 s is dropped, and closing Lara drops all
+  during an update pauses that watch. A status update that waits more than 15 s is dropped, and closing Almost Human drops all
   waiting status updates (alerts stay). The log now says "said on the Mac" only when it was said, "update waiting" otherwise.
-- NEVER AGAIN: test with Lara open AND closed; a log line must say what happened, not what was meant to happen.
+- NEVER AGAIN: test with Almost Human open AND closed; a log line must say what happened, not what was meant to happen.
 
 ## Claude's own test round (2026-12-10, 22:51–): request repeated back, blocked search — FIXED in code
 - Test 2 (when-watch): the first look said "I'm watching tell me if Bitcoin goes above 1 million dollars. Right now: ..."
@@ -1009,16 +1009,16 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   WhatsApp Web in Safari (opened in front, asked to sign in). Fix: an `app` field; the refusal says to give the app's
   name; the description says never use the web version of an app on the Mac. Test: theToolMakesAnAppWatchFromTheAppsName.
 - Second live try (00:39): the WhatsApp watch worked (checked in the app, count said every 30 s, WhatsApp stayed
-  minimized) but the first read took about 1 min 45 s and froze Lara for about 35 s: the window was walked on the main
+  minimized) but the first read took about 1 min 45 s and froze Almost Human for about 35 s: the window was walked on the main
   thread. Fix: the read runs off the main thread.
-- Final live try (00:46): first WhatsApp check 19 s after asking, then every 22–30 s; Lara's own heartbeat kept
+- Final live try (00:46): first WhatsApp check 19 s after asking, then every 22–30 s; Almost Human's own heartbeat kept
   ticking every few seconds (no freeze); WhatsApp stayed minimized.
 - Owner's try (00:49–00:54): two WhatsApp watches ("call me if Uncle Sam messages", "tell me if Friend Bo
   messages"). She asked for phone numbers and asked the check about numbers, but WhatsApp lists chats by name, so it
   could never match. Fix: the tool says to ask about the name as they said it, never look up a number. The two watches
   were corrected by hand. Also: the WhatsApp window was then closed (app still running, no window), so the checks
   failed and she said once to leave it open — as designed. Asked the owner whether she may put the window back in the Dock herself.
-- Owner allowed (00:58): when a watched app is running but its window was closed, Lara reopens the window without
+- Owner allowed (00:58): when a watched app is running but its window was closed, Almost Human reopens the window without
   bringing the app forward and minimizes it into the Dock, then reads it (DockWindow.swift). An app that isn't running
   is never started; blocked apps are never touched.
 - Checked live (01:03): the owner closed WhatsApp's window; the next check put it back minimized in the Dock
@@ -1076,7 +1076,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Owner: "make in black and white". The orb is now greys only, for every look (the Butler tie and Commander cap keep
   their colours; an error still tints the rim red). Render: docs/design/orb-v2-mono.png.
 - Phase 4 (ordering), first step: Swiggy added to Connections (mcp.swiggy.com/food, browser sign-in; Swiggy's
-  sign-in accepted Lara's 127.0.0.1 return address in a test on 11 Dec). Owner chose pay-by-scan: SwiggyRules forces
+  sign-in accepted Almost Human's 127.0.0.1 return address in a test on 11 Dec). Owner chose pay-by-scan: SwiggyRules forces
   UPI + QR on place_food_order, refuses cash, opens only a swiggy.com/.in payment page, asks yes before placing or
   confirming, hides delete_address. Swiggy stays offered for 8 requests after it is named (others: 2). Not yet tried
   with the owner's real account.
@@ -1086,11 +1086,11 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   three cart updates for one item.
 - Phase 5 (website): new black-and-white matte site (website/): live orb (orb.js now matches the app: grey, no aura,
   ink inside), a live pencil board (board.js) with Caveman/Intermediate/Pro switches, drawn cards, scroll reveals,
-  and a 20 s film (media/lara.mp4, made with the brag-slim recipe; source in docs/design/film). Old film.js removed.
+  and a 20 s film (media/almost-human.mp4, made with the brag-slim recipe; source in docs/design/film). Old film.js removed.
   Not published: push only on "push it".
 - Phase 5 correction (owner: the black-and-white redesign "looks like shit"): the old website is back (film.js demo,
   bento, looks, setup), with the matte grey orb and no rings round the hero orb. Added: a one-minute capabilities film
-  (media/lara-film.mp4, source in docs/design/film/film.html) in the old site's style, a live pencil-board tile with
+  (media/almost-human-film.mp4, source in docs/design/film/film.html) in the old site's style, a live pencil-board tile with
   Caveman/Intermediate/Pro, "Keeps watch and calls you" and "Orders food" tiles, and the real list of connections.
   Not published: push only on "push it".
 - Website/film follow-up (owner: "a little faster, reduce speed"; check everything): film slowed 25% (81 s, music 80 BPM).
@@ -1101,7 +1101,7 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
 - Notch and orb (owner picked option 18, 2026-12-11): quick turns show a black pill that grows out of the notch (eyes,
   voice line, a small card with what she heard and says); the board, cards, yes/no questions, the type box, notices and
   errors bring the orb down to the corner; clicking the pill brings the orb down until she sleeps. Settings, Voice,
-  "Where she shows": Notch and orb (default) or Orb only. Rule in LaraCore `Presence.choose` (PresenceTests).
+  "Where she shows": Notch and orb (default) or Orb only. Rule in AlmostHumanCore `Presence.choose` (PresenceTests).
   Mic, Right Shift and wakeUp untouched. Tried live: a quick question showed only the pill (384x142 at the top
   centre); "draw me how a rainbow is made" showed the board and the orb came down as the pill closed.
 - Eyes and words (owner, 2026-12-11): the notch pill's eyes now use the orb's face engine (eased blinks, slow glances
@@ -1109,14 +1109,14 @@ pause is still heard whole. Undo: `git checkout mic-locked-v1 -- Sources/LaraMac
   following the mouse, no sway). The voice line is eased. New switch: Settings, Voice, "Show what we say on screen"
   (on by default; off = voice only). Tests: OrbTests sheLooksStraight…, herBlinkIsSmooth…, PresenceTests wordsShow….
 - Lesson notes (owner, 2026-12-11): after explaining (anything drawn) she asks "Should I save this as a note?"; only on
-  a yes she calls `save_lesson` (LaraCore `Lessons`), which writes detailed markdown notes to
-  ~/Documents/Lara Notes/Lessons/<topic>.md (same topic adds to the same note; secrets refused; stays in the folder).
+  a yes she calls `save_lesson` (AlmostHumanCore `Lessons`), which writes detailed markdown notes to
+  ~/Documents/Almost Human Notes/Lessons/<topic>.md (same topic adds to the same note; secrets refused; stays in the folder).
   Dashboard, Tutor: a Notes list under the levels, newest first, click to read, "Open folder". Tests: LessonsTests.
   Tried live: "Explain what a Python list is", then "Yes, save it" saved "Python list.md" with summary, code, example
   and key terms, and it showed in the Tutor tab. Her spoken question itself is not in the log (replies aren't kept).
 
 ## BUG-47 follow-up — listening that adjusts to every mic volume, voice and room (owner's OK in words, 2026-12-11)
-**Owner:** "the user cannot adjust the sound input… however the user talks, Lara should be able to listen and respond."
+**Owner:** "the user cannot adjust the sound input… however the user talks, Almost Human should be able to listen and respond."
 **Cause (seen):** one fixed loudness line (0.012). Today the room alone at input volume 29 read min 0.008, median
 0.024, bursts to 0.08 (talk or a TV nearby; nothing playing on the Mac), so the old line never heard silence (30 s).
 **Fix (installed):** `SilenceDetector(adaptive:)`, used by `TurnCoordinator.defaultDetector` (listening and yes/no).
@@ -1124,7 +1124,7 @@ Speech = 2.5 × the quietest quarter second of this listen (at least 0.003), eve
 turns out quieter (BUG-01 #7). End = 1.1 s of quarter-second averages under 2 × the room's usual level, never more
 than half the owner's own voice. Talk-over (`CutInDetector`), Right Shift, wake: unchanged.
 Tests: SilenceAdaptTests (12), old SilenceDetectorTests unchanged; `RealMicReplayTests` replays recordings when
-LARA_MIC_DIR is set.
+ALMOSTHUMAN_MIC_DIR is set.
 **Real mic, test voice from the Mac's speaker (recordings at input 20/29/50/80):** old never ended at 29, 50, 80 and cut
 a soft sentence at 20; new ended 0.8–1.4 s after the sentence in all loud-voice cases and gave up correctly on room
 alone. A voice softer than the room's talk still does not end (30 s cap), as before.
@@ -1139,8 +1139,8 @@ keep it as the next step only if slow answers come back in a loud room.
 ## "What is time" opened the drawing board — FIXED (2026-12-11)
 **Owner:** asked the time; she drew "Sun up, sun down…" on the board. **Log:** heard "So what is time? So what is
 time?" (no "the"), then `draw` (flow). The drawing rule told her to draw for every "what is…".
-**Fix:** `QuickAsk.isQuick` (LaraCore, plain rules): the time, date, day, weather, rain, battery, a bare "what is
-time" included, with fillers like "so", "hey Lara" ignored. The `draw` tool refuses when the current request is
+**Fix:** `QuickAsk.isQuick` (AlmostHumanCore, plain rules): the time, date, day, weather, rain, battery, a bare "what is
+time" included, with fillers like "so", "hey Almost Human" ignored. The `draw` tool refuses when the current request is
 quick (AppModel passes `coordinator.heard`), and her rule says quick things get one sentence and a bare "what is
 time" means the clock. Explanations ("what is time travel", "explain time zones", "how does weather forecasting work")
 still draw. Tests: QuickAskTests. **Live:** "What is time?" heard right, spoken answer, no board.
@@ -1164,11 +1164,198 @@ Tests: PresenceTests (ears ready), TurnCoordinatorTests herEarsReady…, Silence
 ## Wake and sleep sound with a trackpad tap — "Bubble" (owner's pick, 2026-12-11)
 **Asked:** a minimal, unique, Apple-like sound and feel when Right Shift brings her up. The owner heard about 25
 original candidates (none copied from other apps) and chose "Bubble": a soft round tone that rises with a small wobble
-(wake) and falls (sleep). Files: `Resources/lara-wake.wav`, `Resources/lara-sleep.wav` (copied into the app by
+(wake) and falls (sleep). Files: `Resources/almost-human-wake.wav`, `Resources/almost-human-sleep.wav` (copied into the app by
 `scripts/build-app.sh`); how they were made: `docs/design/sounds/`.
-**How:** `Cue.on(wasAwake:isAwake:enabled:)` (LaraCore/Sound) decides; `Chime` (Lara) plays it and taps the trackpad
+**How:** `Cue.on(wasAwake:isAwake:enabled:)` (AlmostHumanCore/Sound) decides; `Chime` (Almost Human) plays it and taps the trackpad
 (two quick taps on wake, one on sleep — felt only with a finger on the trackpad; a Mac has no vibration motor).
 Only hidden ↔ shown plays; listening/thinking/speaking changes don't. Settings → Voice: "Sound and trackpad tap"
 (on by default; old settings files keep it on). No mic files touched; the cleaned mic removes the Mac's own sound.
 Tests: PresenceTests herSoundPlaysOnlyWhenSheWakesOrSleeps, oldSettingsWithoutSoundKeepSoundOn.
 **Owner (2026-12-11):** "Feels great." Accepted.
+
+## A voice with nothing on the notch; menu-bar menu once did nothing (owner, 2026-12-11)
+**Owner:** "the sound is coming… but on the notch the Almost Human is not showing up"; once the menu-bar logo's menu did not
+open / Talk to Almost Human did nothing.
+**Seen in the log:** 21:04:10 the owner turned her off; 21:04:11 the 9 PM pending-notes reminder (`sayUnprompted`,
+held back since 21:00 because she was open) spoke at once, while she was hidden, so a voice played with no pill.
+**Fix (installed):** while she says something on her own the pill comes out of the notch with her speaking look and
+the words (`AppModel.saying` → `NotchShapeModel.alone`); nothing unprompted for 60 s after the owner puts her away
+(`Unprompted.mayTalk`, AlmostHumanCore). Watch reports and finished agents use `tell()` and are unchanged.
+Also: a quick off/on could let a late "open" land after "close" (`NotchPanel.grow` now opens only if still wanted).
+**Menu:** not reproduced (macOS blocks test clicks from here). The log now records "menu opened" and "menu talk"
+(with her state), so next time it shows whether the click reached Almost Human.
+Tests: PresenceTests sheStaysQuietForAMinuteAfterBeingPutAway. No mic, hotkey or TurnCoordinator files touched.
+**Still open (needs the owner's OK in words, TurnCoordinator is locked):** she keeps listening until Right Shift and
+answers nearby talk ("He's in a minute", "What about you?", "I didn't say you anything, Almost Human"). Proposed: after she
+answers, listen ~10 s for a follow-up, then go quiet.
+
+## Pill one second late, and missing on other desktops / full-screen apps (owner, 2026-12-11)
+**Owner:** "I hate that one second delay… it should exactly match the timing" and "from desktop 1 to desktop 2, from
+app to app, Almost Human is not coming… it should be a universal notch pill."
+**Cause 1 (seen in code):** the ears-ready wait chosen earlier today (option 2) held the pill until the cleaned mic
+opened (~0.9 s, up to 2 s). **Fix:** the pill shows at the tap; the voice line stays dim until her ears are open.
+`Presence.choose(earsReady:)` is kept but AssistantApp no longer waits on it.
+**Cause 2 (likely, from how macOS works; not reproduced, I can't switch Spaces from here):** the dashboard opens at
+launch and makes her a Dock app (`.regular`); macOS shows a Dock app's panels only on ordinary desktops, never over
+another app's full-screen space (this Mac has several). **Fix:** she is a Dock app only while the owner is in the
+dashboard; when they switch to another app she becomes a background app again (dashboard stays open behind).
+No mic, hotkey or TurnCoordinator files touched. Owner to try: desktop 2 and a full-screen app.
+**Owner (2026-12-11):** "correct" after trying it (rapid Right Shift taps 21:49:45–54 all followed). Accepted.
+
+## Stuck "listening" after thinking: the mic went deaf (owner's OK in words, 2026-12-11: "Yes, fix the mic")
+**Owner:** after listening → thinking, "the mic is not coming to listen anymore."
+**Seen (macOS log, 21:51:17):** her cleaned mic reopened, and 0.5 s later AVAudioEngine logged "iounit configuration
+changed > stopping the engine". `MicCapture` had no handler, so she showed "listening" with no audio arriving.
+The trigger inside macOS was not reproduced (tried: a second cleaned engine, a sound right after reopening, Dock/
+background app switches, a speaker sample-rate change).
+**Fix (installed):** `MicCapture` watches `AVAudioEngineConfigurationChange` for its engine and, if someone is
+listening, opens the mic again; three resets in 10 s → the plain mic. With nobody listening it just closes.
+**Checked on the real mic** (scratch harness, engine stopped + notice posted as macOS does): old code 0 samples/s
+for good; new code back to 16,000 samples/s within ~1.4 s, twice in a row. Install tests passed.
+**Install note:** first install attempt stopped on an unrelated timing test (aBusyModelIsNotCutOff, passes 5/5 alone, busy Mac); second install passed all 787 and installed.
+**Owner (2026-12-11):** "ok now every thing is good" after using it. Accepted.
+
+## Dashboard redesign: black and white, 4 pages, Activity as a story (owner approved the design, 2026-12-11)
+**Owner:** the dashboard was "cluttered, too much"; Activity "looks so odd, continuously logging". Asked for black and
+white and a senior designer's arrangement. Design note: `docs/superpowers/specs/2026-12-11-dashboard-design.md`.
+**Cause of the Activity noise (seen in the log):** it listed every note she makes for herself: 3,426 "watch checked",
+2,978 "helper timing listening", and one row per tool step.
+**Now:** sidebar Home · Activity · Tutor · Settings (the six old setting pages are a row of sections inside
+Settings; old links like Settings… open the right section). Home: one inverted status card, three numbers, watches,
+last 5 things + See all. Activity: `ActivityStory.moments` (AlmostHumanCore) makes one line per request ("Opened something,
+then worked in an app · 3 steps · Done"), hides the bookkeeping, keeps a few that matter (a watch fired, she called
+you, the evening reminder); today open, earlier days folded; filter All / Didn't work. Red only for failures.
+**Not done as first described:** lines can't say "played the stream" because the log never keeps what you said
+(privacy rule), so they name the kind of action instead.
+Tests: ActivityStoryTests (6). No mic, hotkey or TurnCoordinator files touched. A blue "Get one" link in Brain is
+still system blue.
+
+## Logo in the dashboard and menu bar matches the app icon (owner, 2026-12-11)
+**Owner:** "almost human logo it should exactly match like it is on the application."
+**Was:** an SF Symbol hexagon grid in the sidebar, the menu bar and the Home card; the app icon is a purple tile with
+seven rings. **Now:** the sidebar shows the app icon itself; the menu bar and the Home card draw the same seven rings
+(`AssistantMark`, Sources/AlmostHuman/Dashboard/AssistantMark.swift; the menu bar one is a template image so macOS inks it for the bar).
+Installed; waiting for the owner's look.
+**Owner (2026-12-11):** "ok" after seeing the logo and the new dashboard. Accepted.
+
+## Voice ID: she answers only the owner's voice (owner's OK in words, 2026-12-11: "ok lets do it")
+**Owner:** she answered people nearby and videos ("He's in a minute", "What about you?"). The loudness filter was
+dropped in favour of telling voices apart.
+**How:** FluidAudio's speaker model (already a dependency; downloads once like her other models) turns speech into 256
+numbers. Settings → Voice → "Only my voice" → Teach her my voice: five sentences read aloud (7 s each, her cleaned
+mic), trimmed to speech, kept as numbers in `Application Support/Almost Human/voiceprint.json` (mode 600, never audio, never
+in the repo). `VoicePrint` (AlmostHumanCore): cosine distance, limit set from how much the owner's own clips differ (clamped
+0.25–0.6), closest clip wins. `TurnCoordinator.voiceGate` (locked file, owner's OK) runs beside Whisper; not the
+owner → no reply, she keeps listening. Yes/no answers (plain `ask` mic), clips under 1.2 s of speech, no print, the
+switch off, or any error → let through (never makes her deaf). Each check logs only "voice check: you / someone else"
+and the distance (hidden from the Activity page).
+**Measured on three computer voices × three sentences:** same voice 0.08–0.16, different voices 0.69–0.91 (limit
+would sit near 0.25). Real voices, whispering, colds, and the TV are untested until the owner teaches her.
+Tests: VoicePrintTests (8), TurnCoordinatorTests (2 gate tests). Dev check: `almost-human-cli voiceid a.wav b.wav …`.
+**Undo:** turn the switch off in Settings, or "Forget my voice".
+**Owner's first try (2026-12-11 00:14–00:16, five sentences):** five other voices (video / nearby) scored 0.72–1.04 and
+were ignored; three of the owner's own scored 0.36, 0.49, 0.59 and were answered. The limit came out at 0.59, so the
+owner's 0.59 was right on the edge. **Change (installed):** eight sentences in different ways of speaking (normal,
+softer, faster, slower, tired, louder) so the summary of the owner's voice is steadier; limit ceiling 0.25–0.65.
+Others seen so far start at 0.72. Owner to teach her again and watch "voice check" distances in the log.
+**Owner taught her again with eight sentences (00:2x) and accepted ("ok great"):** limit 0.53; the owner scored 0.18,
+0.26, 0.22 (was 0.36–0.59), other voices 0.75, 0.77, 0.89. A wide gap now. Voice ID accepted.
+
+## "NVIDIA isn't responding" again and again → offline brain as last backup + "switch to your local brain" (owner, 2026-12-11)
+**Seen:** both her brains were NVIDIA (main `nemotron-3.5-super-vl-120b`, backup `minimax-m3.1-flash`). The free shared
+service slows in bursts (65 of 453 thinking spells > 8 s today; one 43 s; busy notices 6 on Dec 10, 15 on Dec 11).
+After 20 s of silence she tried the backup, which was the same busy service, then said "NVIDIA isn't answering".
+The network was fine (0.2 s to the NVIDIA host).
+**Fix (installed):** (1) Router: while online the local brain is the LAST backup (main → fallbacks → local); at launch
+the Mac's Ollama model is found and set as `routing.local` (now `ollama:qwen3:4b`; nothing downloaded). (2) Voice: "switch to
+your local brain / offline brain / local mode" and "go back online" are decided in code (`BrainSwitch`, only direct
+orders; questions about local models stay normal requests). Local mode = ONLY the local brain, never online; she says
+so if Ollama isn't running. Home's status card shows "(offline)" in local mode.
+**Checked:** `almost-human-cli probe ollama:qwen3:4b` → streams yes, tools yes, images no (so "look at my screen" needs the
+online brain). Tests: BrainSwitchTests (3), RouterTests updated. No mic/hotkey files touched.
+**Not done:** a Google (Gemini) key as a second online backup: the owner pastes their own key in Settings → Brain.
+**Owner's try (00:30–00:43):** "Switch to your local brain" worked at once (00:39:08). But "So Almost Human, I want you to use your
+offline brain" and "so I wanted to switch to your online brain main brain" were not recognised (the "I want you to / I
+wanted to" start; "online brain main brain" has two words after "brain"), so they went to the slow local model, which
+took ~2 minutes, and she stayed in local mode. **Fix (installed):** lead-ins like "I want(ed) you to", "can you", "let's",
+"you should" and stacked words after "brain" are accepted; questions still aren't switches (3 more cases tested).
+**Seen, not fixed:** in local mode "look at my screen" took 104 s (the local model can't see images). Local mode is for
+simple talk; say "switch back to online" for screen work.
+**Owner's second try (00:51–00:54):** the mic heard "brain" as "branding" / "brand" ("switch back to the online
+branding"), so the switch back still wasn't recognised and she stayed offline. **Fix (installed):** "brand / branding / brane
+/ bring" accepted after the switch words (tests added). Also seen: the offline model scheduled two `call_me` calls
+(00:46, 00:53) from loose talk — the small model over-uses tools; online brain is safer for anything with actions.
+
+## Online / Offline switch on Home and in Settings → Brain (owner, 2026-12-12)
+Added `BrainToggle` (capsule: Online | Offline) in the Home status card and at the top of Settings → Brain, both calling
+`AppModel.setOffline(_:)` (same effect as the voice command; says so if no local model exists). Voice switch confirmed working by the owner.
+## Voice ID vs reels playing beside the laptop (owner, 2026-12-12)
+Log 00:56–00:59: ten checks "someone else", distances 0.76–1.06 while the owner spoke over reels. Owner alone: 0.20–0.48;
+reels alone earlier: 0.72–0.89. So voice mixed with reel audio looks like a stranger's voice and the two cannot be told apart by distance alone.
+**Voice ID over reels — experiment (computer voices, mixed in a file):** me alone 0.09–0.19; a reel at half my loudness → me
+0.33–0.47 (passes); a reel as loud as me → 0.57–0.83 (fails), and the mix then matches the *reel's* voice (0.03–0.11), so
+teaching her in noise would let that reel through instead. Loudness is the only thing that separates them; voice ID can't fix equal-loud overlap.
+**Change (installed):** "patient" look: two turned-away tries within 60 s → the next passes if the distance is ≤ 0.85
+(`VoiceCheck.patientLimit`); logged as "voice check: you (patient)". Cost: a reel can get through after two rejections.
+Owner can still switch "Answer only my voice" off. To check with real use: distances in the log while reels play.
+**Owner's reel test (01:13–01:14):** 0.35 pass, 0.63 and 0.80 turned away, 0.53 pass: three tries. Patient look now after ONE
+turn-away within 60 s, limit 0.70 (was two, 0.85). Reels alone were 0.72+ so most are still ignored. Owner's words over loud reels are also misheard (not a voice-ID issue).
+
+## Rebrand to Almost Human; name, he/she/they and voice chosen by the owner; Butler/Commander removed; new website (owner, 2026-12-12)
+**Owner:** new domain myalmosthuman.online; app, website and GitHub all become Almost Human; no fixed female assistant; remove
+Butler and Commander; the wake name is whatever the user names it; study voiceos.com and make an original site.
+**Built (committed, NOT yet installed):** `PersonaSettings` gets `name` (empty until chosen; `displayName` falls back to "Almost Human"),
+`pronoun` (she/he/they) and `introduced`; a first-run "Meet your assistant" sheet and Settings → Voice → "Your assistant" (name,
+referred to as, voice grouped feminine/masculine). `Called.current` feeds every place that stripped "hey <name>" from the owner's
+words; `WakePhrase` matches any name, one word or several (touches the locked Audio folder, with the owner's words as the OK).
+Look (Calm/Commander/Butler) removed everywhere; old config files still load. Whole code base renamed: modules AlmostHumanCore/Mac/CLI,
+app AlmostHuman, bundle `ai.almosthuman.app`, data folder `Application Support/Almost Human`, keychain service `ai.almosthuman.keys`,
+`Documents/Almost Human {Notes,Agents,Skills}`, chimes, scripts (`.signing-id` untracked file keeps the existing signing certificate).
+**Before the first install:** move the data folders and copy the saved keys to the new keychain service (one password box), or the new app starts empty.
+macOS will ask again for Microphone, Speech, Accessibility, Screen Recording (new bundle id). Tag `mic-locked-v1` still points at the old paths: install with `MIC_CHANGE_APPROVED=1`; move the tag only with the owner's OK.
+**Website:** old Lara site, film and orb scripts removed; new plain HTML/CSS/JS (name, pronouns and voice live on the page; the demo uses the visitor's name). No download exists yet, so the button points to the owner's GitHub profile. Not published anywhere.
+**Study:** voiceos.com (dictation + agent app, "point and ask", privacy panel, testimonials, YC badge). Not copied: no testimonials, stats or badges (none exist for this product).
+
+## Website redone on a new visual system; capability record added; notch not showing in the renamed app (owner, 2026-12-12)
+**Owner:** the first website "looks like shit"; "what is Kai?"; build it like the reference site's look (theme, lettering, gradients), with the
+product's own data from the whole history, not only this session; write a record of everything it can do so later work reads it.
+**Done:** `docs/CAPABILITIES.md` (every capability from day one, with accepted/built status; read it before writing any site copy). Website rebuilt
+(white page, near-black navy text, heavy tight headline, soft sky gradients, glass pill button, very round cards, mono footer; own touches: a live
+notch + orb demo that types a message and waits for a yes, eyes that follow the pointer, tabbed scenes, watch/helper/phone mini-screens, a name-pronoun-voice
+shaper, privacy panel with an Online/Offline switch, the full capability wall, a day-by-day timeline). No invented people or numbers. The name box starts
+empty; nothing is pre-filled. Checked in the browser pane at 1440 px and 390 px (no sideways scroll).
+**Notch (open, not fixed):** Right Shift shows the orb, not the notch, in the new app. Findings: the notch panel exists (layer 26, 384x142, top centre);
+Presence chooses the orb when any "big" reason is set (status line, helper news, error, question, card, board). Since the install the log shows the
+WhatsApp watch failing every 20 s ("app not readable": Accessibility is not granted to the new app yet) and the app asking macOS for permission every 5 s,
+so a status/error reason is the likely trigger. Not proven: no way to press Right Shift from here, so what the orb says on screen is the missing fact.
+No code changed for it.
+
+## 2026-12-12 — Website rebuilt as `site/` (Astro) from the owner's PRD
+- Owner gave a PRD and chose: name Almost Human, main button "Join the waitlist", domain myalmosthuman.online, look = the reference site's white/navy/sky-gradient theme (no orange), no recordings (film built in the browser, labelled illustration), install allowed.
+- Built `site/`: tokens, waveform orb, hero scripted moment, proof strip (real numbers only), demo with chapters, command ticker, scroll-scrubbed 5-stage pipeline (mobile stepper), bento, under the hood, open source, waitlist form + Cloudflare function, /docs, /changelog, /lab, SEO, OG image, robots, sitemap.
+- Not done / needs owner: GitHub CLI (`gh`) is not installed, so the repository was NOT renamed; waitlist needs a KV binding; contact email not given (footer links GitHub issues); Lighthouse and phone-trace checks not run here; real recordings not made.
+- The earlier `website/` folder is kept untouched for reference.
+
+## The pill must come out whatever else is showing (owner, 2026-12-12)
+**Owner:** "Anything it should come out. It should be universal."
+**Cause (seen in code):** `AppDelegate.showPresence` shrank the pill whenever the orb came down (any status line, error,
+notice, question, card or board).
+**Fix (not installed yet):** while she is awake in "Notch and orb" the pill stays out and the orb comes as well
+(`Presence.pill`). Test thePillIsOutWheneverSheIsAwake; all 808 tests passed. No mic, hotkey or TurnCoordinator files touched.
+**Also 2026-12-12:** from 13:44 the built-in mic failed to start in FluidVoice and in her (macOS error 1937010544 from
+13:46); the owner's Mac was restarted about 13:53.
+**Correction, 2026-12-12:** the owner does not want the pill while the orb is down. The change above was undone and never
+installed. Rule: whenever the pill is the thing showing, it must be visible over every app, desktop and full screen.
+
+## The pill stuck on one desktop after a full-screen app (owner, 2026-12-12) — FOUND
+**Owner:** "it should be universal… it should be seen on anything", "a full-screen app".
+**Reproduced on the Mac:** a fresh app had the pill on every desktop; after TextEdit left full screen the pill's window
+belonged to desktop 1 only, so it did not follow to desktop 2. A small test app with the same panel settings did the same.
+**Cause:** `.stationary` in the panel's collectionBehavior. Without it the panel gets all desktops back (test app, 3 runs).
+Setting the behaviour again, or cycling it, did not help.
+**Fix (not installed yet):** `Panels.everywhere` (no `.stationary`) for the pill and the orb; test
+herPanelsFollowTheOwnerToEveryDesktopAndFullScreen; all 808 tests passed. No mic, hotkey or TurnCoordinator files touched.
+Still to check in the installed app: the same full-screen steps, and how the pill looks in Mission Control and during a swipe.
+**Installed and checked, 2026-12-12 14:2x:** after TextEdit left full screen the pill's window was still on every desktop
+and full-screen space, and showed on the next full-screen app and on desktop 2 (window server check; the pill is hidden
+from screenshots). Still not checked: Mission Control, how it looks during a swipe.

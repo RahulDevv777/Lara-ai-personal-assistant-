@@ -1,4 +1,4 @@
-# Talking over Lara, and answers that come back — design (M4.12)
+# Talking over Almost Human, and answers that come back — design (M4.12)
 
 ## Intent (owner, 2026-12-04)
 A researched answer should be spoken back, and the owner should be able to cut in midway and take it from there — like a live voice agent.
@@ -21,7 +21,7 @@ echo at the start. Not measured: headphones, other Macs, the owner's own voice l
   - fillers, noise, a single stray word, or her own words coming back → she carries on where she was;
   - "stop", "wait", "hold on" → she stops and listens;
   - anything else → she drops the rest and answers it. The model is told what she was saying when cut off.
-- A finished researcher's findings are **spoken**, when Lara is hidden or listening with nobody mid-sentence, and can be
+- A finished researcher's findings are **spoken**, when Almost Human is hidden or listening with nobody mid-sentence, and can be
   talked over. If she was hidden, she listens once afterwards and goes away if nothing is said (BUG-07).
 - Right Shift stops everything, as before.
 - Setting "Let me interrupt her by talking", on by default. Off: exactly the old listening behaviour.

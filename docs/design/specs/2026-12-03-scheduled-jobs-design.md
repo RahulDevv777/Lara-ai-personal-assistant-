@@ -4,11 +4,11 @@ Status: **approved by the owner 2026-12-03** ("Yes, build it"). Owner chose "Sch
 own design.
 
 ## 1. Intent
-Something Lara **does** at a time and says aloud: "Every weekday at 8, give me my briefing." "In 3 minutes, tell me
+Something Almost Human **does** at a time and says aloud: "Every weekday at 8, give me my briefing." "In 3 minutes, tell me
 today's weather." A **reminder** ("remind me at 6 to drink water") stays an Apple reminder, not a job.
 
 ## 2. The rule: nobody is watching
-A job may only look things up and read, and add to the Lara notes. It never sends, deletes, pays, clicks, opens apps,
+A job may only look things up and read, and add to the Almost Human notes. It never sends, deletes, pays, clicks, opens apps,
 runs commands, changes files, memory or shortcuts. Anything that would ask yes/no is refused, not asked. A job that
 needs more says so and stops. Once a job has read private things (briefing, calendar, reminders, notes) it makes no
 further web requests, so a web page can't lead it to carry them out. All held in code.
@@ -21,17 +21,17 @@ further web requests, so a web page can't lead it to carry them out. All held in
 - At most 10 jobs and 20 runs a day. A one-off is removed after it runs.
 
 ## 4. Running
-- Only while the Mac is awake and Lara is open. A missed run happens once if less than an hour late; otherwise it is
+- Only while the Mac is awake and Almost Human is open. A missed run happens once if less than an hour late; otherwise it is
   skipped and mentioned the next time jobs are listed. Never a backlog.
 - Apart from the conversation: nothing from a job counts as the user's words, is learned from, or enters the history.
 - Spoken only while she is put away and quiet, one thing at a time (shared with the 9 pm reminder); Right Shift or
-  "Hey Lara" stops her before the mic opens. Her own wake words are removed and long results cut short.
+  "Hey Almost Human" stops her before the mic opens. Her own wake words are removed and long results cut short.
 - The result is kept, so "what did the job say?" works.
 - The log notes ran / blocked / skipped / missed with the job's number, never its words.
 
 ## 5. Approaches
-- **A scheduler inside Lara**, like the evening reminder — chosen: same permissions and keys, nothing new installed.
-- macOS background services — would run with Lara closed, but need their own permissions and could run unseen.
+- **A scheduler inside Almost Human**, like the evening reminder — chosen: same permissions and keys, nothing new installed.
+- macOS background services — would run with Almost Human closed, but need their own permissions and could run unseen.
 - Only Apple reminders or calendar alerts — they can alert, not do.
 
 ## 6. Limits

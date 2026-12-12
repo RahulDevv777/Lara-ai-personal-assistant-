@@ -1,13 +1,13 @@
 # Skill files — design (M4)
 
-Status: **approved by the owner 2026-12-05.** Source: `2026-12-02-lara-assistant-design.md` ("skills: use, save"). The owner
+Status: **approved by the owner 2026-12-05.** Source: `2026-12-02-almost-human-assistant-design.md` ("skills: use, save"). The owner
 chose teaching by voice, then, after trying the shortcuts that already exist (M4.7), asked for skill files too.
 
 ## Intent
 Longer ways of doing things, kept as text files the owner can read, edit and add. Shortcuts stay as they are.
 
 ## Behaviour
-- Folder `~/Documents/Lara Skills`, one skill per `.md` file. The file name is the skill's name; the text is the steps.
+- Folder `~/Documents/Almost Human Skills`, one skill per `.md` file. The file name is the skill's name; the text is the steps.
 - Teach: "learn a skill called morning start: …". More steps later: "add to morning start: …" (one spoken request is
   limited by the mic's end-of-speech rule, so long skills are built in pieces or typed into the file).
 - Run: "do morning start", "run morning start", "do the morning start skill". Only a whole request counts.

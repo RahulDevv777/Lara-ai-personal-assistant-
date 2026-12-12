@@ -4,14 +4,14 @@ Builds on `2026-12-10-watches-design.md`. Approved in words by the owner on 2026
 
 ## Why
 The owner (2026-12-10): "keep an eye on X" must work for anything, anywhere (a site, their signed-in Safari, WhatsApp,
-any app), and Lara must behave like a human assistant: understand what kind of request it is, use the channel they
+any app), and Almost Human must behave like a human assistant: understand what kind of request it is, use the channel they
 asked for, check often, ask whether to keep going, and get past problems herself instead of needing a fix for each case.
 Their examples: Anthropic news ("any new models, playground or IDE, call me"), a RedBus bus tracked in signed-in
 Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 minutes, call me"), Bitcoin.
 
 ## What the owner asked for (their rules)
 1. **Channel, only what was asked.** "…call me" → a call only, nothing said on the Mac. "…tell me", or nothing said →
-   said on the Mac only. "call me and tell me" → both. Lara reads the meaning, not exact words.
+   said on the Mac only. "call me and tell me" → both. Almost Human reads the meaning, not exact words.
 2. **What kind of request:**
    | Owner says | Mode | Behaviour |
    |---|---|---|
@@ -23,10 +23,10 @@ Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 m
 3. **Timing.** No time given: first check right away, then every 5 minutes. A time given is used (not under 5 min for
    pages; mail stays every 2 min).
 4. **"Keep going?"** The first report says where things stand. From the second report on (and on every report of a
-   `when` watch) Lara ends with "Is that enough, or should I keep checking?" and does what they answer.
+   `when` watch) Almost Human ends with "Is that enough, or should I keep checking?" and does what they answer.
 5. **Missed calls** (my proposal, accepted): when a call was asked for and not picked up, nothing is said on the Mac;
    a quiet line goes on the Dashboard. After 3 missed calls in a row the watch pauses.
-6. **Sign-in, access or robot check needed:** Lara opens the page in front, in Safari, and says "please sign in here,
+6. **Sign-in, access or robot check needed:** Almost Human opens the page in front, in Safari, and says "please sign in here,
    then I'll take it from there". No response on the Mac for 1 minute → she says it again. Another minute → she calls.
    No answer → the watch pauses ("pass the work", read as pause), the page stays open, a note goes on the Dashboard.
    Once they've signed in she carries on by herself: "Thanks, I've got it from here." (This rule overrides rule 1:
@@ -128,7 +128,7 @@ Safari ("call me when it's near my hometown"), gold ("if anything changes in 5 m
 ## Owner's confirmation (2026-12-10, after reading the summary)
 - No changes; my five calls accepted ("pass the work" = pause; live watches keep calling; 12 calls an hour; 10-minute
   Mac answer window with the per-kind default; sign-in asks on the Mac first, then calls).
-- Sign-in: "responding" means the owner answers Lara ("yes, I'm doing it") or signs in. When they've signed in and tell
+- Sign-in: "responding" means the owner answers Almost Human ("yes, I'm doing it") or signs in. When they've signed in and tell
   her, she continues the work. If the ladder ends with no answer, only that one job is paused with a Dashboard note;
   every other watch, call and check carries on as usual.
 

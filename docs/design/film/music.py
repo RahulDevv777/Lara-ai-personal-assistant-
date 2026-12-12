@@ -1,4 +1,4 @@
-# Lara capabilities film soundtrack: 80 BPM, A minor, 87 s (116 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
+# Almost Human capabilities film soundtrack: 80 BPM, A minor, 87 s (116 beats). Pad, sub bass, soft drums, pluck arpeggio and quiet effects,
 # all on one beat grid counted from frame 0.
 import numpy as np, wave
 SR, BPM, DUR = 44100, 80, 87.0

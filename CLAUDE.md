@@ -1,6 +1,6 @@
-# Lara — rules for every session
+# Almost Human — rules for every session
 
-Lara is a macOS voice assistant (Swift 6, SPM). The owner is non-technical and judges only what Lara does
+Almost Human is a macOS voice assistant (Swift 6, SPM). The owner is non-technical and judges only what Almost Human does
 on their Mac. Regressions are the worst possible outcome.
 
 ## Start of every session
@@ -11,7 +11,7 @@ on their Mac. Regressions are the worst possible outcome.
 4. Do NOT read the whole repo or old chats. Use `grep` and targeted reads.
 
 ## THE MIC IS LOCKED
-- Locked: `Sources/LaraMac/Session/TurnCoordinator.swift`, `Sources/LaraMac/Audio/`, `Sources/LaraMac/Hotkey/`
+- Locked: `Sources/AlmostHumanMac/Session/TurnCoordinator.swift`, `Sources/AlmostHumanMac/Audio/`, `Sources/AlmostHumanMac/Hotkey/`
   (git tag `mic-locked-v1`; first accepted 2026-12-02, moved 2026-12-04 when the owner accepted talking over her.
   The earlier version is tag `mic-locked-v1-before-talk-over`. Locked again by the owner 2026-12-05 on the same files,
   the installed version.)
@@ -21,7 +21,7 @@ on their Mac. Regressions are the worst possible outcome.
 - Never set `MIC_CHANGE_APPROVED` or move the tag without that OK.
 - A mic change is also run against the real mics before install (BUG-46): fakes passed while the real room failed.
 - **Right Shift is locked too** (owner, 2026-12-05): `Hotkey/`, the coordinator's `toggle()`, and the line in
-  `Sources/Lara/AppModel.swift` that connects the tap to it and the line that starts the watch.
+  `Sources/AlmostHuman/AppModel.swift` that connects the tap to it and the line that starts the watch.
   `scripts/check-mic-lock.sh` checks these. It does not check `AppModel.wakeUp`: don't change that without the OK either.
 - Never push `backup/*` branches or `local-*` tags: they hold history with the owner's own words.
 
@@ -31,8 +31,8 @@ When the report is a dead mic, slow answers or a dead Right Shift, in this order
 2. Input volume: `osascript -e 'input volume of (get volume settings)'`. On the owner's Mac listening was slow at 50
    and quick at 21 (BUG-47). Offer the slider in System Settings → Sound → Input first.
 3. Recording lengths, read at once (these log lines vanish within hours): `/usr/bin/log show --info --last 10m
-   --predicate 'subsystem == "ai.lara.app"'`, lines `Decoding 0.00s - N`. 30.00 means she never heard silence.
-4. Her bubble: list Lara's on-screen windows (`CGWindowListCopyWindowInfo`). Since the notch (2026-12-11) a quick
+   --predicate 'subsystem == "ai.almosthuman.app"'`, lines `Decoding 0.00s - N`. 30.00 means she never heard silence.
+4. Her bubble: list Almost Human's on-screen windows (`CGWindowListCopyWindowInfo`). Since the notch (2026-12-11) a quick
    turn shows only the notch pill (layer 26, top centre, y 0); the orb (layer 25) comes down for the board, cards,
    questions, notices and errors, or when the pill is clicked. Settings, Voice, "Where she shows" can set Orb only. Width and height 0 means she is on but
    unseen, and a tap then closes her (BUG-44, open). Since 2026-12-11 the ordinary mic uses Apple's voice cleanup and stays open while she waits (no restart every 8 s); the pill appears when her ears are open (at most 2 s).
@@ -45,10 +45,10 @@ Code changes to the locked files still need the owner's OK in words.
 
 ## Before any fix
 - Reproduce it first. Collect evidence, don't guess:
-  - Activity log: `sqlite3 ~/Library/Application\ Support/Lara/activity.sqlite "select … from events order by id desc limit 50"` (failures carry `why`).
-  - macOS log: `/usr/bin/log show --last 10m --predicate 'process == "Lara"'` (plain `log` is a zsh builtin).
+  - Activity log: `sqlite3 ~/Library/Application\ Support/Almost Human/activity.sqlite "select … from events order by id desc limit 50"` (failures carry `why`).
+  - macOS log: `/usr/bin/log show --last 10m --predicate 'process == "Almost Human"'` (plain `log` is a zsh builtin).
   - Mic on/off: `setPlayState (Started|Stopped) +Input`. Permissions: `subsystem == "com.apple.TCC"`.
-  - Ears loaded: `Loaded models in` (subsystem `ai.lara.app`).
+  - Ears loaded: `Loaded models in` (subsystem `ai.almosthuman.app`).
 - State the cause with the evidence before writing code. Change only what it needs.
 
 ## After any fix
@@ -72,15 +72,15 @@ Code changes to the locked files still need the owner's OK in words.
 
 ## Safety, signing, files
 - Only email sends, delete, pay/buy, overwrite and risky commands ask. Password apps and secret files are never touched.
-- One bundle ID (`ai.lara.app`). Aim: one stable signing identity (BUG-02); ask before touching the keychain.
-- Models live in `~/Library/Application Support/Lara/`. Keys stay in the Keychain; never print, paste or type them.
-- Memory is `memory.sqlite` there. Private things are refused in code (`LaraCore/Memory/MemoryFilter.swift`), and a fact
+- One bundle ID (`ai.almosthuman.app`). Aim: one stable signing identity (BUG-02); ask before touching the keychain.
+- Models live in `~/Library/Application Support/Almost Human/`. Keys stay in the Keychain; never print, paste or type them.
+- Memory is `memory.sqlite` there. Private things are refused in code (`AlmostHumanCore/Memory/MemoryFilter.swift`), and a fact
   must come from the owner's own words. Never weaken either. The GitHub repo is public: placeholder data only.
 
 ## Open source: no one's personal data, ever (owner's rule, 2026-12-03)
-- Lara is an open-source tool: anyone should be able to download it, install it with one command, and use it with
+- Almost Human is an open-source tool: anyone should be able to download it, install it with one command, and use it with
   their own keys, memory, settings and plugins. Build every change for that person, not only for the owner.
-- Nothing the owner (or any user) has fed Lara goes into the repository or GitHub: memory, activity log, chats,
+- Nothing the owner (or any user) has fed Almost Human goes into the repository or GitHub: memory, activity log, chats,
   contacts, names, numbers, emails, places, habits, song or search requests, keys. Not in code, tests, docs, bug
   notes, commit messages or tool descriptions. Use made-up placeholders (Alex, Springfield, +91 98765 01234).
 - When recording evidence from their logs or memory, describe it; don't copy the values.
@@ -93,7 +93,7 @@ Code changes to the locked files still need the owner's OK in words.
   or settings to clean up: only what goes to GitHub is cleaned.
 - When a version (M4, M5, …) has passed its tests, and the owner asks to push: swap anything personal for
   placeholders, run `scripts/check-public.py` (must say ok, or each line explained to the owner), then push.
-- Lara is not being handed out yet. Before it is published to the world: one full audit of files **and history**
+- Almost Human is not being handed out yet. Before it is published to the world: one full audit of files **and history**
   (old commits, author email), plus the open-source readiness list in `ROADMAP.md`. Remind the owner then.
 
 ## When stuck
@@ -103,4 +103,4 @@ Code changes to the locked files still need the owner's OK in words.
 - Short replies: what I changed / what I updated / what to do now (click by click). No jargon.
 
 ## Commands
-- Tests: `swift test` · Brain without voice: `.build/debug/lara-cli run "<ask>"` · Ears timing: `.build/debug/lara-cli ears`
+- Tests: `swift test` · Brain without voice: `.build/debug/almost-human-cli run "<ask>"` · Ears timing: `.build/debug/almost-human-cli ears`

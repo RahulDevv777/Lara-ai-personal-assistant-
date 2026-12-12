@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Developer check for the phone helper: Lara's line calls you, says a sentence, listens to what you say,
-then plays your own words back. Usage: ./try-call.py LARA_USER YOUR_USER GREETING.wav HERE_IS_WHAT_I_HEARD.wav
+"""Developer check for the phone helper: Almost Human's line calls you, says a sentence, listens to what you say,
+then plays your own words back. Usage: ./try-call.py ALMOSTHUMAN_USER YOUR_USER GREETING.wav HERE_IS_WHAT_I_HEARD.wav
 The password is typed in a hidden prompt and passed to the helper only through its environment."""
 import getpass, json, os, subprocess, sys, threading, queue, time
 
 user, to, greet, back = sys.argv[1:5]
-env = dict(os.environ, LARA_PHONE_PASSWORD=getpass.getpass("Lara's line password (hidden, not saved): "), LARA_PHONE_DEBUG="1")
-p = subprocess.Popen([os.path.join(os.path.dirname(__file__), ".build/debug/lara-phone-helper")], stdin=subprocess.PIPE,
+env = dict(os.environ, ALMOSTHUMAN_PHONE_PASSWORD=getpass.getpass("Almost Human's line password (hidden, not saved): "), ALMOSTHUMAN_PHONE_DEBUG="1")
+p = subprocess.Popen([os.path.join(os.path.dirname(__file__), ".build/debug/almost-human-phone-helper")], stdin=subprocess.PIPE,
                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
 events = queue.Queue()
 threading.Thread(target=lambda: [events.put(json.loads(l)) for l in p.stdout if l.startswith('{')], daemon=True).start()

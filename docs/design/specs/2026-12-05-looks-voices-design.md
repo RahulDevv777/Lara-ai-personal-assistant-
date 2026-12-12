@@ -1,11 +1,11 @@
 # Looks with voices — design (M5)
 
-Status: **approved by the owner 2026-12-05.** Source: `2026-12-02-lara-assistant-design.md` ("several characters for
+Status: **approved by the owner 2026-12-05.** Source: `2026-12-02-almost-human-assistant-design.md` ("several characters for
 the orb, each with its own voice and style"). The owner chose looks with voices over better voices only or online
 voices (2026-12-05).
 
 ## Intent
-The owner picks how Lara looks, sounds and talks. She stays Lara.
+The owner picks how Almost Human looks, sounds and talks. She stays Almost Human.
 
 ## The three looks
 
@@ -19,9 +19,9 @@ The owner picks how Lara looks, sounds and talks. She stays Lara.
 - Settings → Voice → **Look**: choose one. The orb, voice, speed and talking style change at once, with no restart.
 - The voice picker and speed slider stay; changing them keeps the look's orb and talking style. One voice record,
   as now.
-- **Hear it** (the button that was already there) plays one sample line in the chosen voice. It works only while Lara is off, so
+- **Hear it** (the button that was already there) plays one sample line in the chosen voice. It works only while Almost Human is off, so
   she can't hear herself and answer; the line never says her name.
-- Her name, "Hey Lara", Right Shift, safety rules and the questions she asks are the same in every look. Focus mode's
+- Her name, "Hey Almost Human", Right Shift, safety rules and the questions she asks are the same in every look. Focus mode's
   fixed lines stay as they are, spoken in the chosen voice.
 - A saved settings file without a look reads as Calm.
 

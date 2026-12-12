@@ -1,11 +1,11 @@
 # Long-conversation tidy-up — design (M4, "session compaction")
 
-Source: `2026-12-02-lara-assistant-design.md` §5.8, §5.10. The owner chose approach A (2026-12-04).
+Source: `2026-12-02-almost-human-assistant-design.md` §5.8, §5.10. The owner chose approach A (2026-12-04).
 
 ## Intent
-In a long session Lara should still know what was asked earlier.
+In a long session Almost Human should still know what was asked earlier.
 
-## Today (`LaraMac/Session/AgentBrain.swift`)
+## Today (`AlmostHumanMac/Session/AgentBrain.swift`)
 History is the newest 40 messages, cut at an owner message; older ones are dropped. Every tool call and result
 counts, so one fiddly request can take half. If the newest request alone passes 40 messages, `trimmed` returns
 nothing and the whole conversation is lost (found by reading the code; not seen in the log).
@@ -13,7 +13,7 @@ nothing and the whole conversation is lost (found by reading the code; not seen 
 ## Approaches
 | | Approach | Trade-off |
 |---|---|---|
-| **A, chosen** | Old exchanges shrink, in code, to the owner's words and Lara's answer | Nothing invented, no extra AI call; details from tools are gone |
+| **A, chosen** | Old exchanges shrink, in code, to the owner's words and Almost Human's answer | Nothing invented, no extra AI call; details from tools are gone |
 | B | An AI-written summary of the old part | Denser; can be wrong, uses more of the free allowance |
 | C | Raise the limit | Bigger, slower requests; still drops |
 

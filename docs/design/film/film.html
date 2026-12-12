@@ -117,7 +117,7 @@
 
   .key { position: absolute; left: 1230px; top: 640px; width: 250px; height: 100px; margin-left: -125px; border-radius: 22px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2);
          box-shadow: 0 10px 0 rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; gap: 14px; font: 500 30px var(--font); color: #fff; z-index: 20; backdrop-filter: blur(10px); }
-  /* The notch, and Lara's pill growing out of it */
+  /* The notch, and Almost Human's pill growing out of it */
   .notch { position: absolute; left: 50%; top: 0; height: 38px; transform: translateX(-50%); background: #000; border-radius: 0 0 18px 18px; z-index: 35; overflow: hidden; }
   .notch .eyes { position: absolute; left: 30px; top: 0; height: 38px; display: flex; align-items: center; gap: 7px; }
   .notch .eyes i { width: 8px; height: 18px; border-radius: 4px; background: #fff; display: block; }
@@ -148,9 +148,9 @@
   <div class="nlabel" id="nlabel">Quick things stay in the notch</div>
   <div class="bubbles"><div class="bub you" id="you"></div><div class="bub her" id="her"></div></div>
   <div class="orbbox" id="orbbox"><canvas id="orb" width="260" height="260"></canvas></div>
-  <div class="outro" id="o1" style="top:640px; font: 600 120px/1 var(--font); letter-spacing:-.04em">Lara.</div>
+  <div class="outro" id="o1" style="top:640px; font: 600 120px/1 var(--font); letter-spacing:-.04em">Almost Human.</div>
   <div class="outro" id="o2" style="top:790px; font-size: 36px; color: var(--soft)">Talks. Draws. Does. Asks first.</div>
-  <div class="outro" id="o3" style="top:870px; font-size: 22px; color: var(--dim)">Free for macOS · github.com/RahulDevv777/Lara-ai-personal-assistant-</div>
+  <div class="outro" id="o3" style="top:870px; font-size: 22px; color: var(--dim)">Free for macOS · github.com/RahulDevv777/Almost Human-ai-personal-assistant-</div>
   <div class="grain"></div>
 </div>
 
@@ -191,7 +191,7 @@ scenes.push({
   num: '', title: '', sub: '',
   say: [], acts: [[0, 'idle', -1], [1.55, 'listening', 0], [3.3, 'idle', -1]],
   build() {
-    this.h = el(`<div class="outro" style="top:640px; font: 600 104px/1 var(--font); letter-spacing:-.04em">Meet Lara.</div>`);
+    this.h = el(`<div class="outro" style="top:640px; font: 600 104px/1 var(--font); letter-spacing:-.04em">Meet Almost Human.</div>`);
     this.s = el(`<div class="outro" style="top:775px; font-size: 34px; color: var(--soft)">She lives on your Mac.</div>`);
     this.key = el(`<div class="key" style="left:960px; top:860px"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 4 4 13h5v7h6v-7h5z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>right shift</div>`);
   },
@@ -270,9 +270,9 @@ scenes.push({
   say: [[.2, 1.35, 'you', 'How does the internet work?']],
   acts: [[.2, 'listening', 0], [1.0, 'thinking', 1], [1.35, 'speaking', 3], [6.9, 'idle', 3]],
   build() {
-    this.w = win('w5', W, 'Lara — board', `<div class="dots"></div><div style="position:relative"><div class="board-title">How the internet works</div><svg class="boardsvg" id="bsvg"></svg><p class="bcap" id="bcap"></p></div>`, 'dark');
+    this.w = win('w5', W, 'Almost Human — board', `<div class="dots"></div><div style="position:relative"><div class="board-title">How the internet works</div><svg class="boardsvg" id="bsvg"></svg><p class="bcap" id="bcap"></p></div>`, 'dark');
     this.lvl = document.createElement('div'); this.lvl.className = 'lvl'; this.lvl.textContent = 'Caveman'; this.w.appendChild(this.lvl);
-    this.board = new LaraBoard($('bsvg'), $('bcap'), 'caveman'); this.board.part = 1.3; this.board.hold = 30;
+    this.board = new AssistantBoard($('bsvg'), $('bcap'), 'caveman'); this.board.part = 1.3; this.board.hold = 30;
   },
   update(t) { place(this.w, vis(t, .1, 7.2)); this.board.render(clamp(t - 1.4, 0, 5.6)); $('bcap').style.opacity = t < 1.45 ? 0 : 1; }
 });
@@ -282,7 +282,7 @@ scenes.push({
   say: [[.2, 1.9, 'her', 'Should I save this as a note?'], [1.5, 2.3, 'you', 'Yes.'], [2.3, 4.6, 'her', 'Saved.']],
   acts: [[.2, 'speaking', 3], [1.3, 'listening', 0], [1.9, 'thinking', 1], [2.3, 'speaking', 3], [3.0, 'idle', 3]],
   build() {
-    this.w = win('w6n', 'left:720px; top:200px; width:640px;', 'Lara — Tutor', `<div class="lessons"><h4>NOTES</h4><div class="row new" id="ln"><i></i>How the internet works<em>just now</em></div><div class="row"><i></i>Python lists<em>Tue</em></div><div class="row"><i></i>Photosynthesis<em>Mon</em></div></div>`);
+    this.w = win('w6n', 'left:720px; top:200px; width:640px;', 'Almost Human — Tutor', `<div class="lessons"><h4>NOTES</h4><div class="row new" id="ln"><i></i>How the internet works<em>just now</em></div><div class="row"><i></i>Python lists<em>Tue</em></div><div class="row"><i></i>Photosynthesis<em>Mon</em></div></div>`);
     this.rd = el(`<div class="reader" style="left:1240px; top:330px"><h3>How the internet works</h3><p style="color:#8f8d9e;font-size:15px">Summary, each step, an example, key terms</p><h5>What it is</h5><p>Many computers joined by roads for messages.</p><h5>Packets</h5><p>Your message is cut into small pieces that travel on their own.</p><code>you → router → server → you</code></div>`);
   },
   update(t) {
@@ -317,7 +317,7 @@ scenes.push({
     this.w = win('w7', 'left:720px; top:220px; width:820px;', 'Keeping watch', `<div class="watch"><span class="pulse" id="pulse"></span><div><b style="font-size:26px">WhatsApp · Sam</b><div style="color:#6a67a0;font-size:19px;margin-top:4px">a new message · checked every few seconds</div></div></div>`);
     this.later = el(`<div class="later" style="left:1010px; top:520px">2 hours later</div>`);
     this.note = el(`<div class="note" style="left:1400px; top:60px"><b>WHATSAPP</b><strong>Sam</strong> · On my way!</div>`);
-    this.call = el(`<div class="call" style="left:1010px; top:600px"><div class="ph"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="#fff"/></svg></div><div><div style="font-size:24px;font-weight:600">Lara is calling…</div><div style="color:#b7b4c9;font-size:18px">Your phone</div></div></div>`);
+    this.call = el(`<div class="call" style="left:1010px; top:600px"><div class="ph"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="#fff"/></svg></div><div><div style="font-size:24px;font-weight:600">Almost Human is calling…</div><div style="color:#b7b4c9;font-size:18px">Your phone</div></div></div>`);
   },
   update(t) {
     place(this.w, vis(t, .1, 4.8));
@@ -375,7 +375,7 @@ scenes.push({
   num: '11', title: 'Remembers.', sub: 'Tell her once. It stays.',
   say: [[.2, 1.6, 'you', 'Remember: the spare key is with Maya.'], [1.6, 2.5, 'her', 'Got it.'], [2.5, 3.3, 'you', 'Where’s the spare key?'], [3.3, 4.6, 'her', 'With Maya.']],
   acts: [[.2, 'listening', 0], [1.1, 'thinking', 1], [1.3, 'idle', 2], [1.6, 'speaking', 3], [2.45, 'listening', 0], [3.05, 'thinking', 1], [3.3, 'speaking', 3], [4.4, 'idle', 3]],
-  build() { this.w = win('w10', 'left:720px; top:220px; width:880px;', 'Lara — memory', `<div class="mem"><div class="item"><i>✓</i>Mom’s birthday is May 3</div><div class="item"><i>✓</i>Tea, no sugar</div><div class="item new" id="key"><i>✓</i>The spare key is with Maya</div></div>`); },
+  build() { this.w = win('w10', 'left:720px; top:220px; width:880px;', 'Almost Human — memory', `<div class="mem"><div class="item"><i>✓</i>Mom’s birthday is May 3</div><div class="item"><i>✓</i>Tea, no sugar</div><div class="item new" id="key"><i>✓</i>The spare key is with Maya</div></div>`); },
   update(t) {
     place(this.w, vis(t, .1, 4.8)); const k = ease((t - 1.3) / .45); $('key').style.opacity = k; $('key').style.transform = `translateY(${(1 - k) * 20}px)`;
     const hl = t > 3.1 && t < 4.4 ? 1 : 0; $('key').style.boxShadow = `0 0 0 ${2 + hl * 2}px #8b7cf0 inset, 0 0 ${hl * 30}px rgba(139,124,240,.45)`;
@@ -388,7 +388,7 @@ scenes.push({
   acts: [[.2, 'listening', 0], [1.1, 'thinking', 1], [1.45, 'idle', 2], [3.1, 'speaking', 3], [4.4, 'idle', 3]],
   build() {
     const names = ['Notion', 'Google Drive', 'Slack', 'Swiggy', 'Dropbox', 'Canva', 'Jira', 'Hugging Face'];
-    this.w = win('w11', W, 'Lara — connections', `<div class="chips">${names.map((n, i) => `<div class="chip" data-i="${i}">${n}<span class="ok">✓</span></div>`).join('')}</div><div class="todo" id="todo"><div>Ship the website</div><div>Call the bank</div><div>Review the draft</div></div>`);
+    this.w = win('w11', W, 'Almost Human — connections', `<div class="chips">${names.map((n, i) => `<div class="chip" data-i="${i}">${n}<span class="ok">✓</span></div>`).join('')}</div><div class="todo" id="todo"><div>Ship the website</div><div>Call the bank</div><div>Review the draft</div></div>`);
   },
   update(t) {
     place(this.w, vis(t, .1, 4.8));
@@ -406,7 +406,7 @@ scenes.forEach((sc, i) => { sc.where = sc.where || (i === 0 || i === scenes.leng
 // Where the orb sits: centre of the screen, her corner, or tucked up into the notch (hidden).
 const POSE = { center: [960, 390, 1.6, 1], orb: [1764, 932, 1, 1], notch: [960, 14, .12, 0] };
 function blend(a, b, k) { return a.map((v, j) => v + (b[j] - v) * k); }
-const orb = new LaraOrb($('orb'), {});
+const orb = new AssistantOrb($('orb'), {});
 orb.sp.open.x = 0;
 let built = -1, woke = false;
 

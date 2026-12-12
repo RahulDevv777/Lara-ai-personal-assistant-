@@ -1,4 +1,4 @@
-// Draws Lara's app icon: a soft violet gradient tile with the white honeycomb of hexagons.
+// Draws Almost Human's app icon: a soft violet gradient tile with the white honeycomb of hexagons.
 // Run: swift scripts/make-icon.swift Resources/AppIcon.icns
 import AppKit
 
@@ -32,7 +32,7 @@ func render(_ px: Int) -> Data {
 }
 
 let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "AppIcon.icns")
-let set = FileManager.default.temporaryDirectory.appendingPathComponent("lara-\(UUID().uuidString).iconset")
+let set = FileManager.default.temporaryDirectory.appendingPathComponent("almost-human-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
 for base in [16, 32, 128, 256, 512] {
     try render(base).write(to: set.appendingPathComponent("icon_\(base)x\(base).png"))

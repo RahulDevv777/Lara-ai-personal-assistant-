@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Before a push: does anything the user fed Lara appear in the files going to GitHub?
+"""Before a push: does anything the user fed Almost Human appear in the files going to GitHub?
 Reads the records on this Mac (never copies them into the repo) and the tracked files. Run: scripts/check-public.py
 Exit 1 when something needs looking at. Values are shown shortened."""
 import json, os, re, sqlite3, subprocess, sys
 
-DATA = os.path.expanduser("~/Library/Application Support/Lara/")
+DATA = os.path.expanduser("~/Library/Application Support/Almost Human/")
 # Everyday words that turn up as search or contact arguments; not personal.
-ORDINARY = {"lara", "google", "cloud", "safari", "claude", "music", "youtube", "mail", "notes", "whatsapp", "priya", "sam", "mom"}
+ORDINARY = {"google", "cloud", "safari", "claude", "music", "youtube", "mail", "notes", "whatsapp", "priya", "sam", "mom"}
 KEYS = r"nvapi-[A-Za-z0-9_-]{40,}|AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9]{32,}"
 
 

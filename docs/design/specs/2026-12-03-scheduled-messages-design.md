@@ -21,7 +21,7 @@ nobody is there to approve it. This is a separate, narrow thing: one message, ap
   she asks. The text must be the owner's own words. She reads back person, number or address, channel, exact text
   and when ("once" or "every day"), written as `SendTools.shown` does so it can't be dressed up, and asks yes or no. It always asks, whatever Settings say. No yes: nothing saved.
 - At the time: code sends the stored text to the stored number. No model takes part; nothing is reworded.
-- She sends only while the Mac is awake and Lara is open. Up to 10 minutes late is sent; later is not sent
+- She sends only while the Mac is awake and Almost Human is open. Up to 10 minutes late is sent; later is not sent
   (10 minutes is the builder's call).
 - Never retried: a one-time message is removed before sending; a failed or unsure send is reported, not repeated.
 - Afterwards she says what happened (sent, or not sent and why), as job results are said. A missed one is said too.
@@ -38,7 +38,7 @@ She sends it by driving the app on screen, unlike the other three.
   to type while she is sending remains a risk.
 
 ## Not included
-Slack, group chats, attachments, text written by Lara at send time, sending while the Mac sleeps.
+Slack, group chats, attachments, text written by Almost Human at send time, sending while the Mac sleeps.
 
 ## Done means
 "Every day at 6, send my mom a message saying hi" leads to setup (or "who is mom?"), never a reminder. Tests for: no yes means nothing saved; stored text and number are what is sent; late, locked, busy-keyboard and failed sends are

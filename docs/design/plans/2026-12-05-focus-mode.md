@@ -1,9 +1,9 @@
 # Focus Mode Implementation Plan
 
 
-**Goal:** For a set time, Lara reminds the user when they drift to a listed distraction.
+**Goal:** For a set time, Almost Human reminds the user when they drift to a listed distraction.
 
-**Architecture:** Pure logic in `LaraCore/Focus/`, one Accessibility reader in `LaraMac/Focus/`, a few lines of wiring
+**Architecture:** Pure logic in `AlmostHumanCore/Focus/`, one Accessibility reader in `AlmostHumanMac/Focus/`, a few lines of wiring
 in `AppModel`. It runs on the existing 5 s tick and the existing intercept.
 
 **Tech Stack:** Swift 6, SPM, Swift Testing, AppKit, Accessibility.
@@ -30,10 +30,10 @@ in `AppModel`. It runs on the existing 5 s tick and the existing intercept.
 
 ### Task 1: Read the front page, proven on the Mac
 
-**Files:** Create `Sources/LaraCore/Focus/FocusFront.swift`, `Sources/LaraMac/Focus/FrontPage.swift`
+**Files:** Create `Sources/AlmostHumanCore/Focus/FocusFront.swift`, `Sources/AlmostHumanMac/Focus/FrontPage.swift`
 
 **Interfaces — Produces:** `public struct FocusFront: Equatable, Sendable { app: String; isBrowser: Bool; host: String?; title: String? }`;
-`FrontPage.read() async -> FocusFront?` (nil when Lara is in front or nothing is).
+`FrontPage.read() async -> FocusFront?` (nil when Almost Human is in front or nothing is).
 
 - [ ] Implement: front app from `NSWorkspace`; password apps (`HandsTools.blocksApp`) name only; known browsers by bundle
   ID (Safari, Chrome, Edge, Brave, Arc, Firefox); window title and the `AXURL` of the first `AXWebArea`, searched off
@@ -46,23 +46,23 @@ in `AppModel`. It runs on the existing 5 s tick and the existing intercept.
 
 ### Task 2: Commands
 
-**Files:** Create `Sources/LaraCore/Focus/FocusRequest.swift`; Test `Tests/LaraCoreTests/FocusTests.swift`,
-`Tests/LaraMacTests/FocusWordsTests.swift`
+**Files:** Create `Sources/AlmostHumanCore/Focus/FocusRequest.swift`; Test `Tests/AlmostHumanCoreTests/FocusTests.swift`,
+`Tests/AlmostHumanMacTests/FocusWordsTests.swift`
 
 **Interfaces — Produces:** `public enum FocusRequest: Equatable, Sendable { case start(minutes: Int), stop, add([String]), remove(String), list; public static func read(_ words: String) -> FocusRequest? }`
 
-- [ ] Failing tests: "focus for 25 minutes" and "Hey Lara, focus for twenty minutes." → start; "start focus mode" →
+- [ ] Failing tests: "focus for 25 minutes" and "Hey Almost Human, focus for twenty minutes." → start; "start focus mode" →
   start(25); "focus for an hour" → start(60); "stop focus", "End focus mode." → stop; "add Videos and Chat App to my
   distractions" → add(["Videos","Chat App"]); "remove videos from my distractions"; "what are my distractions" → list.
   nil for: "focus the Safari window", "turn on do not disturb", "focus for 25 minutes and send a message to Alex",
   "don't stop focus", "what is focus mode", "focus for 900 minutes".
-- [ ] In `LaraMacTests`: for each accepted phrase `ControlWord.detect(_, awaitingAnswer: false) == nil` and
+- [ ] In `AlmostHumanMacTests`: for each accepted phrase `ControlWord.detect(_, awaitingAnswer: false) == nil` and
   `HelperRequest.read(...) == nil`.
 - [ ] Implement with whole-utterance patterns. Run `swift test --filter Focus`. Commit.
 
 ### Task 3: Session, list, replies
 
-**Files:** Create `Sources/LaraCore/Focus/FocusSession.swift`, `Sources/LaraCore/Focus/FocusMode.swift`; extend the test file.
+**Files:** Create `Sources/AlmostHumanCore/Focus/FocusSession.swift`, `Sources/AlmostHumanCore/Focus/FocusMode.swift`; extend the test file.
 
 **Interfaces — Produces:**
 `public enum FocusEvent: Equatable, Sendable { case nudge, ended(drifts: Int) }`
@@ -76,12 +76,12 @@ in `AppModel`. It runs on the existing 5 s tick and the existing intercept.
   app name match ignoring case; title used only for a browser with no host, whole word; nil front → no event;
   forgiven page silent until left. `handle(.start)` with empty list starts nothing and says how to add; list survives
   a new `FocusMode` on the same file; a broken file reads as empty and is not overwritten by reading.
-- [ ] Every line from `line(_:)` and `handle` that is spoken unasked: under 60 characters, no "Lara".
+- [ ] Every line from `line(_:)` and `handle` that is spoken unasked: under 60 characters, no "Almost Human".
 - [ ] Implement, run, commit.
 
 ### Task 4: Wiring, checklist, install
 
-**Files:** Modify `Sources/Lara/AppModel.swift`, `docs/RELEASE_CHECKLIST.md`, `ROADMAP.md`, `BUGS.md`, `docs/HANDOFF.md`, `docs/verification/m4.md`
+**Files:** Modify `Sources/AlmostHuman/AppModel.swift`, `docs/RELEASE_CHECKLIST.md`, `ROADMAP.md`, `BUGS.md`, `docs/HANDOFF.md`, `docs/verification/m4.md`
 
 - [ ] Intercept: `helperReply` first, unchanged; if nil, `focusReply(words)` (nil unless `FocusRequest.read` matches).
 - [ ] `messageMoment`: `if focus.active { await focusMoment() }`; during a take over, `forgive` the front page.

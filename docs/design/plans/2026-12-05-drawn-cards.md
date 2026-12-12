@@ -3,8 +3,8 @@
 
 **Spec:** `docs/design/specs/2026-12-05-drawn-cards-design.md` (approved 2026-12-05).
 
-**Architecture:** `LaraCore/Cards/Card.swift` (parsing, limits, sums, the `card` tool; pure) and
-`Lara/CardPanel.swift` (the window and drawing). The tool takes `kind` and `content` (lines, cells split by `|`).
+**Architecture:** `AlmostHumanCore/Cards/Card.swift` (parsing, limits, sums, the `card` tool; pure) and
+`Almost Human/CardPanel.swift` (the window and drawing). The tool takes `kind` and `content` (lines, cells split by `|`).
 
 ## Global Constraints
 - No change to the locked mic or Right Shift files. `scripts/check-mic-lock.sh` ok without override.
@@ -18,7 +18,7 @@
 4. Content sent as a list instead of text → refused and still not logged.
 5. A card never takes the keyboard from the app in front.
 
-### Task 1: Rules and tool (`Tests/LaraCoreTests/CardTests.swift`)
+### Task 1: Rules and tool (`Tests/AlmostHumanCoreTests/CardTests.swift`)
 - [ ] Failing tests, then `Card.swift`; `swift test --filter Card`.
 ### Task 2: Window and wiring
 - [ ] `CardPanel.swift`; AppModel adds the tool, closes the card on a new request and when hidden.

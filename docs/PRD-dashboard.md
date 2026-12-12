@@ -1,11 +1,11 @@
-# PRD — Lara Dashboard (a Mac app, not a website)
+# PRD — Almost Human Dashboard (a Mac app, not a website)
 
 Owner: product owner (non-technical). Status: draft for approval, 6 Dec 2026. Roadmap: `docs/design/specs/2026-12-06-dashboard-roadmap.md`.
 
 ## 1. Summary
-A clean, minimalist, high-end Mac window for Lara. Click her logo in the menu bar and it opens; click the logo again (or
+A clean, minimalist, high-end Mac window for Almost Human. Click her logo in the menu bar and it opens; click the logo again (or
 press Esc) and it closes. It shows everything she keeps and does, and lets the owner change every setting, in one place.
-Lara keeps working in the background whether it is open or not.
+Almost Human keeps working in the background whether it is open or not.
 
 ## 2. Problem
 Today her settings are a small tabbed window, and nothing shows what she has done, remembers or is waiting on. The owner
@@ -27,11 +27,11 @@ Owner only. "Did she do that?" → Home / Activity. "What does she know about me
 
 ## 6. Experience
 **Open/close:** click the menu-bar logo toggles the dashboard (opens in front, remembers its last page and size). Closing
-never quits Lara. Also: voice "open the dashboard".
+never quits Almost Human. Also: voice "open the dashboard".
 **Layout:** left sidebar of 7 items (icon + word); content on the right; a thin top bar with the page title and one search.
 ```
  ┌───────────────────────────────────────────────┐
- │ ◉ Lara            Home                🔍      │
+ │ ◉ Almost Human            Home                🔍      │
  │ ─────────────┬─────────────────────────────── │
  │ ▢ Home       │  Good evening.                  │
  │   Activity   │  Listening · Mic ok · 3 waiting │
@@ -76,9 +76,9 @@ Opens from the logo in one click and closes the same way; every setting that was
 answers "what did she just do?" at a glance; nothing about listening or Right Shift changed.
 
 ## 11. Build and release
-Native SwiftUI in `Sources/Lara/Dashboard/`; data readers in LaraCore with tests; installed with `scripts/install.sh`
+Native SwiftUI in `Sources/AlmostHuman/Dashboard/`; data readers in AlmostHumanCore with tests; installed with `scripts/install.sh`
 (mic lock check, tests three times). Checked first in a scratch window, then on the Mac; added to the release checklist
 as M22. Not pushed to GitHub until the owner says so.
 
 ## 12. Open questions (my calls, change any)
-- Accent colour: the orb's current colour. - Tonight's cut: slice 1 only. - Name in the sidebar: "Lara".
+- Accent colour: the orb's current colour. - Tonight's cut: slice 1 only. - Name in the sidebar: "Almost Human".

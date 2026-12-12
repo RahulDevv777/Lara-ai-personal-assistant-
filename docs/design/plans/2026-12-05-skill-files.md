@@ -5,7 +5,7 @@
 
 **Spec:** `docs/design/specs/2026-12-05-skill-files-design.md`
 
-**Architecture:** `LaraCore/Skills/SkillFolder.swift` (files only) and `Skills.swift` (rules as a `MemoryStore`
+**Architecture:** `AlmostHumanCore/Skills/SkillFolder.swift` (files only) and `Skills.swift` (rules as a `MemoryStore`
 extension, plus the `skill` tool). `AgentBrain` matches a run request in code and asks about a new or changed file.
 
 ## Global Constraints
@@ -27,14 +27,14 @@ names() -> [String]; text(_ name) -> String?; write(_ name, _ text) throws; tras
 `MemoryStore.skillAsked(turn:in:) throws -> SkillUse?` where
 `public enum SkillUse { case ready(name, steps), needsYes(name, steps), unusable(line) }`;
 `approveSkill(_ name, _ steps, turn)`; `saveSkill(name:steps:adding:turn:in:) throws`; `forgetSkill(name:turn:in:) throws -> Bool`.
-- [ ] Failing tests (`Tests/LaraCoreTests/SkillTests.swift`): the Review Focus, run phrasings, refusals.
+- [ ] Failing tests (`Tests/AlmostHumanCoreTests/SkillTests.swift`): the Review Focus, run phrasings, refusals.
 - [ ] Implement; `swift test --filter Skill`.
 
 ### Task 2: Tool, brain, wiring
 **Produces:** `SkillTools.make(_ store, _ folder) -> ToolSpec` (save, add, list, forget; forget asks as delete);
 `AgentBrain.setSkills(_ folder: SkillFolder, confirm:)`; state line starting `skill `, dropped from history;
 skill turns teach nothing (`isShortcut` covers them; `KnowHow.never` has `skill`).
-- [ ] Failing tests (`Tests/LaraMacTests/SkillRunTests.swift`) with the scripted client: ready → steps in state;
+- [ ] Failing tests (`Tests/AlmostHumanMacTests/SkillRunTests.swift`) with the scripted client: ready → steps in state;
   needsYes + no → no model call; yes → steps, and not asked again.
-- [ ] Implement; wire in `AppModel` with `~/Documents/Lara Skills` and the same confirmer.
+- [ ] Implement; wire in `AppModel` with `~/Documents/Almost Human Skills` and the same confirmer.
 - [ ] Checklist **M13 Skills**; `scripts/install.sh` after telling the owner; docs; commit. No push.

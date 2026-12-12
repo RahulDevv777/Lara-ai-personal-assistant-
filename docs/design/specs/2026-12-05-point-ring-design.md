@@ -1,10 +1,10 @@
 # Point and circle, one ring — design (M5)
 
-Status: **approved by the owner 2026-12-05.** Source: `2026-12-02-lara-assistant-design.md` ("Show: point and draw"). The owner
+Status: **approved by the owner 2026-12-05.** Source: `2026-12-02-almost-human-assistant-design.md` ("Show: point and draw"). The owner
 chose one ring (2026-12-05).
 
 ## Intent
-When the owner asks where something is or how to do it, Lara shows it on the real screen instead of only describing it.
+When the owner asks where something is or how to do it, Almost Human shows it on the real screen instead of only describing it.
 
 ## Behaviour
 - "Show me where to …", "where is the … button?": she finds one button, link, field or menu in the front window (or a
@@ -16,7 +16,7 @@ When the owner asks where something is or how to do it, Lara shows it on the rea
 
 ## Safety
 - Password apps and secret windows: never (the existing hands-off rule).
-- Looking and drawing only, so no question first; works with "Let Lara act" off.
+- Looking and drawing only, so no question first; works with "Let Almost Human act" off.
 - The ring is left out of her own screenshots. The log gets the tool and how it went, not window text.
 
 ## Approaches

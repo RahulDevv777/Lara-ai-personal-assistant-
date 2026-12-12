@@ -18,7 +18,7 @@ and the safety gate and result checks are unchanged.
   plant one. Phrase and steps pass the private-things filter.
 - A phrase has at least two words and is not a control word (yes, no, stop, cancel). The same phrase replaces the old
   one. At most 20 shortcuts, 300 characters of steps each.
-- A shortcut fires only when the whole request **is** the phrase, ignoring case, punctuation and words like "hey Lara",
+- A shortcut fires only when the whole request **is** the phrase, ignoring case, punctuation and words like "hey Almost Human",
   "can you", "please", "now". Anything extra ("start my day at nine tomorrow") is an ordinary request.
 - Only the matching shortcut is sent with that request, marked as the user's own steps and a guide; it is not kept in
   the conversation history.

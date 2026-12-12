@@ -20,10 +20,10 @@ done in their apps, either now or at a set time, with a warning so they take the
 
 ## 3. Starting and stopping
 - Made only from the owner's own words. A page, email or chat can't start or schedule one.
-- At a set time: the Mac must be awake, unlocked, Lara open. She warns, waits for hands to be still, checks again,
+- At a set time: the Mac must be awake, unlocked, Almost Human open. She warns, waits for hands to be still, checks again,
   starts. No free moment within 10 minutes: skipped, and she says so. Never run late or twice. "In 3 minutes" and
   repeating days work as for jobs. At most 5 waiting, 10 runs a day. List and cancel by voice.
-- **Stop:** tapping Right Shift, "Hey Lara", or touching the keyboard, mouse buttons or scroll. She stops within one
+- **Stop:** tapping Right Shift, "Hey Almost Human", or touching the keyboard, mouse buttons or scroll. She stops within one
   click or one short burst of typing, not just between tasks. She doesn't restart or retry it by herself.
 - While it runs, jobs, scheduled messages and anything she would say unprompted wait (a late message follows its
   existing 10-minute rule).
@@ -31,7 +31,7 @@ done in their apps, either now or at a set time, with a warning so they take the
 ## 4. What it may do (held in code, not in the prompt)
 - Only the apps the owner named, taken from their words by code. Checked at every step against the app really being
   worked (also when a click brings another app forward). No app named: she asks which.
-- Open those apps, read their screen, click by visible words, fill fields, type, scroll; add to the Lara notes.
+- Open those apps, read their screen, click by visible words, fill fields, type, scroll; add to the Almost Human notes.
 - Web addresses and files are opened only if the owner said them.
 - **In a browser:** no Return or Enter, no typed line breaks, no typing into the address bar. This closes the easy
   way for a misleading page to get what's on screen sent to a website. Searching works only through a visible button
@@ -39,14 +39,14 @@ done in their apps, either now or at a set time, with a warning so they take the
 - **Refused, not asked:** anything that needs a yes today (delete, pay, send mail, overwrite, risky click); any step
   that may send a message (including Return in chat apps); clicks at a bare screen point; shortcuts that send,
   delete or quit (cmd+return, cmd+delete, cmd+q).
-- **Never:** password apps, Terminal and other command windows, System Settings, Lara herself. In code editors it may
+- **Never:** password apps, Terminal and other command windows, System Settings, Almost Human herself. In code editors it may
   read and scroll but not type (typing there can run commands).
 - No shell, no files, no memory changes, no shortcuts, no sending tools. Remembered facts are not given to it.
 - Messages at a set time stay with `scheduled_message`, unchanged.
 
 ## 5. Changes to approved rules
 - M4.9 jobs keep their rule (never click or open apps). The helper is a separate thing with the rules above.
-- This is the first time Lara works the screen with the owner not steering each request.
+- This is the first time Almost Human works the screen with the owner not steering each request.
 
 ## 6. Limits, stated plainly
 - Something written in a page, email or chat on screen could mislead it into a wrong click or wrong typing inside the
@@ -68,7 +68,7 @@ done in their apps, either now or at a set time, with a warning so they take the
   limits unchanged.
 - Scheduling reuses the scheduled-message pattern (warn, wait for a pause, recheck).
 - Stopping on Right Shift goes through `AppModel.wakeUp`. **No change to the locked mic, session or hotkey files.**
-- **Proof first:** Lara's own clicks and typing must be told apart from the owner's (today's idle check likely counts
+- **Proof first:** Almost Human's own clicks and typing must be told apart from the owner's (today's idle check likely counts
   both). Expected way: stamp her own events and watch for unstamped ones. If it can't be shown on the Mac, or it needs
   a new macOS permission, stop and tell the owner before building the rest.
 

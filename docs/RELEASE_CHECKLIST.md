@@ -11,18 +11,18 @@ M7 does not pass in the locked mic version (BUG-01, BUG-06).
 - [ ] **R2 All tests, 3 runs.** `scripts/install.sh` runs `swift test` three times and refuses on any `✘`.
       Every BUGS.md entry lists its tests; all of them are in this run. Fix flaky tests' timing, never skip them.
 - [ ] **R3 Stable signature (BUG-02).** After building:
-      `codesign -dv build/Lara.app 2>&1 | grep -E "Authority|Signature"` → shows the stable identity, **not** `Signature=adhoc`.
+      `codesign -dv build/Almost Human.app 2>&1 | grep -E "Authority|Signature"` → shows the stable identity, **not** `Signature=adhoc`.
 - [ ] **R4 Models offline (BUG-03).** After launching the new build, within 1 minute:
-      `/usr/bin/log show --info --last 2m --predicate 'process == "Lara" AND subsystem == "ai.lara.app"' | grep "Loaded models in"` → present.
+      `/usr/bin/log show --info --last 2m --predicate 'process == "Almost Human" AND subsystem == "ai.almosthuman.app"' | grep "Loaded models in"` → present.
       (It is an Info line: without `--info` it never shows, and it doesn't stay in the log long.)
-      And no `huggingface.co` request: `/usr/bin/log show --last 2m --predicate 'process == "Lara"' | grep -c huggingface.co` → 0.
-      Model folder exists: `ls ~/Library/Application\ Support/Lara/huggingface/models/argmaxinc/whisperkit-coreml/`.
-- [ ] **R5 Brain answers.** `.build/debug/lara-cli run "What's 2+2?" "List my Desktop"` → both answered, each under 10 s.
+      And no `huggingface.co` request: `/usr/bin/log show --last 2m --predicate 'process == "Almost Human"' | grep -c huggingface.co` → 0.
+      Model folder exists: `ls ~/Library/Application\ Support/Almost Human/huggingface/models/argmaxinc/whisperkit-coreml/`.
+- [ ] **R5 Brain answers.** `.build/debug/almost-human-cli run "What's 2+2?" "List my Desktop"` → both answered, each under 10 s.
 - [ ] **R6 No permission prompts (BUG-02).** After install, the TCC log shows no "Failed to match existing code requirement":
-      `/usr/bin/log show --last 5m --predicate 'subsystem == "com.apple.TCC"' | grep -c "Failed to match existing code requirement for subject ai.lara.app"` → 0.
+      `/usr/bin/log show --last 5m --predicate 'subsystem == "com.apple.TCC"' | grep -c "Failed to match existing code requirement for subject ai.almosthuman.app"` → 0.
       Judge by the line times: only lines stamped after the install count (`--start` has returned earlier lines).
 
-- [ ] **R7 No new crash (BUG-16).** `find ~/Library/Logs/DiagnosticReports -name 'Lara*' -newermt "<install time>"`
+- [ ] **R7 No new crash (BUG-16).** `find ~/Library/Logs/DiagnosticReports -name 'Almost Human*' -newermt "<install time>"`
       → nothing, right after the install and again before the next one.
 
 ## M-agents — Questions from an agent (from the first version with an agent that asks)
@@ -60,11 +60,11 @@ Watch the orange mic dot at the top of the screen during each step.
       request instead → she drops the first job and does the new one.
 - [ ] **M8 Sending (BUG-09).** Text a contact by iMessage → sent, no question. WhatsApp to a contact → sent,
       no question. Email → she shows address and text and waits for yes.
-- [ ] **M9 After reinstall.** Quit Lara, open it again → M1 and M2 pass with no permission prompt and no
+- [ ] **M9 After reinstall.** Quit Almost Human, open it again → M1 and M2 pass with no permission prompt and no
       "getting my ears ready" longer than a few seconds.
 - [ ] **M10 Background agent.** "Research quiet keyboards in the background and write me a report" → one short answer,
       a panel at the top right showing it working, later a spoken "your researcher is done", and report.md in
-      Documents → Lara Agents. The panel must have a visible size (it once came up 0 by 0).
+      Documents → Almost Human Agents. The panel must have a visible size (it once came up 0 by 0).
 - [ ] **M10a Her bubble (BUG-44).** Tap Right Shift → the bubble is visible at the bottom right; ask for a long answer →
       it grows to show it and shrinks again; a second tap hides it.
 - [ ] **M12 Focus.** (Each nudge in one focus is sterner; "add <a site> as my distraction" works too.) "Add <a video site> to my distractions" → "focus for 2 minutes". Open Notes: silent. Open that site
@@ -74,7 +74,7 @@ Watch the orange mic dot at the top of the screen during each step.
       detail"). (a) Stay quiet → she says all of it, at most a brief pause. (b) Talk over her with a question → she
       stops and answers it. (c) Say "stop" over her → she stops and listens. (d) Tap Right Shift over her → dot OFF,
       nothing restarts. (e) Settings → turn "Let me interrupt her by talking" off → she behaves as before.
-- [ ] **M13 Skills.** "Learn a skill called morning check: open Calendar, then open Mail" → a file in Documents → Lara
+- [ ] **M13 Skills.** "Learn a skill called morning check: open Calendar, then open Mail" → a file in Documents → Almost Human
       Skills. "Do morning check": both happen. Edit the file, "do morning check": one question with the new steps; No
       runs nothing, Yes runs it, and the next time nothing is asked. "Forget the skill morning check" asks, then the
       file is in the Trash. The shortcuts still work.
@@ -88,7 +88,7 @@ Watch the orange mic dot at the top of the screen during each step.
       request replaces it; turning her off closes it. The bubble behaves as before.
 - [x] **M16 Looks.** (owner, 5 Dec: all worked) Settings → Voice → Look. Calm: as before. Commander: red orb, sharp pulses, a man's voice,
       short and firm. Butler: gold orb, slow rings, another voice (fetched once), polite. "Hear it" with her off plays
-      and doesn't wake her; with her on it says to turn her off. Back to Calm: as before. Right Shift and "Hey Lara"
+      and doesn't wake her; with her on it says to turn her off. Back to Calm: as before. Right Shift and "Hey Almost Human"
       work in every look.
 - [x] **M17 Connections (Hugging Face).** (owner, 6 Dec: all worked) Settings → Connections → Hugging Face → Connect (no key needed). "Search
       Hugging Face for a small speech model": she answers from it, without opening the website. "Open my notes": nothing
@@ -105,7 +105,7 @@ Watch the orange mic dot at the top of the screen during each step.
 
 - [ ] **M20 Browser sign-in (Netlify, Dropbox, Sentry, Canva, Cloudflare, Notion, Vercel).** Settings -> Connections ->
       **Sign in with browser** (Mac password box: Always Allow). Your browser opens the service's own page; sign in and
-      allow; the tab says you can close it; Lara shows "Connected, signed in". Say the service's name and ask something:
+      allow; the tab says you can close it; Almost Human shows "Connected, signed in". Say the service's name and ask something:
       she answers from it. Stop works while waiting. Disconnect removes the sign-in. Vercel may refuse (it limits which
       apps may sign in): that should only say so, saving nothing. Try one first, e.g. Netlify.
 

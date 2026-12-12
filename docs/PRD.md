@@ -1,10 +1,10 @@
-# Lara — Product Requirements (PRD)
+# Almost Human — Product Requirements (PRD)
 
-Owner: the person who uses Lara every day. Non-technical. Judges Lara only by how she behaves on their Mac.
-This file says **what Lara must do and how it must feel**.
+Owner: the person who uses Almost Human every day. Non-technical. Judges Almost Human only by how she behaves on their Mac.
+This file says **what Almost Human must do and how it must feel**.
 Where we are and what comes next: `ROADMAP.md`. What broke before and must not break again: `BUGS.md`.
 
-## 1. What Lara is
+## 1. What Almost Human is
 
 A voice assistant that lives on the Mac. Tap **Right Shift** once and she is awake and listening. Talk to her
 as many times as you like. She does what you ask on the Mac and answers out loud. Tap **Right Shift** again
@@ -35,7 +35,7 @@ Known quirks of this version (listed in BUGS.md BUG-01; leave them unless the ow
 ## 3. Brain and models
 
 - Brain: free cloud models (NVIDIA; Google later). A local model only when the owner asks.
-- Ears and voice run on the Mac. Their files live in `~/Library/Application Support/Lara/`, downloaded once.
+- Ears and voice run on the Mac. Their files live in `~/Library/Application Support/Almost Human/`, downloaded once.
 - The first start after an install can take about 3 minutes while the ears get ready (seen: 177 s).
 
 ## 4. What she can do

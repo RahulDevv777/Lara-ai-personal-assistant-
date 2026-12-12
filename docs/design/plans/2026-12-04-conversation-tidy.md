@@ -4,7 +4,7 @@
 
 Mic files untouched; no network in tests; placeholders only.
 
-## Task 1: `LaraMac/Session/AgentBrain.swift`
+## Task 1: `AlmostHumanMac/Session/AgentBrain.swift`
 - `static func slimmed(_ dropped: [ChatMessage]) -> [ChatMessage]`: per request, `.user(words ≤300)` and
   `.assistant(answer ≤500)`; no `<state>`, calls, results or pictures; unanswered is marked.
 - `static func tidied(older:recent:max:keep:) -> (older, recent)`: `trimmed` (unchanged) decides what stays whole;

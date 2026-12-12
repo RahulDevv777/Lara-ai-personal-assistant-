@@ -12,16 +12,16 @@ Mic files untouched. Tests use no network. Placeholders only. File names never g
 ## Choices (the builder's calls)
 - Built before the maker, so the Yes button gets its first real use.
 - The folder: under home, named in the owner's own words; not home itself, Library, hidden, a link, an app or
-  package, a code project (.git), or Lara's own folders.
+  package, a code project (.git), or Almost Human's own folders.
 - Only plain files directly in it move (no folders, links, hidden, secret or half-downloaded files), into one
   subfolder level. A batch with one bad move is refused whole, so the question is always exact.
 - "Ask first" can't be switched off for these moves.
 - Moves use an exclusive rename, so nothing is ever replaced.
 - The ending line is written by code from what really moved.
-- Known limit: the AI model Lara already uses (online) sees the file names. Tell the owner.
+- Known limit: the AI model Almost Human already uses (online) sees the file names. Tell the owner.
 
 ## Tasks
-1. `LaraCore/Agents/Organizer.swift`: `folder(_:words:home:) throws -> String`;
+1. `AlmostHumanCore/Agents/Organizer.swift`: `folder(_:words:home:) throws -> String`;
    `tools(folder:record:home:moved:) -> [ToolSpec]` (`look_folder`, `move_files`). Tests.
 2. `AgentWorker.work`: kind "organizer" gets those tools, its own brief, no ask-off, and a code-written ending. Tests.
 3. `AgentStore.addAgent(…, folder:)` sets `AgentRun.target`; `BackgroundAgents.start(…, folder:)`; `AgentTool`
